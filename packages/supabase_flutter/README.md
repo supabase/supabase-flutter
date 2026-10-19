@@ -1130,7 +1130,7 @@ originated for the request.
 
 ### Trace propagation
 
-Every request the client sends to a Supabase host carries a
+Outside the web, every request the client sends to a Supabase host carries a
 [W3C trace context](https://www.w3.org/TR/trace-context/) `traceparent`, so the
 Supabase logs of that request carry a trace id.
 
@@ -1141,8 +1141,17 @@ id of the span that made it. Return `null` when there is no active trace.
 
 Without a provider, or when it returns no `traceparent`, the client originates
 one with a new random trace id for each request, flagged as not sampled so
-nothing downstream records it as sampled. To send no trace headers at all, turn
-origination off:
+nothing downstream records it as sampled.
+
+On the web, origination is off by default. A `traceparent` header makes the
+browser send a CORS preflight, and an Edge Function only passes it when its
+`Access-Control-Allow-Headers` lists `traceparent`, which a hand-written
+allow-list or the `corsHeaders` of `@supabase/supabase-js` before v2.112.3 does
+not. Once your functions allow the trace context headers, turn it on with
+`TracePropagationOptions(originateTraces: true)`. A trace from your
+`traceContextProvider` is sent on the web either way.
+
+To send no trace headers at all on any platform, turn origination off:
 
 ```dart
 await Supabase.initialize(
