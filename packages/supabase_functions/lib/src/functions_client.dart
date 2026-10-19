@@ -299,9 +299,7 @@ class FunctionsClient {
       () => 'Request: ${request.method} ${request.url.loggable}',
     );
 
-    final response = await _guardTransport(
-      () => idleTimeout.send(request, _transport),
-    );
+    final response = await _send(request, idleTimeout);
     final responseType = switch (response.headers.mediaType) {
       null || '' => 'text/plain',
       final mediaType => mediaType,
@@ -333,7 +331,7 @@ class FunctionsClient {
       // any status. Otherwise, on an error status the status itself is the
       // answer, so it is kept with the read error as the details.
       if (isSuccessStatus || error is TimeoutException) {
-        throw _unreadableResponse(error);
+        throw _unreadableResponse(error, request);
       }
       throw _apiException(response, isRelayError, details: error);
     }
@@ -350,7 +348,7 @@ class FunctionsClient {
           // error status, where the raw text still needs to reach the caller
           // as the exception `details`. On a success status it's a real
           // anomaly, so surface it instead of handing back a String.
-          if (isSuccessStatus) throw _unreadableResponse(error);
+          if (isSuccessStatus) throw _unreadableResponse(error, request);
           decoded = utf8.decode(bodyBytes, allowMalformed: true);
         }
         data = decoded;
@@ -361,7 +359,7 @@ class FunctionsClient {
         try {
           data = encoding.decode(bodyBytes);
         } on FormatException catch (error) {
-          throw _unreadableResponse(error);
+          throw _unreadableResponse(error, request);
         }
       } else {
         data = switch (encoding) {
@@ -445,11 +443,14 @@ class FunctionsClient {
 
   /// The exception for a response whose body could not be read, or, on a
   /// success status, could not be decoded.
-  static FunctionsFetchException _unreadableResponse(Object error) =>
-      FunctionsFetchException(
-        message: 'Failed to read the response of the Edge Function',
-        cause: error,
-      );
+  static FunctionsFetchException _unreadableResponse(
+    Object error,
+    http.BaseRequest request,
+  ) => FunctionsFetchException(
+    message: 'Failed to read the response of the Edge Function',
+    traceId: request.headers.traceId,
+    cause: error,
+  );
 
   static final _pathEnd = RegExp('[?#]');
   static final _pathSeparator = RegExp(
@@ -518,12 +519,14 @@ class FunctionsClient {
       ),
       _ => (message: response.reasonPhrase, errorCode: null),
     };
+    final traceId = response.request?.headers.traceId;
     if (isRelayError) {
       return FunctionsRelayException(
         statusCode: response.statusCode,
         details: details,
         errorCode: errorCode,
         requestId: requestId,
+        traceId: traceId,
         headers: response.headers,
         body: body,
         message: message,
@@ -534,6 +537,7 @@ class FunctionsClient {
       details: details,
       errorCode: errorCode,
       requestId: requestId,
+      traceId: traceId,
       headers: response.headers,
       body: body,
       message: message,
@@ -546,18 +550,24 @@ class FunctionsClient {
     return value is String && value.isNotEmpty ? value : null;
   }
 
-  /// Runs [action], wrapping a failure to get a response in a
-  /// [FunctionsFetchException]. An abort and an exception the HTTP client
-  /// already classified keep their own type.
-  Future<T> _guardTransport<T>(Future<T> Function() action) async {
+  /// Sends [request] under [idleTimeout], wrapping a failure to get a
+  /// response in a [FunctionsFetchException]. An abort and an exception the
+  /// HTTP client already classified keep their own type.
+  Future<http.StreamedResponse> _send(
+    http.BaseRequest request,
+    IdleTimeout idleTimeout,
+  ) async {
     try {
-      return await action();
+      return await idleTimeout.send(request, _transport);
     } on http.RequestAbortedException {
       rethrow;
     } on SupabaseException {
       rethrow;
     } catch (error) {
-      throw FunctionsFetchException(cause: error);
+      throw FunctionsFetchException(
+        traceId: request.headers.traceId,
+        cause: error,
+      );
     }
   }
 

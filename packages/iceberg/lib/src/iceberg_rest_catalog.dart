@@ -327,10 +327,15 @@ class IcebergRestCatalog {
     } on SupabaseException {
       rethrow;
     } on TimeoutException catch (error) {
-      throw IcebergNetworkException('Request timed out', cause: error);
+      throw IcebergNetworkException(
+        'Request timed out',
+        traceId: request.headers.traceId,
+        cause: error,
+      );
     } catch (error) {
       throw IcebergNetworkException(
         'Network request failed: ${loggableErrorText(error)}',
+        traceId: request.headers.traceId,
         cause: error,
       );
     }
@@ -348,6 +353,7 @@ class IcebergRestCatalog {
           error is TimeoutException) {
         throw IcebergNetworkException(
           'Failed to read the response: ${loggableErrorText(error)}',
+          traceId: request.headers.traceId,
           cause: error,
         );
       }
@@ -355,6 +361,7 @@ class IcebergRestCatalog {
         streamedResponse.statusCode,
         error,
         headers: streamedResponse.headers,
+        traceId: request.headers.traceId,
       );
     }
   }
@@ -386,6 +393,7 @@ class IcebergRestCatalog {
             headers: response.headers,
             body: text,
             requestId: response.headers.requestId,
+            traceId: response.request?.headers.traceId,
           );
         }
       }
@@ -397,6 +405,7 @@ class IcebergRestCatalog {
         decoded,
         headers: response.headers,
         body: text,
+        traceId: response.request?.headers.traceId,
       );
     }
 

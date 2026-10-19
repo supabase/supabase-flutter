@@ -12,7 +12,12 @@ import 'package:supabase_common/supabase_common.dart';
 /// Find the full list of error codes in our documentation.
 /// https://supabase.com/docs/guides/auth/debugging/error-codes
 class AuthException extends SupabaseException {
-  const AuthException(super.message, {super.errorCode, super.requestId});
+  const AuthException(
+    super.message, {
+    super.errorCode,
+    super.requestId,
+    super.traceId,
+  });
 
   @override
   String get exceptionName => 'AuthException';
@@ -25,11 +30,13 @@ class AuthException extends SupabaseException {
         other.runtimeType == runtimeType &&
         other.message == message &&
         other.errorCode == errorCode &&
-        other.requestId == requestId;
+        other.requestId == requestId &&
+        other.traceId == traceId;
   }
 
   @override
-  int get hashCode => Object.hash(runtimeType, message, errorCode, requestId);
+  int get hashCode =>
+      Object.hash(runtimeType, message, errorCode, requestId, traceId);
 }
 
 /// Thrown when a PKCE flow deep link is missing the `code` query parameter
@@ -45,11 +52,14 @@ class AuthPKCEGrantCodeExchangeException extends AuthException {
 /// is active, a required access or refresh token is empty, or a response that
 /// should have issued a session came without one.
 class AuthSessionMissingException extends AuthException {
-  AuthSessionMissingException({String? message, super.requestId})
-    : super(
-        message ?? 'Auth session missing!',
-        errorCode: ErrorCode.sessionMissing.code,
-      );
+  AuthSessionMissingException({
+    String? message,
+    super.requestId,
+    super.traceId,
+  }) : super(
+         message ?? 'Auth session missing!',
+         errorCode: ErrorCode.sessionMissing.code,
+       );
 
   @override
   String get exceptionName => 'AuthSessionMissingException';
@@ -69,6 +79,7 @@ class AuthSessionsNotRevokedException extends AuthException {
         'them.',
         errorCode: cause.errorCode,
         requestId: cause.requestId,
+        traceId: cause.traceId,
       );
 
   /// The scope the sign out was asked for.
@@ -93,7 +104,8 @@ class AuthSessionsNotRevokedException extends AuthException {
   @override
   String toString() =>
       '$exceptionName(message: $message, errorCode: $errorCode, '
-      'requestId: $requestId, scope: ${scope.name}, cause: $cause)';
+      'requestId: $requestId, traceId: $traceId, scope: ${scope.name}, '
+      'cause: $cause)';
 }
 
 /// Thrown when an auth request failed in a way that is worth retrying.
@@ -102,8 +114,11 @@ class AuthSessionsNotRevokedException extends AuthException {
 /// [AuthRetryableFetchException], and a 5xx the service answered is an
 /// [AuthRetryableApiException]. Catch this type to cover both.
 abstract class AuthRetryableException extends AuthException {
-  const AuthRetryableException({required String message, super.requestId})
-    : super(message);
+  const AuthRetryableException({
+    required String message,
+    super.requestId,
+    super.traceId,
+  }) : super(message);
 }
 
 /// Thrown when a request never reached the auth service, for example on a
@@ -114,6 +129,7 @@ class AuthRetryableFetchException extends AuthRetryableException
   AuthRetryableFetchException({
     super.message = 'AuthRetryableFetchException',
     super.requestId,
+    super.traceId,
     this.cause,
   });
 
@@ -132,6 +148,7 @@ class AuthRetryableApiException extends AuthRetryableException
     required super.message,
     required this.statusCode,
     super.requestId,
+    super.traceId,
     this.headers = const {},
     this.body,
   });
@@ -168,6 +185,7 @@ class AuthApiException extends AuthException with SupabaseApiException {
     required this.statusCode,
     super.errorCode,
     super.requestId,
+    super.traceId,
     this.headers = const {},
     this.body,
   });
@@ -203,6 +221,7 @@ class AuthUnknownException extends AuthException {
     required String message,
     required this.originalError,
     super.requestId,
+    super.traceId,
   }) : super(message);
 
   /// May contain a non 2xx [http.Response] object or the original thrown error.
@@ -214,7 +233,8 @@ class AuthUnknownException extends AuthException {
   @override
   String toString() =>
       '$exceptionName(message: $message, errorCode: $errorCode, '
-      'requestId: $requestId, originalError: $originalError)';
+      'requestId: $requestId, traceId: $traceId, '
+      'originalError: $originalError)';
 }
 
 /// Thrown when a password fails the project's strength requirements.
@@ -224,6 +244,7 @@ class AuthWeakPasswordException extends AuthApiException {
     required super.statusCode,
     required this.reasons,
     super.requestId,
+    super.traceId,
     super.headers,
     super.body,
   }) : super(message, errorCode: ErrorCode.weakPassword.code);
@@ -237,7 +258,8 @@ class AuthWeakPasswordException extends AuthApiException {
   @override
   String toString() =>
       '$exceptionName(message: $message, statusCode: $statusCode, '
-      'errorCode: $errorCode, requestId: $requestId, reasons: $reasons)';
+      'errorCode: $errorCode, requestId: $requestId, traceId: $traceId, '
+      'reasons: $reasons)';
 }
 
 /// Thrown when a JWT could not be parsed or verified, for example by

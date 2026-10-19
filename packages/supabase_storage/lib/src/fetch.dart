@@ -35,6 +35,7 @@ class Fetch {
   ) {
     final data = tryDecodeJsonObject(response.body);
     final requestId = response.headers.requestId;
+    final traceId = response.request?.headers.traceId;
 
     if (data == null) {
       storageLogger.fine(
@@ -44,6 +45,7 @@ class Fetch {
         response.body.isEmpty ? (response.reasonPhrase ?? '') : response.body,
         statusCode: response.statusCode,
         requestId: requestId,
+        traceId: traceId,
         headers: response.headers,
         body: response.body,
       );
@@ -53,6 +55,7 @@ class Fetch {
       data,
       response.statusCode,
       requestId: requestId,
+      traceId: traceId,
       headers: response.headers,
       body: response.body,
     );
@@ -62,14 +65,18 @@ class Fetch {
     return exception;
   }
 
-  StorageTransportException _transportException(Uri? url, Exception error) {
+  StorageTransportException _transportException(
+    http.BaseRequest? request,
+    Exception error,
+  ) {
     storageLogger.fine(
       () =>
           'StorageTransportException (${error.runtimeType}) for '
-          '${url?.loggable}',
+          '${request?.url.loggable}',
     );
     return StorageTransportException(
       'Request failed: ${loggableErrorText(error)}',
+      traceId: request?.headers.traceId,
       cause: error,
     );
   }
@@ -88,7 +95,7 @@ class Fetch {
     } on SupabaseException {
       rethrow;
     } on Exception catch (error) {
-      throw _transportException(request.url, error);
+      throw _transportException(request, error);
     }
   }
 
@@ -105,15 +112,17 @@ class Fetch {
     } on http.RequestAbortedException {
       rethrow;
     } on Exception catch (error) {
-      final url = streamedResponse.request?.url;
+      final request = streamedResponse.request;
+      final url = request?.url;
       if (isSuccessStatusCode(streamedResponse.statusCode) ||
           error is TimeoutException) {
-        throw _transportException(url, error);
+        throw _transportException(request, error);
       }
       final exception = StorageApiException(
         'Failed to read the response: ${loggableErrorText(error)}',
         statusCode: streamedResponse.statusCode,
         requestId: streamedResponse.headers.requestId,
+        traceId: request?.headers.traceId,
         headers: streamedResponse.headers,
       );
       storageLogger.fine(
@@ -307,6 +316,7 @@ class Fetch {
         throw StorageException(
           'Expected a $T response, but got a ${body.runtimeType}',
           requestId: response.headers.requestId,
+          traceId: response.request?.headers.traceId,
         );
       }
       return body;
@@ -404,7 +414,7 @@ class Fetch {
               error is SupabaseException ||
               identical(error, progress?.callbackError?.$1);
           sink.addError(
-            isPassedThrough ? error : _transportException(request.url, error),
+            isPassedThrough ? error : _transportException(request, error),
             stackTrace,
           );
         },
