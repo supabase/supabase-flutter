@@ -333,7 +333,12 @@ class FunctionsClient {
       if (isSuccessStatus || error is TimeoutException) {
         throw _unreadableResponse(error, request);
       }
-      throw _apiException(response, isRelayError, details: error);
+      throw _apiException(
+        response,
+        isRelayError,
+        traceId: request.headers.traceId,
+        details: error,
+      );
     }
     final dynamic data;
     if (_isJson(responseType)) {
@@ -382,6 +387,7 @@ class FunctionsClient {
     throw _apiException(
       response,
       isRelayError,
+      traceId: request.headers.traceId,
       details: data,
       body: utf8.decode(bodyBytes, allowMalformed: true),
     );
@@ -495,7 +501,7 @@ class FunctionsClient {
   }
 
   /// Builds the exception for an error [response], a relay one when
-  /// [isRelayError].
+  /// [isRelayError], to the request that carried [traceId].
   ///
   /// A JSON object body supplies the message and the error code. Otherwise the
   /// message is the reason phrase, and when that is absent too, as it is over
@@ -503,6 +509,7 @@ class FunctionsClient {
   FunctionsApiException _apiException(
     http.StreamedResponse response,
     bool isRelayError, {
+    required String? traceId,
     required Object? details,
     String? body,
   }) {
@@ -519,7 +526,6 @@ class FunctionsClient {
       ),
       _ => (message: response.reasonPhrase, errorCode: null),
     };
-    final traceId = response.request?.headers.traceId;
     if (isRelayError) {
       return FunctionsRelayException(
         statusCode: response.statusCode,
