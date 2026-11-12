@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart';
@@ -23,8 +23,8 @@ class _MockWidgetState extends State<MockWidget> {
   @override
   Widget build(BuildContext context) {
     return isSignedIn
-        ? TextButton(
-            onPressed: () {
+        ? GestureDetector(
+            onTap: () {
               unawaited(
                 Supabase.instance.client.auth.signOut().catchError((_) {}),
               );
