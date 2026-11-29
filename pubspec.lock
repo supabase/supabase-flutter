@@ -843,10 +843,10 @@ packages:
     dependency: transitive
     description:
       name: postgres
-      sha256: "45a7ea2d064526500a44b1a62680e21406d5b3f3f3b1c21feb8b3053c2bad95e"
+      sha256: b4461cc5eb5043759b16217925f0ea76b14a7549732488d55d7293bc3078a414
       url: "https://pub.dev"
     source: hosted
-    version: "3.6.0"
+    version: "3.7.0"
   process:
     dependency: transitive
     description:
