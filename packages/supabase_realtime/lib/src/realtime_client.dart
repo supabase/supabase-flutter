@@ -391,6 +391,14 @@ class RealtimeClient {
 
   StreamSubscription<dynamic>? _connectionSubscription;
 
+  /// The close of the socket that [_disconnect] waits for, or `null` when no
+  /// close is in progress.
+  Future<void>? _closing;
+
+  /// Counts the calls to [_disconnect], so that a [connect] waiting for a
+  /// close can tell that a later disconnect was requested meanwhile.
+  int _disconnects = 0;
+
   /// Messages pushed while the socket was not connected, sent out once a
   /// connection is next established.
   ///
@@ -440,8 +448,18 @@ class RealtimeClient {
   /// refused the upgrade with HTTP status 401, 403 or 404. Then the error is
   /// reported and the client waits for the next connect, such as from a
   /// channel subscribing.
+  ///
+  /// While the socket is closing, this waits for the close to finish and then
+  /// opens a new socket. A [disconnect] requested during that wait cancels
+  /// this connect.
   @internal
   Future<void> connect() async {
+    final closing = _closing;
+    if (closing != null) {
+      final disconnects = _disconnects;
+      await closing.catchError((Object _) {});
+      if (disconnects != _disconnects) return;
+    }
     if (_connection != null) {
       if (_connectionState != SocketState.closed) {
         return;
@@ -541,8 +559,10 @@ class RealtimeClient {
   Future<void> _disconnect({int? code, String? reason}) async {
     _cancelPendingDisconnect();
     _accessTokenResolution++;
+    _disconnects++;
     final localConnection = _connection;
     if (localConnection != null) {
+      (Object, StackTrace)? closeError;
       final oldState = _connectionState;
       final shouldCloseSink =
           oldState == SocketState.open || oldState == SocketState.connecting;
@@ -564,22 +584,26 @@ class RealtimeClient {
           _onConnectionClose(null);
         }
 
-        if (code != null) {
-          // Add a timeout to close the sink to avoid hanging in case something
-          // is wrong with the connection. The Dart SDK has a timeout of 5
-          // seconds for closing the IO WebSocket connection, so we set a
-          // timeout of 6 seconds here to avoid hanging indefinitely.
-          await localConnection.sink
-              .close(code, reason ?? '')
-              .timeout(connectionCloseTimeout, onTimeout: onTimeout);
-        } else {
-          await localConnection.sink.close().timeout(
-            connectionCloseTimeout,
-            onTimeout: onTimeout,
-          );
+        // Add a timeout to close the sink to avoid hanging in case something
+        // is wrong with the connection. The Dart SDK has a timeout of 5
+        // seconds for closing the IO WebSocket connection, so we set a
+        // timeout of 6 seconds here to avoid hanging indefinitely.
+        final closing = Future<void>.sync(
+          () => code != null
+              ? localConnection.sink.close(code, reason ?? '')
+              : localConnection.sink.close(),
+        ).timeout(connectionCloseTimeout, onTimeout: onTimeout);
+        _closing = closing;
+        try {
+          await closing;
+          realtimeLogger.fine('Disconnected');
+        } catch (error, stackTrace) {
+          realtimeLogger.warning('Error while closing connection', error);
+          closeError = (error, stackTrace);
+        } finally {
+          _closing = null;
         }
         _connectionState = SocketState.disconnected;
-        realtimeLogger.fine('Disconnected');
       }
 
       // Cancel any reconnect scheduled by `_onConnectionClose`. When the socket
@@ -590,7 +614,7 @@ class RealtimeClient {
       _stopNetworkWakeSpacing();
 
       _connection = null;
-      await _connectionSubscription?.cancel();
+      final subscription = _connectionSubscription;
       _connectionSubscription = null;
 
       // Drop the chain so a write or dispatch from the closed connection does
@@ -602,6 +626,13 @@ class RealtimeClient {
       // remove open handles
       _heartbeatTimer?.cancel();
       _cancelLivenessProbe();
+
+      // Awaited last, since a connect() waiting for the close above opens the
+      // next socket during this await.
+      await subscription?.cancel();
+      if (closeError case (final error, final stackTrace)) {
+        Error.throwWithStackTrace(error, stackTrace);
+      }
     }
   }
 
@@ -751,7 +782,7 @@ class RealtimeClient {
     _cancelPendingDisconnect();
     if (disconnectOnEmptyChannelsAfter == Duration.zero) {
       realtimeLogger.fine('Disconnecting immediately, no channels remaining');
-      unawaited(disconnect());
+      disconnect().ignore();
       return;
     }
     _pendingDisconnectTimer = Timer(
@@ -763,7 +794,7 @@ class RealtimeClient {
             'Deferred disconnect fired with no channels remaining, '
             'disconnecting',
           );
-          unawaited(disconnect());
+          disconnect().ignore();
         }
       },
     );
