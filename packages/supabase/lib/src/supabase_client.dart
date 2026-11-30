@@ -14,6 +14,7 @@ import 'package:supabase_common/supabase_common.dart';
 import 'api_key.dart';
 import 'auth_http_client.dart';
 import 'counter.dart';
+import 'redirect_http_client.dart';
 import 'supabase_url.dart';
 import 'trace_http_client.dart';
 
@@ -135,7 +136,9 @@ class SupabaseClient {
         authOptions.persistSession) {
       throw ArgumentError(_missingAsyncStorageMessage);
     }
-    final baseHttpClient = httpClient ?? createDefaultHttpClient();
+    final baseHttpClient = CrossOriginRedirectClient(
+      httpClient ?? createDefaultHttpClient(),
+    );
     final tracedHttpClient = tracePropagationOptions == null
         ? baseHttpClient
         : TracePropagationClient(

@@ -364,7 +364,7 @@ void main() {
       final redirected = httpClient.requests.last;
       expect(redirected.headers.containsKey('authorization'), isFalse);
       expect(redirected.headers.containsKey('proxy-authorization'), isFalse);
-      expect(redirected.headers['apikey'], 'key');
+      expect(redirected.headers.containsKey('apikey'), isFalse);
     });
 
     test('keeps credentials and resolves a relative redirect', () async {
