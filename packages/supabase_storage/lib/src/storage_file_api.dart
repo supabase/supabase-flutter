@@ -58,8 +58,15 @@ class StorageFileApi {
     // separators and characters that are already valid in a path segment
     // (such as `:` in ISO-8601 timestamps) are preserved, so URLs for existing
     // valid keys are unchanged.
-    final cleanPath = _removeEmptyFolders(path);
-    final encodedPath = Uri(pathSegments: cleanPath.split('/')).path;
+    final segments = _removeEmptyFolders(path).split('/');
+    if (segments.any((segment) => segment == '.' || segment == '..')) {
+      throw ArgumentError.value(
+        path,
+        'path',
+        'Must not contain a "." or ".." segment',
+      );
+    }
+    final encodedPath = Uri(pathSegments: segments).path;
     return '$_encodedBucketId/$encodedPath';
   }
 
