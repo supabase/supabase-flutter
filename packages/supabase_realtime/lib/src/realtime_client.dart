@@ -449,9 +449,10 @@ class RealtimeClient {
   /// reported and the client waits for the next connect, such as from a
   /// channel subscribing.
   ///
-  /// While the socket is closing, this waits for the close to finish and then
-  /// opens a new socket. A [disconnect] requested during that wait cancels
-  /// this connect.
+  /// While the socket is closing, or a dropped socket is being cleaned up,
+  /// this waits for that to finish and then opens a new socket, unless
+  /// another connect opened one in the meantime. A [disconnect] requested
+  /// during that wait cancels this connect.
   @internal
   Future<void> connect() async {
     final closing = _closing;
@@ -464,7 +465,13 @@ class RealtimeClient {
       if (_connectionState != SocketState.closed) {
         return;
       }
-      await _disconnect();
+      final disconnecting = _disconnect();
+      final disconnects = _disconnects;
+      await disconnecting;
+      if (_connectionState != SocketState.closed ||
+          disconnects != _disconnects) {
+        return;
+      }
     }
 
     try {
