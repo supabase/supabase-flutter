@@ -1032,6 +1032,60 @@ void main() {
       expect(message[4], containsPair('myKey', 'myValue'));
     });
 
+    test('fails a presence track before subscribing', () async {
+      expect(
+        await channel.track({'online_at': 'now'}),
+        ChannelResponse.error,
+      );
+    });
+
+    test(
+      'fails a presence message while joining instead of buffering it',
+      () async {
+        final subscribed = channel.onStatusChange.firstWhere(
+          (change) => change.status == RealtimeSubscribeStatus.subscribed,
+        );
+        channel.subscribe();
+
+        expect(
+          await channel.track({'online_at': 'early'}),
+          ChannelResponse.error,
+        );
+        expect(await channel.untrack(), ChannelResponse.error);
+
+        final serverSocket = await mockServer.first.then(
+          WebSocketTransformer.upgrade,
+        );
+        final presenceMessages = <List<dynamic>>[];
+        serverSocket.listen((frame) {
+          final message = jsonDecode(frame as String) as List;
+          if (message[3] == 'presence') presenceMessages.add(message);
+          if (message[3] case 'phx_join' || 'presence') {
+            serverSocket.add(
+              jsonEncode([
+                message[0],
+                message[1],
+                message[2],
+                'phx_reply',
+                {'status': 'ok', 'response': <String, dynamic>{}},
+              ]),
+            );
+          }
+        });
+        await subscribed;
+
+        expect(
+          await channel.track({'online_at': 'joined'}),
+          ChannelResponse.ok,
+        );
+        expect(presenceMessages, hasLength(1));
+        expect(
+          presenceMessages.single[4],
+          containsPair('payload', {'online_at': 'joined'}),
+        );
+      },
+    );
+
     test('throws instead of falling back to REST when not subscribed', () {
       return expectLater(
         channel.send(

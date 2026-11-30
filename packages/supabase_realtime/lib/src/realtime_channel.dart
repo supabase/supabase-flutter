@@ -500,6 +500,11 @@ class RealtimeChannel {
   /// Shares [payload] with every other client tracking presence on this
   /// channel.
   ///
+  /// Resolves with [ChannelResponse.error] without sending anything while the
+  /// channel is not joined, including while it rejoins. The server drops this
+  /// client's presence when the channel leaves, so track again each time the
+  /// channel reports [RealtimeSubscribeStatus.subscribed].
+  ///
   /// [timeout] bounds how long to wait for the server to acknowledge it, and
   /// defaults to the client's timeout.
   ///
@@ -527,6 +532,9 @@ class RealtimeChannel {
   }
 
   /// Stops sharing this client's presence on this channel.
+  ///
+  /// Resolves with [ChannelResponse.error] without sending anything while the
+  /// channel is not joined.
   ///
   /// [timeout] bounds how long to wait for the server to acknowledge it, and
   /// defaults to the client's timeout.
@@ -1183,7 +1191,9 @@ class RealtimeChannel {
   /// buffered, and resolves with [ChannelResponse.timedOut] if the join takes
   /// longer than the timeout. A message on a channel that is leaving or has
   /// closed resolves with [ChannelResponse.error] without being sent, as does
-  /// a buffered one when the channel closes.
+  /// a buffered one when the channel closes. A presence message is never
+  /// buffered: it resolves with [ChannelResponse.error] without being sent
+  /// unless the channel is joined.
   ///
   /// With the built-in codec, a payload that cannot be encoded, for example
   /// one holding a [DateTime], completes the future with the encode error
@@ -1225,6 +1235,10 @@ class RealtimeChannel {
       } catch (error, stackTrace) {
         return Future.error(error, stackTrace);
       }
+    }
+
+    if (type == RealtimeListenType.presence && !canPush) {
+      return Future.value(ChannelResponse.error);
     }
 
     final isUnacknowledgedBroadcast =
