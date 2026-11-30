@@ -449,9 +449,10 @@ class RealtimeClient {
   /// reported and the client waits for the next connect, such as from a
   /// channel subscribing.
   ///
-  /// While the socket is closing, this waits for the close to finish and then
-  /// opens a new socket. A [disconnect] requested during that wait cancels
-  /// this connect.
+  /// While the socket is closing, or a dropped socket is being cleaned up,
+  /// this waits for that to finish and then opens a new socket, unless
+  /// another connect opened one in the meantime. A [disconnect] requested
+  /// during that wait cancels this connect.
   @internal
   Future<void> connect() async {
     final closing = _closing;
@@ -464,7 +465,7 @@ class RealtimeClient {
       if (_connectionState != SocketState.closed) {
         return;
       }
-      await _disconnect();
+      if (!await _disconnectBeforeConnect()) return;
     }
 
     try {
@@ -538,8 +539,17 @@ class RealtimeClient {
   static const _fatalUpgradeStatusCodes = {401, 403, 404};
 
   Future<void> _reconnect() async {
-    await _disconnect();
-    await connect();
+    if (await _disconnectBeforeConnect()) await connect();
+  }
+
+  /// Cleans up the socket before a connect, and returns whether the connect
+  /// should go ahead: `false` when another connect opened a socket or a
+  /// [disconnect] ran in the meantime.
+  Future<bool> _disconnectBeforeConnect() async {
+    final disconnecting = _disconnect();
+    final disconnects = _disconnects;
+    await disconnecting;
+    return _connection == null && disconnects == _disconnects;
   }
 
   /// Disconnects the socket with status [code] and [reason] for the

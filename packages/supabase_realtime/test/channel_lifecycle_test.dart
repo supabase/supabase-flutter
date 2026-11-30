@@ -265,6 +265,63 @@ void main() {
         async.elapse(client.timeout);
       });
     });
+
+    int Function() useClientWhoseFirstConnectFails() {
+      var attempts = 0;
+      client = RealtimeClient(
+        'ws://localhost:0',
+        transport: (url, headers) {
+          attempts++;
+          if (attempts > 1) return transport.call(url, headers);
+          final failing = MockIOWebSocketChannel();
+          when(
+            () => failing.ready,
+          ).thenAnswer((_) => Future.error(Exception('connection refused')));
+          return failing;
+        },
+      );
+      return () => attempts;
+    }
+
+    test('channels subscribed after a failed connect share one new socket', () {
+      fakeAsync((async) {
+        final attempts = useClientWhoseFirstConnectFails();
+        client.channel('first').subscribe();
+        async.flushMicrotasks();
+        expect(client.connectionState, SocketState.closed);
+
+        final second = client.channel('second').subscribe();
+        final third = client.channel('third').subscribe();
+        async.flushMicrotasks();
+
+        expect(attempts(), 2);
+        expect(second.isJoined, isTrue);
+        expect(third.isJoined, isTrue);
+
+        unawaited(client.removeAllChannels());
+        async.elapse(client.timeout);
+      });
+    });
+
+    test('a disconnect requested while a connect cleans up the closed socket '
+        'keeps the client disconnected', () {
+      fakeAsync((async) {
+        final attempts = useClientWhoseFirstConnectFails();
+        client.channel('first').subscribe();
+        async.flushMicrotasks();
+        expect(client.connectionState, SocketState.closed);
+
+        client.channel('second').subscribe();
+        unawaited(client.disconnect());
+        async.flushMicrotasks();
+
+        expect(attempts(), 1);
+        expect(client.isConnected, isFalse);
+
+        unawaited(client.removeAllChannels());
+        async.elapse(client.timeout);
+      });
+    });
   });
 
   group('a second channel with the same name', () {
