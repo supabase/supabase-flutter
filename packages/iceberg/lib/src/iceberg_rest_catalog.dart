@@ -490,6 +490,12 @@ class IcebergRestCatalog {
 
   /// Sets and removes properties on a namespace.
   ///
+  /// {@template iceberg_not_on_supabase}
+  /// Supabase analytics buckets do not support this operation and throw an
+  /// [IcebergNotFoundException]. It works against other catalogs that
+  /// implement it.
+  /// {@endtemplate}
+  ///
   /// {@macro iceberg_abort_signal}
   Future<UpdateNamespacePropertiesResult> updateNamespaceProperties(
     List<String> namespace, {
@@ -651,6 +657,8 @@ class IcebergRestCatalog {
 
   /// Registers an existing metadata file as a table.
   ///
+  /// {@macro iceberg_not_on_supabase}
+  ///
   /// {@macro iceberg_abort_signal}
   Future<TableMetadata> registerTable(
     List<String> namespace,
@@ -802,6 +810,8 @@ class IcebergRestCatalog {
   }
 
   /// Renames a table. Servers may or may not support cross namespace renames.
+  ///
+  /// {@macro iceberg_not_on_supabase}
   ///
   /// {@macro iceberg_abort_signal}
   Future<void> renameTable(
