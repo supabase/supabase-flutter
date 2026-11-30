@@ -294,6 +294,8 @@ await Supabase.initialize(
   gets no imports injected, so it imports everything it uses, the schema as
   `package:my_app/supabase_schema.g.dart`
 - Line length limit is 80 characters
+- Never suppress a lint with `// ignore:` or `// ignore_for_file:`, for the
+  analyzer or DCM. Change the code so the lint no longer applies
 - The "Pana" CI check scores the published packages a pull request changes and
   their dependents, or every package in a release pull request, and fails when
   one loses pub.dev points. It runs
