@@ -368,6 +368,25 @@ void main() {
       },
     );
 
+    test('sends the public schema when none is given', () {
+      channel.onPostgresChanges(
+        event: PostgresChangeEvent.all,
+        table: 'todos',
+        filter: PostgresChangeFilter(
+          type: PostgresChangeFilterType.eq,
+          column: 'id',
+          value: 1,
+        ),
+      );
+
+      channel.subscribe();
+
+      final sentFilter =
+          (channel.joinPush.payload['config']['postgres_changes'] as List)[0]
+              as Map<String, dynamic>;
+      expect(sentFilter['schema'], 'public');
+    });
+
     test('forwards `select` columns in the join payload', () {
       channel.onPostgresChanges(
         event: PostgresChangeEvent.all,

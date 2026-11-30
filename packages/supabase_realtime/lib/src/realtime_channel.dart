@@ -568,9 +568,8 @@ class RealtimeChannel {
   /// [event] determines whether you listen to `insert`, `update`, `delete`, or
   /// all of the events.
   ///
-  /// [schema] is the schema of the database on which to set up the listener.
-  /// The listener will return all changes from every listenable schema if
-  /// omitted.
+  /// [schema] is the schema of the database on which to set up the listener,
+  /// `public` if omitted.
   ///
   /// [table] is the table of the database on which to setup the listener. The
   /// listener will return all changes from every listenable table if omitted.
@@ -610,7 +609,7 @@ class RealtimeChannel {
   /// ```
   Stream<PostgresChangePayload> onPostgresChanges({
     required PostgresChangeEvent event,
-    String? schema,
+    String schema = 'public',
     String? table,
     PostgresChangeFilter? filter,
     List<PostgresChangeFilter>? filters,
