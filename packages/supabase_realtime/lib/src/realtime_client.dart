@@ -543,7 +543,10 @@ class RealtimeClient {
   static const _fatalUpgradeStatusCodes = {401, 403, 404};
 
   Future<void> _reconnect() async {
-    await _disconnect();
+    final disconnecting = _disconnect();
+    final disconnects = _disconnects;
+    await disconnecting;
+    if (disconnects != _disconnects) return;
     await connect();
   }
 
