@@ -2842,7 +2842,7 @@ Every failure of `invoke()` other than an abort or a failing `accessToken` callb
 an `AccessTokenException`, is one of the three. A body that cannot be encoded as JSON, or a
 multipart `body` that is not a map of strings, throws a `FunctionsFetchException` before anything
 is sent, where it used to throw a `JsonUnsupportedObjectError` or a `TypeError`. A
-successful response whose JSON body does not parse, or whose `text/` body is not valid UTF-8,
+successful response whose JSON body does not parse, or whose text body is not valid UTF-8,
 throws a `FunctionsFetchException` caused by the `FormatException`, where it used to throw the
 `FormatException` itself.
 
