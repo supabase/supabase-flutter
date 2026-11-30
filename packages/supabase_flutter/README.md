@@ -82,7 +82,7 @@ session before it returns. Find the URL and the publishable key of your
 project in the dashboard under **Project Settings > API Keys**.
 
 ```dart file
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 Future<void> main() async {
@@ -91,7 +91,7 @@ Future<void> main() async {
     url: 'https://your-project.supabase.co',
     publishableKey: 'your-publishable-key',
   );
-  runApp(const MaterialApp(home: Placeholder()));
+  runApp(const Placeholder());
 }
 
 final supabase = Supabase.instance.client;
@@ -641,7 +641,7 @@ Create the stream once, in a `State` or a controller. A stream created inside
 connection.
 
 ```dart file
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:my_app/supabase_schema.g.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
