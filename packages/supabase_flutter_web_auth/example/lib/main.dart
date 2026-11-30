@@ -1,9 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:supabase_flutter_web_auth/supabase_flutter_web_auth.dart';
+
+const _accentColor = Color(0xFF3ECF8E);
+const _textColor = Color(0xFF1C1C1C);
 
 Future<void> main() async {
   await Supabase.initialize(
@@ -21,9 +24,11 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const MaterialApp(
+    return WidgetsApp(
       title: 'supabase_flutter_web_auth Demo',
-      home: MyHomePage(),
+      color: _accentColor,
+      textStyle: const TextStyle(color: _textColor, fontSize: 16),
+      builder: (context, child) => const MyHomePage(),
     );
   }
 }
@@ -37,6 +42,7 @@ class MyHomePage extends StatefulWidget {
 
 class _MyHomePageState extends State<MyHomePage> {
   User? _user;
+  String? _message;
   StreamSubscription<AuthState>? _authSubscription;
 
   @override
@@ -45,15 +51,14 @@ class _MyHomePageState extends State<MyHomePage> {
     _user = Supabase.instance.client.auth.currentUser;
     _authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen(
       (data) {
+        final user = data.session?.user;
         setState(() {
-          _user = data.session?.user;
+          if (user?.id != _user?.id) _message = null;
+          _user = user;
         });
       },
       onError: (Object error, StackTrace stackTrace) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Authentication error: $error')),
-        );
+        _showMessage('Authentication error: $error');
       },
     );
   }
@@ -64,20 +69,15 @@ class _MyHomePageState extends State<MyHomePage> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('OAuth via web auth session')),
-      body: _user == null ? const _SignInForm() : _SignedInView(user: _user!),
-    );
+  void _showMessage(String? message) {
+    if (!mounted) return;
+    setState(() {
+      _message = message;
+    });
   }
-}
 
-class _SignInForm extends StatelessWidget {
-  const _SignInForm();
-
-  Future<void> _signInWithGitHub(BuildContext context) async {
-    final messenger = ScaffoldMessenger.of(context);
+  Future<void> _signInWithGitHub() async {
+    _showMessage(null);
     try {
       final launched = await Supabase.instance.client.auth.signInWithOAuth(
         OAuthProvider.github,
@@ -85,58 +85,102 @@ class _SignInForm extends StatelessWidget {
             ? null
             : 'io.supabase.flutterwebauthexample://oauth-callback',
       );
-      if (!launched) {
-        messenger.showSnackBar(
-          const SnackBar(content: Text('Sign-in was cancelled')),
-        );
-      }
+      if (!launched) _showMessage('Sign-in was cancelled');
     } on Object catch (error) {
-      messenger.showSnackBar(
-        SnackBar(content: Text('Could not start sign-in: $error')),
-      );
+      _showMessage('Could not start sign-in: $error');
+    }
+  }
+
+  Future<void> _signOut() async {
+    _showMessage(null);
+    try {
+      await Supabase.instance.client.auth.signOut();
+    } on AuthException catch (error) {
+      _showMessage('Signed out, but not on the server: $error');
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: ElevatedButton(
-        onPressed: () => unawaited(_signInWithGitHub(context)),
-        child: const Text('Sign in with GitHub'),
+    final user = _user;
+    final message = _message;
+    return ColoredBox(
+      color: const Color(0xFFFFFFFF),
+      child: SafeArea(
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 16,
+            children: [
+              const Text(
+                'OAuth via web auth session',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              ),
+              if (user == null)
+                _Button(
+                  label: 'Sign in with GitHub',
+                  onPressed: () => unawaited(_signInWithGitHub()),
+                )
+              else ...[
+                Text('Signed in as ${user.email}'),
+                _Button(
+                  label: 'Sign out',
+                  onPressed: () => unawaited(_signOut()),
+                ),
+              ],
+              if (message != null) Text(message, textAlign: TextAlign.center),
+            ],
+          ),
+        ),
       ),
     );
   }
 }
 
-class _SignedInView extends StatelessWidget {
-  const _SignedInView({required this.user});
+class _Button extends StatefulWidget {
+  const _Button({required this.label, required this.onPressed});
 
-  final User user;
+  final String label;
+  final VoidCallback onPressed;
 
-  Future<void> _signOut(BuildContext context) async {
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      await Supabase.instance.client.auth.signOut();
-    } on AuthException catch (error) {
-      messenger.showSnackBar(
-        SnackBar(content: Text('Signed out, but not on the server: $error')),
-      );
-    }
-  }
+  @override
+  State<_Button> createState() => _ButtonState();
+}
+
+class _ButtonState extends State<_Button> {
+  var _focused = false;
+
+  void _activate(ActivateIntent intent) => widget.onPressed();
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 16,
-        children: [
-          Text('Signed in as ${user.email}'),
-          TextButton(
-            onPressed: () => unawaited(_signOut(context)),
-            child: const Text('Sign out'),
+    return Semantics(
+      button: true,
+      child: FocusableActionDetector(
+        mouseCursor: SystemMouseCursors.click,
+        onShowFocusHighlight: (focused) => setState(() => _focused = focused),
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: _activate,
           ),
-        ],
+        },
+        child: GestureDetector(
+          onTap: widget.onPressed,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: _accentColor,
+              border: Border.all(
+                color: _focused ? _textColor : _accentColor,
+                width: 2,
+              ),
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+              child: Text(widget.label),
+            ),
+          ),
+        ),
       ),
     );
   }
