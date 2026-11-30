@@ -341,6 +341,26 @@ void main() {
       expect(queryParameters['sortOrder'], 'desc');
     });
 
+    test('reads the error of a failed analytics bucket request', () async {
+      customHttpClient.stub({
+        'error': {
+          'message': 'Bucket already exists',
+          'type': 'BucketAlreadyExists',
+          'code': 409,
+        },
+      }, statusCode: 409);
+
+      await expectLater(
+        client.createAnalyticsBucket('warehouse'),
+        throwsA(
+          isA<StorageApiException>()
+              .having((e) => e.message, 'message', 'Bucket already exists')
+              .having((e) => e.errorCode, 'errorCode', 'BucketAlreadyExists')
+              .having((e) => e.statusCode, 'statusCode', 409),
+        ),
+      );
+    });
+
     test('should delete analytics bucket', () async {
       customHttpClient.stub({'message': 'Successfully deleted'});
 
