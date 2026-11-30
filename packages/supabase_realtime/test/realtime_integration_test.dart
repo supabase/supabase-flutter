@@ -271,6 +271,27 @@ void main() {
       expect(joinPayload.newPresences, isNotEmpty);
     });
 
+    test('accepts presence listeners after a successful track', () async {
+      final channel = client.channel(
+        'presence-after-track',
+        const RealtimeChannelConfig(presenceKey: 'user-3'),
+      );
+      await _subscribe(channel);
+
+      expect(() => channel.onPresenceSync, throwsStateError);
+
+      await channel.track({'online_at': '2026-06-15T00:00:00Z'});
+      final joined = channel.onPresenceJoin.firstWhere(
+        (payload) =>
+            payload.newPresences.single.payload['online_at'] ==
+            '2026-06-16T00:00:00Z',
+      );
+      await channel.track({'online_at': '2026-06-16T00:00:00Z'});
+
+      final joinPayload = await joined.timeout(const Duration(seconds: 15));
+      expect(joinPayload.key, 'user-3');
+    });
+
     test('removes presence on untrack', () async {
       final channel = client.channel(
         'presence-untrack',

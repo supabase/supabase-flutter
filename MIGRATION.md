@@ -2395,6 +2395,22 @@ when the refresh brings no new token or the new one is rejected as well.
 A socket upgrade the server refuses with HTTP status 401, 403 or 404 is reported on
 `RealtimeClient.onStatusChange` and is not retried until a channel subscribes again.
 
+#### A presence listener after `subscribe()` needs presence on
+
+Reading `onPresenceSync`, `onPresenceJoin` or `onPresenceLeave` for the first time on a channel
+that is joining or joined with presence off throws a `StateError`. It used to rejoin the channel
+with presence on. A channel has presence on when a presence listener existed at `subscribe()`,
+when `RealtimeChannelConfig.presenceEnabled` is `true`, or after a successful `track()`.
+
+```dart
+final channel = supabase.channel(
+  'room',
+  options: const RealtimeChannelConfig(presenceEnabled: true),
+);
+channel.subscribe();
+channel.onPresenceSync.listen((_) => print(channel.presenceState()));
+```
+
 ### Storage
 
 #### Storage uploads return an `UploadResponse`

@@ -25,7 +25,8 @@ description: >-
 - Every listener is a `Stream`. There are no `callback:` parameters.
 - Create every `onTableChanges`, `onBroadcast` and presence stream before
   `channel.subscribe()`. A postgres changes listener added after it throws a
-  `StateError`.
+  `StateError`, and so does a presence listener on a channel with presence
+  off.
 - Cancel the subscriptions and call `supabase.removeChannel(channel)` when the
   feature is closed. A forgotten channel keeps receiving messages.
 - `supabase.channel(name)` returns the channel already open under that name,
