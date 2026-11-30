@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart';
 import 'package:supabase_functions/supabase_functions.dart';
@@ -280,6 +281,38 @@ void main() {
           ),
         ),
       );
+    });
+  });
+
+  group('binary responses', () {
+    // The start of a PNG file, which is not valid UTF-8.
+    final bytes = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A]);
+
+    for (final contentType in ['image/png', 'application/pdf', 'audio/mpeg']) {
+      test('$contentType is returned as bytes', () async {
+        httpClient.stub(
+          bytes,
+          path: '/functions/v1/hello',
+          headers: {'content-type': contentType},
+        );
+
+        final response = await functions.invoke('hello');
+
+        expect(response.data, isA<Uint8List>());
+        expect(response.data, bytes);
+      });
+    }
+
+    test('a text type is decoded as a String', () async {
+      httpClient.stubText(
+        '<p>Hello</p>',
+        path: '/functions/v1/hello',
+        contentType: 'text/html; charset=utf-8',
+      );
+
+      final response = await functions.invoke('hello');
+
+      expect(response.data, '<p>Hello</p>');
     });
   });
 

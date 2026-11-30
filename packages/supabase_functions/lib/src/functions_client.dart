@@ -352,7 +352,10 @@ class FunctionsClient {
         }
         data = decoded;
       }
-    } else if (responseType == HttpMediaType.octetStream.value) {
+    } else if (responseType == HttpMediaType.octetStream.value ||
+        (isSuccessStatus && !responseType.startsWith('text/'))) {
+      // Only a text type is decoded, so an image, a PDF or any other type
+      // whose bytes are not UTF-8 reaches the caller as it was sent.
       data = bodyBytes;
     } else if (isSuccessStatus) {
       try {

@@ -16,9 +16,10 @@ class FunctionsResponse {
   /// - `application/json` and any `+json` type, such as
   ///   `application/problem+json`: the decoded JSON, or `null` for an empty
   ///   body
-  /// - `application/octet-stream`: [Uint8List]
   /// - `text/event-stream`: [ByteStream]
-  /// - anything else: [String]
+  /// - any other `text/` type, or no `Content-Type` at all: [String]
+  /// - anything else, such as `application/octet-stream`, `image/png` or
+  ///   `application/pdf`: [Uint8List]
   final dynamic data;
 
   /// HTTP status code of the response.

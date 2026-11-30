@@ -2870,6 +2870,29 @@ region that has no constant yet.
 such as `application/problem+json`, which used to come back as a `String`. An empty JSON body is
 `null` instead of `""`. The response headers are now in `FunctionsResponse.headers`.
 
+#### Edge Function responses that are not text are a `Uint8List`
+
+A successful response is decoded as a `String` only when its type is a `text/` type, or when it has
+no `Content-Type`. Every other type that is not JSON or `text/event-stream`, such as `image/png`,
+`application/pdf` or `audio/mpeg`, is a `Uint8List` of the body, as `application/octet-stream`
+already was. Such a body used to be decoded as UTF-8, so `invoke()` threw a
+`FunctionsFetchException` for an image or a PDF and the bytes were lost.
+
+A text type outside `text/`, such as `application/xml`, is a `Uint8List` as well. Decode it with
+`utf8.decode`:
+
+```dart file
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+Future<String> sitemap(SupabaseClient supabase) async {
+  final response = await supabase.functions.invoke('sitemap');
+  return utf8.decode(response.data as Uint8List);
+}
+```
+
 #### The Iceberg exceptions join the same hierarchy
 
 `IcebergException` splits into two, the same way the other packages do:
