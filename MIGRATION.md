@@ -1918,10 +1918,15 @@ await channel.track({'online_at': now}, {'timeout': 5000});
 ```dart
 // After
 final channel = supabase.channel('room');
-await channel.track(
-  {'online_at': DateTime.now().toIso8601String()},
-  timeout: const Duration(seconds: 5),
-);
+channel.onStatusChange.listen((change) async {
+  if (change.status == RealtimeSubscribeStatus.subscribed) {
+    await channel.track(
+      {'online_at': DateTime.now().toIso8601String()},
+      timeout: const Duration(seconds: 5),
+    );
+  }
+});
+channel.subscribe();
 ```
 
 #### `track()` and `untrack()` fail while the channel is not joined
@@ -2990,7 +2995,7 @@ exception for token failures. An exception that is already a `SupabaseException`
 | --------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | `subscribe()` called twice throws a `String`                    | `StateError`                                                             |
 | `onPostgresChanges()` after `subscribe()` throws a `String`     | `StateError`                                                             |
-| `track()` or `untrack()` before `subscribe()` throws a `String` | `StateError`                                                             |
+| `track()` or `untrack()` before `subscribe()` throws a `String` | resolves with `ChannelResponse.error`                                    |
 | `httpSend()` times out with a `TimeoutException`                | `RealtimeTransportException` with the `TimeoutException` as `cause`      |
 | `httpSend()` gets a non-202 status, as `Exception(message)`     | `RealtimeApiException` with `statusCode`, `requestId`, `headers`, `body` |
 | `onStatusChange` reports `channelError` with an `Exception`     | `RealtimeException` with the server's reason as `message`                |

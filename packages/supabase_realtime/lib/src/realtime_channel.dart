@@ -1214,10 +1214,6 @@ class RealtimeChannel {
       return Future.value(ChannelResponse.error);
     }
 
-    if (type == RealtimeListenType.presence && !canPush) {
-      return Future.value(ChannelResponse.error);
-    }
-
     final completer = Completer<ChannelResponse>();
 
     final message = <String, dynamic>{
@@ -1239,6 +1235,10 @@ class RealtimeChannel {
       } catch (error, stackTrace) {
         return Future.error(error, stackTrace);
       }
+    }
+
+    if (type == RealtimeListenType.presence && !canPush) {
+      return Future.value(ChannelResponse.error);
     }
 
     final isUnacknowledgedBroadcast =

@@ -1059,19 +1059,17 @@ void main() {
         final presenceMessages = <List<dynamic>>[];
         serverSocket.listen((frame) {
           final message = jsonDecode(frame as String) as List;
-          switch (message[3]) {
-            case 'phx_join':
-            case 'presence':
-              if (message[3] == 'presence') presenceMessages.add(message);
-              serverSocket.add(
-                jsonEncode([
-                  message[0],
-                  message[1],
-                  message[2],
-                  'phx_reply',
-                  {'status': 'ok', 'response': <String, dynamic>{}},
-                ]),
-              );
+          if (message[3] == 'presence') presenceMessages.add(message);
+          if (message[3] case 'phx_join' || 'presence') {
+            serverSocket.add(
+              jsonEncode([
+                message[0],
+                message[1],
+                message[2],
+                'phx_reply',
+                {'status': 'ok', 'response': <String, dynamic>{}},
+              ]),
+            );
           }
         });
         await subscribed;
