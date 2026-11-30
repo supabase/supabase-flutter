@@ -252,7 +252,7 @@ void main() {
         () => vectors
             .from('embeddings')
             .index('documents')
-            .queryVectors(queryVector: [0.1, 0.2]),
+            .queryVectors(queryVector: [0.1, 0.2], topK: 1),
         throwsFormatExceptionNaming('distance'),
       );
     });

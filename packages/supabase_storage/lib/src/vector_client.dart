@@ -309,13 +309,13 @@ class StorageVectorIndexApi {
 
   /// Searches this index for the vectors most similar to [queryVector].
   ///
-  /// [topK] limits the number of matches returned. [filter] restricts the
+  /// [topK] is the number of matches to return. [filter] restricts the
   /// search to vectors whose metadata matches the given expression. Set
   /// [returnDistance] and [returnMetadata] to include the distance scores and
   /// metadata in the result.
   Future<VectorQueryResult> queryVectors({
     required List<double> queryVector,
-    int? topK,
+    required int topK,
     Map<String, dynamic>? filter,
     bool? returnDistance,
     bool? returnMetadata,
@@ -326,7 +326,7 @@ class StorageVectorIndexApi {
         'vectorBucketName': bucketName,
         'indexName': indexName,
         'queryVector': {'float32': queryVector},
-        'topK': ?topK,
+        'topK': topK,
         'filter': ?filter,
         'returnDistance': ?returnDistance,
         'returnMetadata': ?returnMetadata,
