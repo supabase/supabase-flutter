@@ -355,19 +355,23 @@ class FunctionsClient {
         }
         data = decoded;
       }
-    } else if (responseType == HttpMediaType.octetStream.value ||
-        (isSuccessStatus && !responseType.startsWith('text/'))) {
-      // On success, only a text type is decoded, so an image, a PDF or any
-      // other type that is not UTF-8 reaches the caller as it was sent.
-      data = bodyBytes;
-    } else if (isSuccessStatus) {
-      try {
-        data = utf8.decode(bodyBytes);
-      } on FormatException catch (error) {
-        throw _unreadableResponse(error);
+    } else if (_textEncoding(responseType, response.headers)
+        case final encoding?) {
+      if (isSuccessStatus) {
+        try {
+          data = encoding.decode(bodyBytes);
+        } on FormatException catch (error) {
+          throw _unreadableResponse(error);
+        }
+      } else {
+        data = switch (encoding) {
+          AsciiCodec() => ascii.decode(bodyBytes, allowInvalid: true),
+          Latin1Codec() => latin1.decode(bodyBytes),
+          _ => utf8.decode(bodyBytes, allowMalformed: true),
+        };
       }
     } else {
-      data = utf8.decode(bodyBytes, allowMalformed: true);
+      data = bodyBytes;
     }
 
     if (isSuccessStatus) {
@@ -389,6 +393,36 @@ class FunctionsClient {
   /// type such as `application/problem+json`.
   static bool _isJson(String mediaType) =>
       mediaType == HttpMediaType.json.value || mediaType.endsWith('+json');
+
+  /// The encoding of a response of [mediaType] that is text, or `null` when
+  /// the body is binary.
+  ///
+  /// A body is text when its type is a `text/` type, an XML or JavaScript
+  /// type, or when [headers] name a `charset`, which falls back to UTF-8 when
+  /// Dart does not support it.
+  static Encoding? _textEncoding(
+    String mediaType,
+    Map<String, String> headers,
+  ) {
+    if (mediaType == HttpMediaType.octetStream.value) return null;
+    final charset = headers
+        .header(HttpHeader.contentType)
+        ?.split(';')
+        .skip(1)
+        .map((parameter) => parameter.split('='))
+        .where((pair) => pair.length == 2)
+        .where((pair) => pair.first.trim().toLowerCase() == 'charset')
+        .map((pair) => pair.last.trim().replaceAll('"', ''))
+        .firstOrNull;
+    final isText =
+        charset != null ||
+        mediaType.startsWith('text/') ||
+        mediaType == 'application/xml' ||
+        mediaType.endsWith('+xml') ||
+        mediaType == 'application/javascript';
+    if (!isText) return null;
+    return Encoding.getByName(charset) ?? utf8;
+  }
 
   /// The fields of a multipart request, from a [body] that must be a map of
   /// strings to strings.

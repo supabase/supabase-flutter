@@ -285,13 +285,17 @@ void main() {
   });
 
   group('binary responses', () {
-    // The start of a PNG file, which is not valid UTF-8.
-    final bytes = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A]);
+    final pngHeader = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A]);
 
-    for (final contentType in ['image/png', 'application/pdf', 'audio/mpeg']) {
+    for (final contentType in [
+      'image/png',
+      'application/pdf',
+      'audio/mpeg',
+      'application/octet-stream',
+    ]) {
       test('$contentType is returned as bytes', () async {
         httpClient.stub(
-          bytes,
+          pngHeader,
           path: '/functions/v1/hello',
           headers: {'content-type': contentType},
         );
@@ -299,11 +303,18 @@ void main() {
         final response = await functions.invoke('hello');
 
         expect(response.data, isA<Uint8List>());
-        expect(response.data, bytes);
+        expect(response.data, pngHeader);
       });
     }
 
-    for (final contentType in ['text/html; charset=utf-8', '']) {
+    for (final contentType in [
+      'text/html; charset=utf-8',
+      'application/xml',
+      'image/svg+xml',
+      'application/javascript',
+      'application/x-ndjson; charset=utf-8',
+      '',
+    ]) {
       test('"$contentType" is decoded as a String', () async {
         httpClient.stubText(
           '<p>Hello</p>',
@@ -317,25 +328,50 @@ void main() {
       });
     }
 
-    test('an error body of a binary type stays text in details', () async {
-      httpClient.stub(
-        bytes,
+    test('no Content-Type is decoded as a String', () async {
+      httpClient.stubHandler(
+        (request) => Response('Hello', 200),
         path: '/functions/v1/hello',
-        statusCode: 500,
-        headers: {'content-type': 'image/png'},
       );
 
-      await expectLater(
-        functions.invoke('hello'),
-        throwsA(
-          isA<FunctionsApiException>().having(
-            (exception) => exception.details,
-            'details',
-            isA<String>(),
-          ),
-        ),
-      );
+      final response = await functions.invoke('hello');
+
+      expect(response.data, 'Hello');
     });
+
+    test('text is decoded with the charset it declares', () async {
+      httpClient.stub(
+        latin1.encode('café'),
+        path: '/functions/v1/hello',
+        headers: {'content-type': 'text/csv; charset=iso-8859-1'},
+      );
+
+      final response = await functions.invoke('hello');
+
+      expect(response.data, 'café');
+    });
+
+    for (final contentType in ['image/png', 'application/octet-stream']) {
+      test('an error body of $contentType is bytes in details', () async {
+        httpClient.stub(
+          pngHeader,
+          path: '/functions/v1/hello',
+          statusCode: 500,
+          headers: {'content-type': contentType},
+        );
+
+        await expectLater(
+          functions.invoke('hello'),
+          throwsA(
+            isA<FunctionsApiException>().having(
+              (exception) => exception.details,
+              'details',
+              pngHeader,
+            ),
+          ),
+        );
+      });
+    }
   });
 
   group('errors stay FunctionsExceptions', () {
