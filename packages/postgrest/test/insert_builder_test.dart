@@ -91,6 +91,14 @@ void main() {
       expect(request.queryParameters['columns'], '"username","status"');
     });
 
+    test('$name of rows without keys sends no columns', () async {
+      await write(postgrest.from('users'), [<String, dynamic>{}]);
+
+      final request = httpClient.requests.last;
+      expect(request.body, '[{}]');
+      expect(request.queryParameters.containsKey('columns'), isFalse);
+    });
+
     test('$name of a row with a non-String key throws', () {
       expect(
         () => write(postgrest.from('users'), [
