@@ -465,11 +465,7 @@ class RealtimeClient {
       if (_connectionState != SocketState.closed) {
         return;
       }
-      final disconnecting = _disconnect();
-      final disconnects = _disconnects;
-      await disconnecting;
-      // ignore: no-equal-nested-conditions
-      if (_connection != null || disconnects != _disconnects) return;
+      if (!await _disconnectBeforeConnect()) return;
     }
 
     try {
@@ -543,11 +539,17 @@ class RealtimeClient {
   static const _fatalUpgradeStatusCodes = {401, 403, 404};
 
   Future<void> _reconnect() async {
+    if (await _disconnectBeforeConnect()) await connect();
+  }
+
+  /// Cleans up the socket before a connect, and returns whether the connect
+  /// should go ahead: `false` when another connect opened a socket or a
+  /// [disconnect] ran in the meantime.
+  Future<bool> _disconnectBeforeConnect() async {
     final disconnecting = _disconnect();
     final disconnects = _disconnects;
     await disconnecting;
-    if (disconnects != _disconnects) return;
-    await connect();
+    return _connection == null && disconnects == _disconnects;
   }
 
   /// Disconnects the socket with status [code] and [reason] for the
