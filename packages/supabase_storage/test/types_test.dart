@@ -602,6 +602,30 @@ void main() {
       expect(exception.errorCode, isNull);
     });
 
+    test('fromJson unwraps the Iceberg error envelope', () {
+      final exception = StorageApiException.fromJson({
+        'error': {
+          'message': 'Bucket already exists',
+          'type': 'BucketAlreadyExists',
+          'code': 409,
+        },
+      }, 400);
+
+      expect(exception.message, 'Bucket already exists');
+      expect(exception.errorCode, 'BucketAlreadyExists');
+      expect(exception.statusCode, 409);
+    });
+
+    test('fromJson tolerates a partial Iceberg error envelope', () {
+      final exception = StorageApiException.fromJson({
+        'error': <String, dynamic>{},
+      }, 500);
+
+      expect(exception.message, '{error: {}}');
+      expect(exception.errorCode, isNull);
+      expect(exception.statusCode, 500);
+    });
+
     test(
       'fromJson falls back to the response status code and stringified body',
       () {

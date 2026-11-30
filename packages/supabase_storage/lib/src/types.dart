@@ -961,6 +961,10 @@ class StorageApiException extends StorageException with SupabaseApiException {
   /// body's `error` is the fallback for servers old enough not to send `code`,
   /// and carries a plain sentence as often as an identifier.
   ///
+  /// The analytics bucket routes answer with the Iceberg error envelope
+  /// `{"error": {"message", "type", "code"}}` instead, whose `type` becomes
+  /// [SupabaseException.errorCode] and whose `code` is the status code.
+  ///
   /// [headers] and [body] are the response's own, with [body] as the text the
   /// [json] was decoded from.
   ///
@@ -972,11 +976,18 @@ class StorageApiException extends StorageException with SupabaseApiException {
     Map<String, String> headers = const {},
     String? body,
   }) {
-    final message = json['message'];
+    final (message, errorCode, reportedStatusCode) = switch (json) {
+      {'error': final Map<String, dynamic> error} => (
+        error['message'],
+        error['type'],
+        error['code'],
+      ),
+      _ => (json['message'], json['code'] ?? json['error'], json['statusCode']),
+    };
     return StorageApiException(
       message is String ? message : json.toString(),
-      errorCode: (json['code'] ?? json['error'])?.toString(),
-      statusCode: int.tryParse('${json['statusCode']}') ?? statusCode,
+      errorCode: errorCode?.toString(),
+      statusCode: int.tryParse('$reportedStatusCode') ?? statusCode,
       requestId: requestId,
       headers: headers,
       body: body,
