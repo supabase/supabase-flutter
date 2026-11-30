@@ -503,12 +503,13 @@ class RealtimeChannel {
   /// [timeout] bounds how long to wait for the server to acknowledge it, and
   /// defaults to the client's timeout.
   ///
-  /// A successful track turns presence on for the channel, so presence
-  /// listeners can be added to it afterwards.
+  /// A successful track turns presence on until the channel rejoins, so
+  /// presence listeners can be added to it afterwards.
   Future<ChannelResponse> track(
     Map<String, dynamic> payload, {
     Duration? timeout,
   }) async {
+    final trackedJoinRef = joinRef;
     final response = await send(
       type: RealtimeListenType.presence,
       payload: {
@@ -517,7 +518,9 @@ class RealtimeChannel {
       },
       timeout: timeout,
     );
-    if (response == ChannelResponse.ok && isJoined) {
+    if (response == ChannelResponse.ok &&
+        isJoined &&
+        joinRef == trackedJoinRef) {
       _hasPresence = true;
     }
     return response;
@@ -724,6 +727,10 @@ class RealtimeChannel {
   /// });
   /// channel.subscribe();
   /// ```
+  ///
+  /// Throws a [StateError] when first read on a channel that is joining or
+  /// joined with presence off. Read it before [subscribe], set
+  /// [RealtimeChannelConfig.presenceEnabled], or [track] first.
   Stream<RealtimePresenceSyncPayload> get onPresenceSync {
     return _presenceSyncStream ??= _presenceStream(
       PresenceEvent.sync,
@@ -740,6 +747,10 @@ class RealtimeChannel {
   /// });
   /// channel.subscribe();
   /// ```
+  ///
+  /// Throws a [StateError] when first read on a channel that is joining or
+  /// joined with presence off. Read it before [subscribe], set
+  /// [RealtimeChannelConfig.presenceEnabled], or [track] first.
   Stream<RealtimePresenceJoinPayload> get onPresenceJoin {
     return _presenceJoinStream ??= _presenceStream(
       PresenceEvent.join,
@@ -756,6 +767,10 @@ class RealtimeChannel {
   /// });
   /// channel.subscribe();
   /// ```
+  ///
+  /// Throws a [StateError] when first read on a channel that is joining or
+  /// joined with presence off. Read it before [subscribe], set
+  /// [RealtimeChannelConfig.presenceEnabled], or [track] first.
   Stream<RealtimePresenceLeavePayload> get onPresenceLeave {
     return _presenceLeaveStream ??= _presenceStream(
       PresenceEvent.leave,

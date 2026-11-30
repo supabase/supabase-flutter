@@ -106,6 +106,39 @@ void main() {
     expect(sentEvents, ['phx_join', 'presence']);
   });
 
+  test('a failed track keeps presence listeners rejected', () async {
+    final channel = await joinedChannel();
+
+    final tracked = channel.track({'online': true});
+    await pumpEventQueue();
+    channel.trigger('phx_reply', {
+      'status': 'error',
+      'response': <String, dynamic>{},
+    }, sentFrames.last[1] as String);
+    expect(await tracked, ChannelResponse.error);
+
+    expect(() => channel.onPresenceSync, throwsStateError);
+  });
+
+  test('a track reply that arrives after a rejoin keeps presence listeners '
+      'rejected', () async {
+    final channel = await joinedChannel();
+    final tracked = channel.track({'online': true});
+    await pumpEventQueue();
+    final trackRef = sentFrames.last[1] as String;
+
+    channel.rejoin();
+    channel.joinPush.trigger(PushStatus.ok, {});
+    await pumpEventQueue();
+    channel.trigger('phx_reply', {
+      'status': 'ok',
+      'response': <String, dynamic>{},
+    }, trackRef);
+    expect(await tracked, ChannelResponse.ok);
+
+    expect(() => channel.onPresenceSync, throwsStateError);
+  });
+
   test('a rejoin after a track turns presence off again', () async {
     final channel = await joinedChannel();
     final tracked = channel.track({'online': true});
