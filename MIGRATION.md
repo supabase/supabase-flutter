@@ -2881,8 +2881,9 @@ Every failure of `invoke()` other than an abort or a failing `accessToken` callb
 an `AccessTokenException`, is one of the three. A body that cannot be encoded as JSON, or a
 multipart `body` that is not a map of strings, throws a `FunctionsFetchException` before anything
 is sent, where it used to throw a `JsonUnsupportedObjectError` or a `TypeError`. A
-successful response whose body is not valid JSON or UTF-8 throws a `FunctionsFetchException` caused
-by the `FormatException`, where it used to throw the `FormatException` itself.
+successful response whose JSON body does not parse, or whose text body is not valid UTF-8,
+throws a `FunctionsFetchException` caused by the `FormatException`, where it used to throw the
+`FormatException` itself.
 
 #### Edge Function regions are a `FunctionsRegion`
 
@@ -2908,6 +2909,33 @@ region that has no constant yet.
 `FunctionsResponse.data` is decoded as JSON for `application/json` and for every `+json` type,
 such as `application/problem+json`, which used to come back as a `String`. An empty JSON body is
 `null` instead of `""`. The response headers are now in `FunctionsResponse.headers`.
+
+#### Edge Function responses that are not text are a `Uint8List`
+
+A response is decoded as a `String` only when its type is a `text/` type, `application/xml`, a
+`+xml` type, `application/javascript`, a type other than `application/octet-stream` with a
+`charset` parameter, or when it has no `Content-Type`. It is decoded with the declared
+charset when Dart supports it, and UTF-8 otherwise. Every other type that is not JSON or
+`text/event-stream`, such as `image/png`, `application/pdf` or `audio/mpeg`, is a `Uint8List` of the
+body, as `application/octet-stream` already was. Such a body used to be decoded as UTF-8, so
+`invoke()` threw a `FormatException` for an image or a PDF and the bytes were lost. The `details` of
+a `FunctionsApiException` follow the same rule, except that a `text/event-stream` body and JSON that
+does not parse are a `String`.
+
+Any other text type without a `charset`, such as `application/yaml`, is a `Uint8List` as well.
+Decode it with `utf8.decode`:
+
+```dart file
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+Future<String> config(SupabaseClient supabase) async {
+  final response = await supabase.functions.invoke('config');
+  return utf8.decode(response.data as Uint8List);
+}
+```
 
 #### The Iceberg exceptions join the same hierarchy
 

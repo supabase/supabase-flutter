@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart';
 import 'package:supabase_functions/supabase_functions.dart';
@@ -281,6 +282,96 @@ void main() {
         ),
       );
     });
+  });
+
+  group('binary responses', () {
+    final pngHeader = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A]);
+
+    for (final contentType in [
+      'image/png',
+      'application/pdf',
+      'audio/mpeg',
+      'application/octet-stream',
+    ]) {
+      test('$contentType is returned as bytes', () async {
+        httpClient.stub(
+          pngHeader,
+          path: '/functions/v1/hello',
+          headers: {'content-type': contentType},
+        );
+
+        final response = await functions.invoke('hello');
+
+        expect(response.data, isA<Uint8List>());
+        expect(response.data, pngHeader);
+      });
+    }
+
+    for (final contentType in [
+      'text/html; charset=utf-8',
+      'application/xml',
+      'image/svg+xml',
+      'application/javascript',
+      'application/x-ndjson; charset=utf-8',
+      '',
+    ]) {
+      test('"$contentType" is decoded as a String', () async {
+        httpClient.stubText(
+          '<p>Hello</p>',
+          path: '/functions/v1/hello',
+          contentType: contentType,
+        );
+
+        final response = await functions.invoke('hello');
+
+        expect(response.data, '<p>Hello</p>');
+      });
+    }
+
+    test('no Content-Type is decoded as a String', () async {
+      httpClient.stubHandler(
+        (request) => Response('Hello', 200),
+        path: '/functions/v1/hello',
+      );
+
+      final response = await functions.invoke('hello');
+
+      expect(response.data, 'Hello');
+    });
+
+    test('text is decoded with the charset it declares', () async {
+      httpClient.stub(
+        latin1.encode('café'),
+        path: '/functions/v1/hello',
+        headers: {'content-type': 'text/csv; charset=iso-8859-1'},
+      );
+
+      final response = await functions.invoke('hello');
+
+      expect(response.data, 'café');
+    });
+
+    for (final contentType in ['image/png', 'application/octet-stream']) {
+      test('an error body of $contentType is bytes in details', () async {
+        httpClient.stub(
+          pngHeader,
+          path: '/functions/v1/hello',
+          statusCode: 500,
+          headers: {'content-type': contentType},
+        );
+
+        await expectLater(
+          functions.invoke('hello'),
+          throwsA(
+            isA<FunctionsApiException>().having(
+              (exception) => exception.details,
+              'details',
+              pngHeader,
+            ),
+          ),
+        );
+      });
+    }
   });
 
   group('errors stay FunctionsExceptions', () {

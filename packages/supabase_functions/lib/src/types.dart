@@ -16,9 +16,15 @@ class FunctionsResponse {
   /// - `application/json` and any `+json` type, such as
   ///   `application/problem+json`: the decoded JSON, or `null` for an empty
   ///   body
-  /// - `application/octet-stream`: [Uint8List]
   /// - `text/event-stream`: [ByteStream]
-  /// - anything else: [String]
+  /// - any other `text/` type, `application/xml`, a `+xml` type,
+  ///   `application/javascript`, a type other than `application/octet-stream`
+  ///   with a `charset` parameter, or no `Content-Type` at all: [String],
+  ///   decoded with the declared charset when Dart supports it, and UTF-8
+  ///   otherwise
+  /// - anything else, such as `application/octet-stream` even with a
+  ///   `charset`, `application/x-javascript`, `image/png` or
+  ///   `application/pdf`: [Uint8List]
   final dynamic data;
 
   /// HTTP status code of the response.

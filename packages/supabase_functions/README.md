@@ -47,9 +47,13 @@ print(response.headers['content-type']);
 
 `data` depends on the `Content-Type` of the response: `application/json` and
 every `+json` type are decoded, with an empty body as `null`,
-`application/octet-stream` is a `Uint8List`, `text/event-stream` is a
-`ByteStream` to listen to, and every other type is a `String`. The response
-headers are in `headers`.
+`text/event-stream` is a `ByteStream` to listen to, every other `text/` type,
+`application/xml`, a `+xml` type, `application/javascript`, a type other than
+`application/octet-stream` with a `charset`, or no `Content-Type` at all is a
+`String`, and every other type, such as `application/octet-stream`, an image or
+a PDF, is a `Uint8List`. The `details` of an error response follow the
+same rule, except that a `text/event-stream` body and JSON that does not parse
+are a `String`. The response headers are in `headers`.
 
 Standalone, create a `FunctionsClient` with the functions URL of your project
 and the `apikey` header. Pass `accessToken` to send the token of a signed-in
