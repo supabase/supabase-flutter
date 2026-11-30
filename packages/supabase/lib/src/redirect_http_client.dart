@@ -30,6 +30,9 @@ const _credentialHeaders = {
   'apikey',
 };
 
+/// The headers describing a body, dropped when a redirect drops the body.
+const _bodyHeaders = {'content-type', 'content-encoding'};
+
 /// Sends [request] through [inner] and follows its redirects itself.
 ///
 /// The credential headers and the `apikey` are removed once a redirect
@@ -78,11 +81,12 @@ Future<StreamedResponse> sendFollowingRedirects(
     if (locations.length >= request.maxRedirects) {
       throw ClientException('Redirect limit exceeded', next);
     }
-    if (locations.contains(next)) {
+    if (next == request.url || locations.contains(next)) {
       throw ClientException('Redirect loop detected', next);
     }
     locations.add(next);
-    if (nextMethod != method) {
+    final dropsBody = nextMethod != method;
+    if (dropsBody) {
       method = nextMethod;
       body = null;
     }
@@ -94,6 +98,7 @@ Future<StreamedResponse> sendFollowingRedirects(
       final lowercased = name.toLowerCase();
       return lowercased == 'content-length' ||
           lowercased == 'transfer-encoding' ||
+          (dropsBody && _bodyHeaders.contains(lowercased)) ||
           (!isSameOrigin && _credentialHeaders.contains(lowercased)) ||
           (dropOnRedirectTo?.call(lowercased, next) ?? false);
     });

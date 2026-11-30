@@ -3,7 +3,6 @@ library;
 
 import 'package:http/http.dart';
 import 'package:supabase/src/redirect_http_client.dart';
-import 'package:supabase/supabase.dart';
 import 'package:test/test.dart';
 
 import 'utils.dart';
@@ -94,6 +93,40 @@ void main() {
       expect(redirected.headers.containsKey('apikey'), isFalse);
     });
 
+    test('drops the body headers when a 303 turns a POST into a GET', () async {
+      httpClient.stub(null, path: '/landing');
+      stubRedirect('/rest/v1/rpc/fn', '/landing', statusCode: 303);
+
+      await CrossOriginRedirectClient(httpClient).post(
+        Uri.parse('$_supabaseUrl/rest/v1/rpc/fn'),
+        headers: {'Content-Type': 'application/json'},
+        body: '{"a":1}',
+      );
+
+      final redirected = httpClient.requests.last;
+      expect(redirected.method, HttpMethod.get.value);
+      expect(redirected.headers.containsKey('content-type'), isFalse);
+    });
+
+    test('detects a redirect back to the requested URL as a loop', () async {
+      stubRedirect('/first', '$_supabaseUrl/second');
+      stubRedirect('/second', '$_supabaseUrl/first');
+
+      await expectLater(
+        CrossOriginRedirectClient(
+          httpClient,
+        ).get(Uri.parse('$_supabaseUrl/first')),
+        throwsA(
+          isA<ClientException>().having(
+            (error) => error.message,
+            'message',
+            'Redirect loop detected',
+          ),
+        ),
+      );
+      expect(httpClient.requests, hasLength(2));
+    });
+
     test('leaves redirects to the inner client when disabled', () async {
       stubRedirect('/rest/v1/table', '$_thirdPartyUrl/landing');
       final request = Request(
@@ -113,10 +146,9 @@ void main() {
   test('SupabaseClient drops the apikey on a cross-origin redirect', () async {
     httpClient.stub(<Object>[], path: '/landing');
     stubRedirect('/rest/v1/table', '$_thirdPartyUrl/landing');
-    final supabase = SupabaseClient(
-      _supabaseUrl,
-      'sb_secret_key',
-      authOptions: AuthClientOptions(asyncStorage: TestAsyncStorage()),
+    final supabase = testSupabaseClient(
+      url: _supabaseUrl,
+      publishableKey: 'sb_secret_key',
       httpClient: httpClient,
     );
     addTearDown(supabase.dispose);
