@@ -2873,8 +2873,9 @@ such as `application/problem+json`, which used to come back as a `String`. An em
 
 #### Edge Function responses that are not text are a `Uint8List`
 
-A response is decoded as a `String` only when its type is a `text/` type, an XML or JavaScript type,
-a type with a `charset` parameter, or when it has no `Content-Type`. It is decoded with the declared
+A response is decoded as a `String` only when its type is a `text/` type, `application/xml`, a
+`+xml` type, `application/javascript`, a type other than `application/octet-stream` with a
+`charset` parameter, or when it has no `Content-Type`. It is decoded with the declared
 charset when Dart supports it, and UTF-8 otherwise. Every other type that is not JSON or
 `text/event-stream`, such as `image/png`, `application/pdf` or `audio/mpeg`, is a `Uint8List` of the
 body, as `application/octet-stream` already was. Such a body used to be decoded as UTF-8, so

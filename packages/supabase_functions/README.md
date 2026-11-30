@@ -48,9 +48,10 @@ print(response.headers['content-type']);
 `data` depends on the `Content-Type` of the response: `application/json` and
 every `+json` type are decoded, with an empty body as `null`,
 `text/event-stream` is a `ByteStream` to listen to, every other `text/` type,
-an XML or JavaScript type, a type with a `charset`, or no `Content-Type` at all
-is a `String`, and every other type, such as `application/octet-stream`, an
-image or a PDF, is a `Uint8List`. The `details` of an error response follow the
+`application/xml`, a `+xml` type, `application/javascript`, a type other than
+`application/octet-stream` with a `charset`, or no `Content-Type` at all is a
+`String`, and every other type, such as `application/octet-stream`, an image or
+a PDF, is a `Uint8List`. The `details` of an error response follow the
 same rule, except that a `text/event-stream` body and JSON that does not parse
 are a `String`. The response headers are in `headers`.
 

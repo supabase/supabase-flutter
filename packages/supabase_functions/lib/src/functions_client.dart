@@ -397,9 +397,10 @@ class FunctionsClient {
   /// The encoding of a response of [mediaType] that is text, or `null` when
   /// the body is binary.
   ///
-  /// A body is text when its type is a `text/` type, an XML or JavaScript
-  /// type, or when [headers] name a `charset`, which falls back to UTF-8 when
-  /// Dart does not support it.
+  /// A body is text when its type is a `text/` type, `application/xml`, a
+  /// `+xml` type or `application/javascript`, or when [headers] name a
+  /// `charset` for a type other than `application/octet-stream`. A charset
+  /// that Dart does not support falls back to UTF-8.
   static Encoding? _textEncoding(
     String mediaType,
     Map<String, String> headers,
