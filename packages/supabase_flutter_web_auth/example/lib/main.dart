@@ -51,9 +51,10 @@ class _MyHomePageState extends State<MyHomePage> {
     _user = Supabase.instance.client.auth.currentUser;
     _authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen(
       (data) {
+        final user = data.session?.user;
         setState(() {
-          _user = data.session?.user;
-          _message = null;
+          if (user?.id != _user?.id) _message = null;
+          _user = user;
         });
       },
       onError: (Object error, StackTrace stackTrace) {
@@ -68,7 +69,7 @@ class _MyHomePageState extends State<MyHomePage> {
     super.dispose();
   }
 
-  void _showMessage(String message) {
+  void _showMessage(String? message) {
     if (!mounted) return;
     setState(() {
       _message = message;
@@ -76,6 +77,7 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   Future<void> _signInWithGitHub() async {
+    _showMessage(null);
     try {
       final launched = await Supabase.instance.client.auth.signInWithOAuth(
         OAuthProvider.github,
@@ -90,6 +92,7 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   Future<void> _signOut() async {
+    _showMessage(null);
     try {
       await Supabase.instance.client.auth.signOut();
     } on AuthException catch (error) {
@@ -134,26 +137,48 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 }
 
-class _Button extends StatelessWidget {
+class _Button extends StatefulWidget {
   const _Button({required this.label, required this.onPressed});
 
   final String label;
   final VoidCallback onPressed;
 
   @override
+  State<_Button> createState() => _ButtonState();
+}
+
+class _ButtonState extends State<_Button> {
+  var _focused = false;
+
+  void _activate(ActivateIntent intent) => widget.onPressed();
+
+  @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      child: GestureDetector(
-        onTap: onPressed,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: _accentColor,
-            borderRadius: BorderRadius.circular(4),
+      child: FocusableActionDetector(
+        mouseCursor: SystemMouseCursors.click,
+        onShowFocusHighlight: (focused) => setState(() => _focused = focused),
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: _activate,
           ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-            child: Text(label),
+        },
+        child: GestureDetector(
+          onTap: widget.onPressed,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: _accentColor,
+              border: Border.all(
+                color: _focused ? _textColor : _accentColor,
+                width: 2,
+              ),
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+              child: Text(widget.label),
+            ),
           ),
         ),
       ),

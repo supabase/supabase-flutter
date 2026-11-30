@@ -6,8 +6,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'supabase_schema.g.dart';
 
 const _accentColor = Color(0xFF3ECF8E);
+const _borderColor = Color(0xFF9E9E9E);
 const _errorColor = Color(0xFFD32F2F);
 const _textColor = Color(0xFF1C1C1C);
+const _whiteColor = Color(0xFFFFFFFF);
+
+typedef _ShowMessage = void Function(String? message, {bool isError});
 
 Future<void> main() async {
   await Supabase.initialize(
@@ -26,7 +30,12 @@ class MyApp extends StatelessWidget {
       title: 'Supabase Flutter Demo',
       color: _accentColor,
       textStyle: const TextStyle(color: _textColor, fontSize: 16),
-      builder: (context, child) => const MyWidget(),
+      home: const MyWidget(),
+      pageRouteBuilder: <T>(settings, builder) => PageRouteBuilder<T>(
+        settings: settings,
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            builder(context),
+      ),
     );
   }
 }
@@ -40,6 +49,8 @@ class MyWidget extends StatefulWidget {
 
 class _MyWidgetState extends State<MyWidget> {
   User? _user;
+  String? _message;
+  var _messageIsError = false;
   StreamSubscription<AuthState>? _authSubscription;
 
   @override
@@ -48,8 +59,10 @@ class _MyWidgetState extends State<MyWidget> {
     _user = Supabase.instance.client.auth.currentUser;
     _authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen(
       (data) {
+        final user = data.session?.user;
         setState(() {
-          _user = data.session?.user;
+          if (user?.id != _user?.id) _message = null;
+          _user = user;
         });
       },
       onError: (error, stackTrace) {
@@ -66,10 +79,19 @@ class _MyWidgetState extends State<MyWidget> {
     super.dispose();
   }
 
+  void _showMessage(String? message, {bool isError = false}) {
+    if (!mounted) return;
+    setState(() {
+      _message = message;
+      _messageIsError = isError;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    final message = _message;
     return ColoredBox(
-      color: const Color(0xFFFFFFFF),
+      color: _whiteColor,
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -85,8 +107,11 @@ class _MyWidgetState extends State<MyWidget> {
               ),
             ),
             Expanded(
-              child: _user == null ? const _LoginForm() : const _ProfileForm(),
+              child: _user == null
+                  ? _LoginForm(onMessage: _showMessage)
+                  : _ProfileForm(onMessage: _showMessage),
             ),
+            if (message != null) _Message(message, isError: _messageIsError),
           ],
         ),
       ),
@@ -95,7 +120,9 @@ class _MyWidgetState extends State<MyWidget> {
 }
 
 class _LoginForm extends StatefulWidget {
-  const _LoginForm();
+  const _LoginForm({required this.onMessage});
+
+  final _ShowMessage onMessage;
 
   @override
   State<_LoginForm> createState() => _LoginFormState();
@@ -103,7 +130,6 @@ class _LoginForm extends StatefulWidget {
 
 class _LoginFormState extends State<_LoginForm> {
   bool _loading = false;
-  String? _error;
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
@@ -117,18 +143,18 @@ class _LoginFormState extends State<_LoginForm> {
   Future<void> _signIn() async {
     setState(() {
       _loading = true;
-      _error = null;
     });
+    widget.onMessage(null);
     try {
       await Supabase.instance.client.auth.signInWithPassword(
         email: _emailController.text,
         password: _passwordController.text,
       );
     } catch (_) {
+      widget.onMessage('Login failed', isError: true);
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = 'Login failed';
         });
       }
     }
@@ -137,18 +163,18 @@ class _LoginFormState extends State<_LoginForm> {
   Future<void> _signUp() async {
     setState(() {
       _loading = true;
-      _error = null;
     });
+    widget.onMessage(null);
     try {
       await Supabase.instance.client.auth.signUp(
         email: _emailController.text,
         password: _passwordController.text,
       );
     } catch (_) {
+      widget.onMessage('Signup failed', isError: true);
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = 'Signup failed';
         });
       }
     }
@@ -156,7 +182,6 @@ class _LoginFormState extends State<_LoginForm> {
 
   @override
   Widget build(BuildContext context) {
-    final error = _error;
     return _loading
         ? const Center(child: Text('Loading'))
         : ListView(
@@ -165,12 +190,14 @@ class _LoginFormState extends State<_LoginForm> {
               _TextInput(
                 label: 'Email',
                 keyboardType: TextInputType.emailAddress,
+                autofillHints: const [AutofillHints.email],
                 controller: _emailController,
               ),
               const SizedBox(height: 16),
               _TextInput(
                 label: 'Password',
                 obscureText: true,
+                autofillHints: const [AutofillHints.password],
                 controller: _passwordController,
               ),
               const SizedBox(height: 16),
@@ -183,14 +210,15 @@ class _LoginFormState extends State<_LoginForm> {
                 label: 'Signup',
                 onPressed: () => unawaited(_signUp()),
               ),
-              if (error != null) _Message(error, isError: true),
             ],
           );
   }
 }
 
 class _ProfileForm extends StatefulWidget {
-  const _ProfileForm();
+  const _ProfileForm({required this.onMessage});
+
+  final _ShowMessage onMessage;
 
   @override
   State<_ProfileForm> createState() => _ProfileFormState();
@@ -198,8 +226,6 @@ class _ProfileForm extends StatefulWidget {
 
 class _ProfileFormState extends State<_ProfileForm> {
   var _loading = true;
-  String? _message;
-  var _messageIsError = false;
   final _usernameController = TextEditingController();
   final _websiteController = TextEditingController();
 
@@ -214,14 +240,6 @@ class _ProfileFormState extends State<_ProfileForm> {
     _usernameController.dispose();
     _websiteController.dispose();
     super.dispose();
-  }
-
-  void _showMessage(String message, {bool isError = false}) {
-    if (!mounted) return;
-    setState(() {
-      _message = message;
-      _messageIsError = isError;
-    });
   }
 
   Future<void> _loadProfile() async {
@@ -239,7 +257,7 @@ class _ProfileFormState extends State<_ProfileForm> {
         });
       }
     } catch (_) {
-      _showMessage('Error occurred while getting profile', isError: true);
+      widget.onMessage('Error occurred while getting profile', isError: true);
     }
     if (mounted) {
       setState(() {
@@ -249,10 +267,11 @@ class _ProfileFormState extends State<_ProfileForm> {
   }
 
   Future<void> _signOut() async {
+    widget.onMessage(null);
     try {
       await Supabase.instance.client.auth.signOut();
     } on AuthException {
-      _showMessage(
+      widget.onMessage(
         'Signed out, but the session was not revoked',
         isError: true,
       );
@@ -262,8 +281,8 @@ class _ProfileFormState extends State<_ProfileForm> {
   Future<void> _saveProfile() async {
     setState(() {
       _loading = true;
-      _message = null;
     });
+    widget.onMessage(null);
     try {
       final userId = Supabase.instance.client.auth.currentUser!.id;
       await Supabase.instance.client
@@ -276,9 +295,9 @@ class _ProfileFormState extends State<_ProfileForm> {
               updatedAt: DateTime.now(),
             ),
           );
-      _showMessage('Saved profile');
+      widget.onMessage('Saved profile');
     } catch (_) {
-      _showMessage('Error saving profile', isError: true);
+      widget.onMessage('Error saving profile', isError: true);
     }
     if (mounted) {
       setState(() {
@@ -289,7 +308,6 @@ class _ProfileFormState extends State<_ProfileForm> {
 
   @override
   Widget build(BuildContext context) {
-    final message = _message;
     return _loading
         ? const Center(child: Text('Loading'))
         : ListView(
@@ -297,7 +315,11 @@ class _ProfileFormState extends State<_ProfileForm> {
             children: [
               _TextInput(label: 'Username', controller: _usernameController),
               const SizedBox(height: 16),
-              _TextInput(label: 'Website', controller: _websiteController),
+              _TextInput(
+                label: 'Website',
+                keyboardType: TextInputType.url,
+                controller: _websiteController,
+              ),
               const SizedBox(height: 16),
               _Button(
                 label: 'Save',
@@ -308,7 +330,6 @@ class _ProfileFormState extends State<_ProfileForm> {
                 label: 'Sign Out',
                 onPressed: () => unawaited(_signOut()),
               ),
-              if (message != null) _Message(message, isError: _messageIsError),
             ],
           );
   }
@@ -319,20 +340,35 @@ class _TextInput extends StatefulWidget {
     required this.label,
     required this.controller,
     this.keyboardType,
+    this.autofillHints,
     this.obscureText = false,
   });
 
   final String label;
   final TextEditingController controller;
   final TextInputType? keyboardType;
+  final Iterable<String>? autofillHints;
   final bool obscureText;
 
   @override
   State<_TextInput> createState() => _TextInputState();
 }
 
-class _TextInputState extends State<_TextInput> {
+class _TextInputState extends State<_TextInput>
+    implements TextSelectionGestureDetectorBuilderDelegate {
   final _focusNode = FocusNode();
+  late final _gestureDetectorBuilder = TextSelectionGestureDetectorBuilder(
+    delegate: this,
+  );
+
+  @override
+  final editableTextKey = GlobalKey<EditableTextState>();
+
+  @override
+  bool get forcePressEnabled => false;
+
+  @override
+  bool get selectionEnabled => true;
 
   @override
   void dispose() {
@@ -342,54 +378,152 @@ class _TextInputState extends State<_TextInput> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 4,
-      children: [
-        Text(widget.label),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border.all(color: const Color(0xFF9E9E9E)),
-            borderRadius: BorderRadius.circular(4),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: EditableText(
-              controller: widget.controller,
-              focusNode: _focusNode,
-              keyboardType: widget.keyboardType,
-              obscureText: widget.obscureText,
-              style: const TextStyle(color: _textColor, fontSize: 16),
-              cursorColor: _accentColor,
-              backgroundCursorColor: const Color(0xFF9E9E9E),
+    return _gestureDetectorBuilder.buildGestureDetector(
+      behavior: HitTestBehavior.translucent,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 4,
+        children: [
+          Text(widget.label),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border.all(color: _borderColor),
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: EditableText(
+                key: editableTextKey,
+                controller: widget.controller,
+                focusNode: _focusNode,
+                keyboardType: widget.keyboardType,
+                autofillHints: widget.autofillHints,
+                obscureText: widget.obscureText,
+                rendererIgnoresPointer: true,
+                style: const TextStyle(color: _textColor, fontSize: 16),
+                cursorColor: _accentColor,
+                backgroundCursorColor: _borderColor,
+                selectionColor: _accentColor.withValues(alpha: 0.4),
+                contextMenuBuilder: (context, editableTextState) =>
+                    _TextContextMenu(editableTextState: editableTextState),
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
 
-class _Button extends StatelessWidget {
-  const _Button({required this.label, required this.onPressed});
+class _TextContextMenu extends StatelessWidget {
+  const _TextContextMenu({required this.editableTextState});
 
-  final String label;
-  final VoidCallback onPressed;
+  final EditableTextState editableTextState;
+
+  @override
+  Widget build(BuildContext context) {
+    final anchors = editableTextState.contextMenuAnchors;
+    return CustomSingleChildLayout(
+      delegate: TextSelectionToolbarLayoutDelegate(
+        anchorAbove: anchors.primaryAnchor,
+        anchorBelow: anchors.secondaryAnchor ?? anchors.primaryAnchor,
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: _whiteColor,
+          border: Border.all(color: _borderColor),
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final item in editableTextState.contextMenuButtonItems)
+              _TextContextMenuButton(item: item),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TextContextMenuButton extends StatelessWidget {
+  const _TextContextMenuButton({required this.item});
+
+  final ContextMenuButtonItem item;
+
+  String get _label =>
+      item.label ??
+      switch (item.type) {
+        ContextMenuButtonType.cut => 'Cut',
+        ContextMenuButtonType.copy => 'Copy',
+        ContextMenuButtonType.paste => 'Paste',
+        ContextMenuButtonType.selectAll => 'Select all',
+        ContextMenuButtonType.delete => 'Delete',
+        ContextMenuButtonType.lookUp => 'Look up',
+        ContextMenuButtonType.searchWeb => 'Search web',
+        ContextMenuButtonType.share => 'Share',
+        ContextMenuButtonType.liveTextInput => 'Scan text',
+        ContextMenuButtonType.custom => '',
+      };
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
       child: GestureDetector(
-        onTap: onPressed,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: _accentColor,
-            borderRadius: BorderRadius.circular(4),
+        behavior: HitTestBehavior.opaque,
+        onTap: item.onPressed,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Text(_label),
+        ),
+      ),
+    );
+  }
+}
+
+class _Button extends StatefulWidget {
+  const _Button({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  State<_Button> createState() => _ButtonState();
+}
+
+class _ButtonState extends State<_Button> {
+  var _focused = false;
+
+  void _activate(ActivateIntent intent) => widget.onPressed();
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      child: FocusableActionDetector(
+        mouseCursor: SystemMouseCursors.click,
+        onShowFocusHighlight: (focused) => setState(() => _focused = focused),
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: _activate,
           ),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Text(label, textAlign: TextAlign.center),
+        },
+        child: GestureDetector(
+          onTap: widget.onPressed,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: _accentColor,
+              border: Border.all(
+                color: _focused ? _textColor : _accentColor,
+                width: 2,
+              ),
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(widget.label, textAlign: TextAlign.center),
+            ),
           ),
         ),
       ),
@@ -406,7 +540,7 @@ class _Message extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.all(16),
       child: Text(
         message,
         style: TextStyle(color: isError ? _errorColor : _textColor),
