@@ -609,14 +609,26 @@ void main() {
           'type': 'BucketAlreadyExists',
           'code': 409,
         },
-      }, 400);
+      }, 409);
 
       expect(exception.message, 'Bucket already exists');
       expect(exception.errorCode, 'BucketAlreadyExists');
       expect(exception.statusCode, 409);
     });
 
-    test('fromJson tolerates a partial Iceberg error envelope', () {
+    test('fromJson falls back to the top level of a partial envelope', () {
+      final exception = StorageApiException.fromJson({
+        'message': 'Rate limit exceeded',
+        'code': 'TooManyRequests',
+        'error': {'detail': 'slow down'},
+      }, 429);
+
+      expect(exception.message, 'Rate limit exceeded');
+      expect(exception.errorCode, 'TooManyRequests');
+      expect(exception.statusCode, 429);
+    });
+
+    test('fromJson tolerates an empty Iceberg error envelope', () {
       final exception = StorageApiException.fromJson({
         'error': <String, dynamic>{},
       }, 500);
