@@ -1,10 +1,13 @@
 import 'dart:async';
 
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'supabase_schema.g.dart';
+
+const _accentColor = Color(0xFF3ECF8E);
+const _errorColor = Color(0xFFD32F2F);
+const _textColor = Color(0xFF1C1C1C);
 
 Future<void> main() async {
   await Supabase.initialize(
@@ -19,9 +22,11 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const MaterialApp(
+    return WidgetsApp(
       title: 'Supabase Flutter Demo',
-      home: MyWidget(),
+      color: _accentColor,
+      textStyle: const TextStyle(color: _textColor, fontSize: 16),
+      builder: (context, child) => const MyWidget(),
     );
   }
 }
@@ -63,11 +68,28 @@ class _MyWidgetState extends State<MyWidget> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Profile Example'),
+    return ColoredBox(
+      color: const Color(0xFFFFFFFF),
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const ColoredBox(
+              color: _accentColor,
+              child: Padding(
+                padding: EdgeInsets.all(16),
+                child: Text(
+                  'Profile Example',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+            Expanded(
+              child: _user == null ? const _LoginForm() : const _ProfileForm(),
+            ),
+          ],
+        ),
       ),
-      body: _user == null ? const _LoginForm() : const _ProfileForm(),
     );
   }
 }
@@ -81,6 +103,7 @@ class _LoginForm extends StatefulWidget {
 
 class _LoginFormState extends State<_LoginForm> {
   bool _loading = false;
+  String? _error;
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
@@ -94,23 +117,18 @@ class _LoginFormState extends State<_LoginForm> {
   Future<void> _signIn() async {
     setState(() {
       _loading = true;
+      _error = null;
     });
-    final scaffoldMessenger = ScaffoldMessenger.of(context);
     try {
       await Supabase.instance.client.auth.signInWithPassword(
         email: _emailController.text,
         password: _passwordController.text,
       );
     } catch (_) {
-      scaffoldMessenger.showSnackBar(
-        const SnackBar(
-          content: Text('Login failed'),
-          backgroundColor: Colors.red,
-        ),
-      );
       if (mounted) {
         setState(() {
           _loading = false;
+          _error = 'Login failed';
         });
       }
     }
@@ -119,23 +137,18 @@ class _LoginFormState extends State<_LoginForm> {
   Future<void> _signUp() async {
     setState(() {
       _loading = true;
+      _error = null;
     });
-    final scaffoldMessenger = ScaffoldMessenger.of(context);
     try {
       await Supabase.instance.client.auth.signUp(
         email: _emailController.text,
         password: _passwordController.text,
       );
     } catch (_) {
-      scaffoldMessenger.showSnackBar(
-        const SnackBar(
-          content: Text('Signup failed'),
-          backgroundColor: Colors.red,
-        ),
-      );
       if (mounted) {
         setState(() {
           _loading = false;
+          _error = 'Signup failed';
         });
       }
     }
@@ -143,32 +156,34 @@ class _LoginFormState extends State<_LoginForm> {
 
   @override
   Widget build(BuildContext context) {
+    final error = _error;
     return _loading
-        ? const Center(child: CircularProgressIndicator())
+        ? const Center(child: Text('Loading'))
         : ListView(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
             children: [
-              TextFormField(
+              _TextInput(
+                label: 'Email',
                 keyboardType: TextInputType.emailAddress,
                 controller: _emailController,
-                decoration: const InputDecoration(label: Text('Email')),
               ),
               const SizedBox(height: 16),
-              TextFormField(
+              _TextInput(
+                label: 'Password',
                 obscureText: true,
                 controller: _passwordController,
-                decoration: const InputDecoration(label: Text('Password')),
               ),
               const SizedBox(height: 16),
-              ElevatedButton(
+              _Button(
+                label: 'Login',
                 onPressed: () => unawaited(_signIn()),
-                child: const Text('Login'),
               ),
               const SizedBox(height: 16),
-              TextButton(
+              _Button(
+                label: 'Signup',
                 onPressed: () => unawaited(_signUp()),
-                child: const Text('Signup'),
               ),
+              if (error != null) _Message(error, isError: true),
             ],
           );
   }
@@ -183,6 +198,8 @@ class _ProfileForm extends StatefulWidget {
 
 class _ProfileFormState extends State<_ProfileForm> {
   var _loading = true;
+  String? _message;
+  var _messageIsError = false;
   final _usernameController = TextEditingController();
   final _websiteController = TextEditingController();
 
@@ -199,8 +216,15 @@ class _ProfileFormState extends State<_ProfileForm> {
     super.dispose();
   }
 
+  void _showMessage(String message, {bool isError = false}) {
+    if (!mounted) return;
+    setState(() {
+      _message = message;
+      _messageIsError = isError;
+    });
+  }
+
   Future<void> _loadProfile() async {
-    final scaffoldMessenger = ScaffoldMessenger.of(context);
     try {
       final userId = Supabase.instance.client.auth.currentUser!.id;
       final profile = await Supabase.instance.client
@@ -215,12 +239,7 @@ class _ProfileFormState extends State<_ProfileForm> {
         });
       }
     } catch (_) {
-      scaffoldMessenger.showSnackBar(
-        const SnackBar(
-          content: Text('Error occurred while getting profile'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      _showMessage('Error occurred while getting profile', isError: true);
     }
     if (mounted) {
       setState(() {
@@ -230,15 +249,12 @@ class _ProfileFormState extends State<_ProfileForm> {
   }
 
   Future<void> _signOut() async {
-    final scaffoldMessenger = ScaffoldMessenger.of(context);
     try {
       await Supabase.instance.client.auth.signOut();
     } on AuthException {
-      scaffoldMessenger.showSnackBar(
-        const SnackBar(
-          content: Text('Signed out, but the session was not revoked'),
-          backgroundColor: Colors.red,
-        ),
+      _showMessage(
+        'Signed out, but the session was not revoked',
+        isError: true,
       );
     }
   }
@@ -246,8 +262,8 @@ class _ProfileFormState extends State<_ProfileForm> {
   Future<void> _saveProfile() async {
     setState(() {
       _loading = true;
+      _message = null;
     });
-    final scaffoldMessenger = ScaffoldMessenger.of(context);
     try {
       final userId = Supabase.instance.client.auth.currentUser!.id;
       await Supabase.instance.client
@@ -260,18 +276,9 @@ class _ProfileFormState extends State<_ProfileForm> {
               updatedAt: DateTime.now(),
             ),
           );
-      scaffoldMessenger.showSnackBar(
-        const SnackBar(
-          content: Text('Saved profile'),
-        ),
-      );
+      _showMessage('Saved profile');
     } catch (_) {
-      scaffoldMessenger.showSnackBar(
-        const SnackBar(
-          content: Text('Error saving profile'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      _showMessage('Error saving profile', isError: true);
     }
     if (mounted) {
       setState(() {
@@ -282,35 +289,128 @@ class _ProfileFormState extends State<_ProfileForm> {
 
   @override
   Widget build(BuildContext context) {
+    final message = _message;
     return _loading
-        ? const Center(child: CircularProgressIndicator())
+        ? const Center(child: Text('Loading'))
         : ListView(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
             children: [
-              TextFormField(
-                controller: _usernameController,
-                decoration: const InputDecoration(
-                  label: Text('Username'),
-                ),
-              ),
+              _TextInput(label: 'Username', controller: _usernameController),
               const SizedBox(height: 16),
-              TextFormField(
-                controller: _websiteController,
-                decoration: const InputDecoration(
-                  label: Text('Website'),
-                ),
-              ),
+              _TextInput(label: 'Website', controller: _websiteController),
               const SizedBox(height: 16),
-              ElevatedButton(
+              _Button(
+                label: 'Save',
                 onPressed: () => unawaited(_saveProfile()),
-                child: const Text('Save'),
               ),
               const SizedBox(height: 16),
-              TextButton(
+              _Button(
+                label: 'Sign Out',
                 onPressed: () => unawaited(_signOut()),
-                child: const Text('Sign Out'),
               ),
+              if (message != null) _Message(message, isError: _messageIsError),
             ],
           );
+  }
+}
+
+class _TextInput extends StatefulWidget {
+  const _TextInput({
+    required this.label,
+    required this.controller,
+    this.keyboardType,
+    this.obscureText = false,
+  });
+
+  final String label;
+  final TextEditingController controller;
+  final TextInputType? keyboardType;
+  final bool obscureText;
+
+  @override
+  State<_TextInput> createState() => _TextInputState();
+}
+
+class _TextInputState extends State<_TextInput> {
+  final _focusNode = FocusNode();
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 4,
+      children: [
+        Text(widget.label),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border.all(color: const Color(0xFF9E9E9E)),
+            borderRadius: BorderRadius.circular(4),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: EditableText(
+              controller: widget.controller,
+              focusNode: _focusNode,
+              keyboardType: widget.keyboardType,
+              obscureText: widget.obscureText,
+              style: const TextStyle(color: _textColor, fontSize: 16),
+              cursorColor: _accentColor,
+              backgroundCursorColor: const Color(0xFF9E9E9E),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Button extends StatelessWidget {
+  const _Button({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        onTap: onPressed,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: _accentColor,
+            borderRadius: BorderRadius.circular(4),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Text(label, textAlign: TextAlign.center),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Message extends StatelessWidget {
+  const _Message(this.message, {required this.isError});
+
+  final String message;
+  final bool isError;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Text(
+        message,
+        style: TextStyle(color: isError ? _errorColor : _textColor),
+      ),
+    );
   }
 }

@@ -95,7 +95,7 @@ Initialize Supabase once, then query through the generated types, imported
 from `supabase_schema.g.dart`:
 
 ```dart file
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'supabase_schema.g.dart';
@@ -106,7 +106,7 @@ Future<void> main() async {
     url: 'https://your-project.supabase.co',
     publishableKey: 'your-publishable-key',
   );
-  runApp(const MaterialApp(home: Placeholder()));
+  runApp(const Placeholder());
 }
 
 Future<List<BooksRow>> booksInPrint() {
