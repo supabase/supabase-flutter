@@ -1917,11 +1917,28 @@ await channel.track({'online_at': now}, {'timeout': 5000});
 
 ```dart
 // After
-final channel = supabase.channel('room').subscribe();
+final channel = supabase.channel('room');
 await channel.track(
   {'online_at': DateTime.now().toIso8601String()},
   timeout: const Duration(seconds: 5),
 );
+```
+
+#### `track()` and `untrack()` fail while the channel is not joined
+
+`track()` and `untrack()` resolve with `ChannelResponse.error` without sending anything while the
+channel is not joined, including right after `subscribe()` and while the channel rejoins. Before,
+they were buffered and sent once the channel joined. The server drops this client's presence when
+the channel leaves, so track again each time the channel reports that it joined:
+
+```dart
+final channel = supabase.channel('room');
+channel.onStatusChange.listen((change) async {
+  if (change.status == RealtimeSubscribeStatus.subscribed) {
+    await channel.track({'online_at': DateTime.now().toIso8601String()});
+  }
+});
+channel.subscribe();
 ```
 
 #### `RealtimeChannelConfig` presence options are named for presence
