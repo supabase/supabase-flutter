@@ -12,6 +12,10 @@ import 'file_stub.dart' if (dart.library.io) './file_io.dart';
 
 /// API namespace for managing the objects within a bucket, obtained with
 /// `SupabaseStorageClient.from`.
+///
+/// A method that puts an object path in the request URL throws an
+/// [ArgumentError] for a path with a `.` or `..` segment, since the URL would
+/// resolve it to a route outside the bucket.
 class StorageFileApi {
   @internal
   StorageFileApi(
@@ -57,7 +61,8 @@ class StorageFileApi {
     // (for example a `?` being parsed as the start of the query string). `/`
     // separators and characters that are already valid in a path segment
     // (such as `:` in ISO-8601 timestamps) are preserved, so URLs for existing
-    // valid keys are unchanged.
+    // valid keys are unchanged. A `.` or `..` segment is rejected, since URL
+    // parsing would resolve it to a route outside the bucket.
     final segments = _removeEmptyFolders(path).split('/');
     if (segments.any((segment) => segment == '.' || segment == '..')) {
       throw ArgumentError.value(

@@ -47,6 +47,17 @@ void main() {
           throwsArgumentError,
         );
         await expectLater(() => bucket.download(path), throwsArgumentError);
+        await expectLater(
+          () => bucket.createSignedUrl(path, 60),
+          throwsArgumentError,
+        );
+        await expectLater(
+          () => bucket.createSignedUploadUrl(path),
+          throwsArgumentError,
+        );
+        await expectLater(() => bucket.getMetadata(path), throwsArgumentError);
+        await expectLater(() => bucket.exists(path), throwsArgumentError);
+        await expectLater(() => bucket.purgeCache(path), throwsArgumentError);
         expect(() => bucket.getPublicUrl(path), throwsArgumentError);
         expect(mockClient.requests, isEmpty);
       });
