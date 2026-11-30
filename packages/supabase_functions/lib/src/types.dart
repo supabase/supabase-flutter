@@ -19,7 +19,7 @@ class FunctionsResponse {
   /// - `text/event-stream`: [ByteStream]
   /// - any other `text/` type, an XML or JavaScript type, a type with a
   ///   `charset` parameter, or no `Content-Type` at all: [String], decoded
-  ///   with the declared charset
+  ///   with the declared charset when Dart supports it, and UTF-8 otherwise
   /// - anything else, such as `application/octet-stream`, `image/png` or
   ///   `application/pdf`: [Uint8List]
   final dynamic data;
