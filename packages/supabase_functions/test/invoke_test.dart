@@ -303,16 +303,38 @@ void main() {
       });
     }
 
-    test('a text type is decoded as a String', () async {
-      httpClient.stubText(
-        '<p>Hello</p>',
+    for (final contentType in ['text/html; charset=utf-8', '']) {
+      test('"$contentType" is decoded as a String', () async {
+        httpClient.stubText(
+          '<p>Hello</p>',
+          path: '/functions/v1/hello',
+          contentType: contentType,
+        );
+
+        final response = await functions.invoke('hello');
+
+        expect(response.data, '<p>Hello</p>');
+      });
+    }
+
+    test('an error body of a binary type stays text in details', () async {
+      httpClient.stub(
+        bytes,
         path: '/functions/v1/hello',
-        contentType: 'text/html; charset=utf-8',
+        statusCode: 500,
+        headers: {'content-type': 'image/png'},
       );
 
-      final response = await functions.invoke('hello');
-
-      expect(response.data, '<p>Hello</p>');
+      await expectLater(
+        functions.invoke('hello'),
+        throwsA(
+          isA<FunctionsApiException>().having(
+            (exception) => exception.details,
+            'details',
+            isA<String>(),
+          ),
+        ),
+      );
     });
   });
 

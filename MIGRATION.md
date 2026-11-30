@@ -2842,8 +2842,9 @@ Every failure of `invoke()` other than an abort or a failing `accessToken` callb
 an `AccessTokenException`, is one of the three. A body that cannot be encoded as JSON, or a
 multipart `body` that is not a map of strings, throws a `FunctionsFetchException` before anything
 is sent, where it used to throw a `JsonUnsupportedObjectError` or a `TypeError`. A
-successful response whose body is not valid JSON or UTF-8 throws a `FunctionsFetchException` caused
-by the `FormatException`, where it used to throw the `FormatException` itself.
+successful response whose JSON body does not parse, or whose `text/` body is not valid UTF-8,
+throws a `FunctionsFetchException` caused by the `FormatException`, where it used to throw the
+`FormatException` itself.
 
 #### Edge Function regions are a `FunctionsRegion`
 
@@ -2875,8 +2876,8 @@ such as `application/problem+json`, which used to come back as a `String`. An em
 A successful response is decoded as a `String` only when its type is a `text/` type, or when it has
 no `Content-Type`. Every other type that is not JSON or `text/event-stream`, such as `image/png`,
 `application/pdf` or `audio/mpeg`, is a `Uint8List` of the body, as `application/octet-stream`
-already was. Such a body used to be decoded as UTF-8, so `invoke()` threw a
-`FunctionsFetchException` for an image or a PDF and the bytes were lost.
+already was. Such a body used to be decoded as UTF-8, so `invoke()` threw a `FormatException`
+for an image or a PDF and the bytes were lost.
 
 A text type outside `text/`, such as `application/xml`, is a `Uint8List` as well. Decode it with
 `utf8.decode`:

@@ -302,7 +302,10 @@ class FunctionsClient {
     final response = await _guardTransport(
       () => idleTimeout.send(request, _transport),
     );
-    final responseType = response.headers.mediaType ?? 'text/plain';
+    final responseType = switch (response.headers.mediaType) {
+      null || '' => 'text/plain',
+      final mediaType => mediaType,
+    };
 
     final isRelayError = response.headers['x-relay-error'] == 'true';
     final isSuccessStatus =
