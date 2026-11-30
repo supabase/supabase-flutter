@@ -783,16 +783,6 @@ void main() {
       );
     });
 
-    test('does not block presence listeners after subscribe', () {
-      channel.subscribe();
-      expect(channel.isJoining, isTrue);
-
-      expect(
-        () => channel.onPresenceSync,
-        returnsNormally,
-      );
-    });
-
     test('does not block broadcast listeners after subscribe', () {
       channel.subscribe();
       expect(channel.isJoining, isTrue);
@@ -1242,238 +1232,94 @@ void main() {
     });
   });
 
-  group('presence resubscription', () {
+  group('presence listener after subscribe', () {
     setUp(() {
       socket = RealtimeClient('', timeout: const Duration(milliseconds: 1234));
     });
 
-    test(
-      'should resubscribe when presence callback added to subscribed channel '
-      'without initial presence',
-      () {
-        channel = RealtimeChannel(
-          'topic',
-          socket,
-          config: const RealtimeChannelConfig(),
-        );
-
-        channel.subscribe();
-        channel.joinPush.trigger(PushStatus.ok, {});
-        expect(
-          channel.joinPush.payload['config']['presence']['enabled'],
-          isFalse,
-        );
-
-        channel.onPresenceSync.listen((payload) {});
-
-        expect(
-          channel.joinPush.payload['config']['presence']['enabled'],
-          isTrue,
-        );
-      },
+    Matcher throwsPresenceOff() => throwsA(
+      isA<StateError>().having(
+        (error) => error.message,
+        'message',
+        contains('presence is off'),
+      ),
     );
 
-    test(
-      'should not resubscribe when presence callback added to channel with '
-      'existing presence',
-      () {
-        channel = RealtimeChannel(
-          'topic',
-          socket,
-          config: const RealtimeChannelConfig(presenceEnabled: true),
-        );
-
-        channel.subscribe();
-        channel.joinPush.trigger(PushStatus.ok, {});
-        final initialPayload = Map.from(channel.joinPush.payload);
-
-        channel.onPresenceSync.listen((payload) {});
-
-        expect(
-          channel.joinPush.payload['config']['presence']['enabled'],
-          isTrue,
-        );
-        expect(channel.joinPush.payload, equals(initialPayload));
-      },
-    );
-
-    test(
-      'should only resubscribe once when multiple presence callbacks added',
-      () {
-        channel = RealtimeChannel(
-          'topic',
-          socket,
-          config: const RealtimeChannelConfig(),
-        );
-
-        channel.subscribe();
-        channel.joinPush.trigger(PushStatus.ok, {});
-        expect(
-          channel.joinPush.payload['config']['presence']['enabled'],
-          isFalse,
-        );
-
-        channel.onPresenceSync.listen((payload) {});
-        expect(
-          channel.joinPush.payload['config']['presence']['enabled'],
-          isTrue,
-        );
-
-        final payloadAfterFirst = Map.from(channel.joinPush.payload);
-
-        channel.onPresenceJoin.listen((payload) {});
-        channel.onPresenceLeave.listen((payload) {});
-
-        expect(channel.joinPush.payload, equals(payloadAfterFirst));
-      },
-    );
-
-    test('keeps the postgres changes in the join payload when presence is '
-        'added to a joined channel', () {
+    test('is rejected on a joined channel with presence off', () {
       channel = RealtimeChannel('topic', socket);
-      channel.onPostgresChanges(
-        event: PostgresChangeEvent.all,
-        schema: 'public',
-        table: 'todos',
-      );
-      channel.subscribe();
-      final postgresChanges =
-          channel.joinPush.payload['config']['postgres_changes'];
-      channel.joinPush.trigger(PushStatus.ok, {});
-
-      channel.onPresenceSync.listen((payload) {});
-
-      expect(channel.isJoining, isTrue);
-      expect(
-        channel.joinPush.payload['config']['postgres_changes'],
-        postgresChanges,
-      );
-      expect(postgresChanges, isNotEmpty);
-    });
-
-    test('rejoins with presence when it is added while the join is in '
-        'flight', () async {
-      channel = RealtimeChannel('topic', socket);
-      final statuses = <RealtimeSubscribeStatus>[];
-      channel.onStatusChange.listen((change) => statuses.add(change.status));
-      channel.subscribe();
-      final joinRef = channel.joinRef;
-
-      channel.onPresenceSync.listen((payload) {});
-      channel.joinPush.trigger(PushStatus.ok, {});
-
-      expect(channel.isJoining, isTrue);
-      expect(channel.joinRef, isNot(joinRef));
-      expect(
-        channel.joinPush.payload['config']['presence']['enabled'],
-        isTrue,
-      );
-
-      channel.joinPush.trigger(PushStatus.ok, {});
-      await pumpEventQueue();
-
-      expect(channel.isJoined, isTrue);
-      expect(statuses, [RealtimeSubscribeStatus.subscribed]);
-    });
-
-    test('does not rejoin when presence is added to a join that already '
-        'enabled it', () {
-      channel = RealtimeChannel('topic', socket);
-      channel.onPresenceSync.listen((payload) {});
       channel.subscribe();
       channel.joinPush.trigger(PushStatus.ok, {});
       final joinRef = channel.joinRef;
 
-      channel.onPresenceJoin.listen((payload) {});
+      expect(() => channel.onPresenceSync, throwsPresenceOff());
+      expect(() => channel.onPresenceJoin, throwsPresenceOff());
+      expect(() => channel.onPresenceLeave, throwsPresenceOff());
 
+      expect(channel.bindingTypes, isNot(contains('presence')));
       expect(channel.isJoined, isTrue);
       expect(channel.joinRef, joinRef);
     });
 
-    test(
-      'should not resubscribe when presence callback added to unsubscribed '
-      'channel',
-      () {
-        channel = RealtimeChannel(
-          'topic',
-          socket,
-          config: const RealtimeChannelConfig(),
-        );
-
-        expect(channel.joinedOnce, isFalse);
-
-        channel.onPresenceSync.listen((payload) {});
-
-        expect(channel.joinedOnce, isFalse);
-        expect(channel.isClosed, isTrue);
-        expect(
-          channel.joinPush.payload['config']['presence']['enabled'],
-          isTrue,
-        );
-      },
-    );
-
-    test(
-      'should receive presence events after resubscription triggered by adding '
-      'callback',
-      () async {
-        channel = RealtimeChannel(
-          'topic',
-          socket,
-          config: const RealtimeChannelConfig(),
-        );
-
-        channel.subscribe();
-        channel.joinPush.trigger(PushStatus.ok, {});
-
-        bool syncCalled = false;
-        channel.onPresenceSync.listen((payload) {
-          syncCalled = true;
-        });
-
-        channel.trigger('presence', {'event': 'sync'}, '1');
-        await Future<void>.delayed(Duration.zero);
-
-        expect(syncCalled, isTrue);
-      },
-    );
-
-    test('should handle presence join callback resubscription', () {
-      channel = RealtimeChannel(
-        'topic',
-        socket,
-        config: const RealtimeChannelConfig(),
-      );
-
+    test('is rejected while a join without presence is in flight', () {
+      channel = RealtimeChannel('topic', socket);
       channel.subscribe();
-      channel.joinPush.trigger(PushStatus.ok, {});
-      expect(
-        channel.joinPush.payload['config']['presence']['enabled'],
-        isFalse,
-      );
+      expect(channel.isJoining, isTrue);
 
-      channel.onPresenceJoin.listen((payload) {});
-
-      expect(channel.joinPush.payload['config']['presence']['enabled'], isTrue);
+      expect(() => channel.onPresenceSync, throwsPresenceOff());
+      expect(channel.bindingTypes, isNot(contains('presence')));
     });
 
-    test('should handle presence leave callback resubscription', () {
+    test('keeps a rejected getter rejected on later calls', () {
+      channel = RealtimeChannel('topic', socket);
+      channel.subscribe();
+      channel.joinPush.trigger(PushStatus.ok, {});
+
+      expect(() => channel.onPresenceSync, throwsPresenceOff());
+      expect(() => channel.onPresenceSync, throwsPresenceOff());
+    });
+
+    test('is accepted when the channel config enables presence', () async {
       channel = RealtimeChannel(
         'topic',
         socket,
-        config: const RealtimeChannelConfig(),
+        config: const RealtimeChannelConfig(presenceEnabled: true),
       );
-
       channel.subscribe();
       channel.joinPush.trigger(PushStatus.ok, {});
+      final joinRef = channel.joinRef;
+
+      var syncCount = 0;
+      channel.onPresenceSync.listen((_) => syncCount++);
+      channel.trigger('presence', {'event': 'sync'});
+      await pumpEventQueue();
+
+      expect(syncCount, 1);
+      expect(channel.joinRef, joinRef);
+    });
+
+    test('is accepted when a presence listener was added before '
+        'subscribe', () {
+      channel = RealtimeChannel('topic', socket);
+      channel.onPresenceSync.listen((_) {});
+      channel.subscribe();
+      channel.joinPush.trigger(PushStatus.ok, {});
+      final joinRef = channel.joinRef;
+
+      expect(() => channel.onPresenceJoin, returnsNormally);
+      expect(channel.isJoined, isTrue);
+      expect(channel.joinRef, joinRef);
+    });
+
+    test('is accepted on a channel that has not subscribed', () {
+      channel = RealtimeChannel('topic', socket);
+
+      channel.onPresenceSync.listen((_) {});
+
+      expect(channel.joinedOnce, isFalse);
       expect(
         channel.joinPush.payload['config']['presence']['enabled'],
-        isFalse,
+        isTrue,
       );
-
-      channel.onPresenceLeave.listen((payload) {});
-
-      expect(channel.joinPush.payload['config']['presence']['enabled'], isTrue);
     });
   });
 

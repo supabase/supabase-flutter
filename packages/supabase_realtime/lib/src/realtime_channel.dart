@@ -206,8 +206,9 @@ class RealtimeChannel {
   /// an expired token, so a second expired token rejection is final.
   bool _refreshedTokenForRejoin = false;
 
-  /// Whether the last join sent to the server asked it to enable presence.
-  bool _joinRequestedPresence = false;
+  /// Whether the server sends presence events to the current join, because
+  /// the join asked for them or a track succeeded since.
+  bool _hasPresence = false;
 
   /// The access token sent with the join.
   String? _joinAccessToken;
@@ -295,17 +296,6 @@ class RealtimeChannel {
     version: _joinVersion,
   );
 
-  /// Rejoins a joined channel whose join did not ask for presence although a
-  /// presence listener was added since, for example while the join was in
-  /// flight, and returns whether it rejoined.
-  bool _rejoinIfPresenceMissing() {
-    if (!isJoined || !_presenceEnabled || _joinRequestedPresence) {
-      return false;
-    }
-    rejoin();
-    return true;
-  }
-
   /// Subscribes to receive real-time changes
   ///
   /// Listen to [onStatusChange] to react to different status changes.
@@ -385,13 +375,9 @@ class RealtimeChannel {
     _joinPush
         .receive(
           PushStatus.ok,
-          (response) {
-            if (!_rejoinIfPresenceMissing()) {
-              _handleJoinOk(
-                jsonObject(response, description: 'the join reply'),
-              );
-            }
-          },
+          (response) => _handleJoinOk(
+            jsonObject(response, description: 'the join reply'),
+          ),
         )
         .receive(PushStatus.error, (error) {
           _state = ChannelState.errored;
@@ -516,11 +502,15 @@ class RealtimeChannel {
   ///
   /// [timeout] bounds how long to wait for the server to acknowledge it, and
   /// defaults to the client's timeout.
+  ///
+  /// A successful track turns presence on until the channel rejoins, so
+  /// presence listeners can be added to it afterwards.
   Future<ChannelResponse> track(
     Map<String, dynamic> payload, {
     Duration? timeout,
-  }) {
-    return send(
+  }) async {
+    final trackedJoinRef = joinRef;
+    final response = await send(
       type: RealtimeListenType.presence,
       payload: {
         'event': 'track',
@@ -528,6 +518,12 @@ class RealtimeChannel {
       },
       timeout: timeout,
     );
+    if (response == ChannelResponse.ok &&
+        isJoined &&
+        joinRef == trackedJoinRef) {
+      _hasPresence = true;
+    }
+    return response;
   }
 
   /// Stops sharing this client's presence on this channel.
@@ -731,6 +727,10 @@ class RealtimeChannel {
   /// });
   /// channel.subscribe();
   /// ```
+  ///
+  /// Throws a [StateError] when first read on a channel that is joining or
+  /// joined with presence off. Read it before [subscribe], set
+  /// [RealtimeChannelConfig.presenceEnabled], or [track] first.
   Stream<RealtimePresenceSyncPayload> get onPresenceSync {
     return _presenceSyncStream ??= _presenceStream(
       PresenceEvent.sync,
@@ -747,6 +747,10 @@ class RealtimeChannel {
   /// });
   /// channel.subscribe();
   /// ```
+  ///
+  /// Throws a [StateError] when first read on a channel that is joining or
+  /// joined with presence off. Read it before [subscribe], set
+  /// [RealtimeChannelConfig.presenceEnabled], or [track] first.
   Stream<RealtimePresenceJoinPayload> get onPresenceJoin {
     return _presenceJoinStream ??= _presenceStream(
       PresenceEvent.join,
@@ -763,6 +767,10 @@ class RealtimeChannel {
   /// });
   /// channel.subscribe();
   /// ```
+  ///
+  /// Throws a [StateError] when first read on a channel that is joining or
+  /// joined with presence off. Read it before [subscribe], set
+  /// [RealtimeChannelConfig.presenceEnabled], or [track] first.
   Stream<RealtimePresenceLeavePayload> get onPresenceLeave {
     return _presenceLeaveStream ??= _presenceStream(
       PresenceEvent.leave,
@@ -770,20 +778,27 @@ class RealtimeChannel {
     );
   }
 
-  /// Creates the stream backing one of the presence getters and enables
-  /// presence on the channel if it isn't already.
+  /// Creates the stream backing one of the presence getters.
+  ///
+  /// Throws a [StateError] on a joining or joined channel that has presence
+  /// off, since the server would never send it presence events.
   Stream<T> _presenceStream<T extends Object>(
     PresenceEvent event,
     T Function(Map<String, dynamic> json) fromJson,
   ) {
-    final stream = _eventStream(
+    if ((isJoining || isJoined) && !_hasPresence) {
+      throw StateError(
+        'cannot add presence listeners to $topic after `subscribe()` when '
+        'presence is off. Add them before `subscribe()`, set '
+        '`RealtimeChannelConfig.presenceEnabled`, or call `track()` first.',
+      );
+    }
+    return _eventStream(
       'presence',
       ChannelFilter(event: event.name),
       (payload) =>
           fromJson(jsonObject(payload, description: 'the presence payload')),
     );
-    _rejoinIfPresenceMissing();
-    return stream;
   }
 
   /// Emits realtime `system` events.
@@ -1369,7 +1384,7 @@ class RealtimeChannel {
       return;
     }
     _state = ChannelState.joining;
-    _joinRequestedPresence = _presenceEnabled;
+    _hasPresence = _presenceEnabled;
     _joinPush.resend(timeout ?? _timeout);
   }
 

@@ -11,9 +11,11 @@ import 'socket_test_stubs.dart';
 void main() {
   late RealtimeClient client;
   late List<String> sentEvents;
+  late List<List<dynamic>> sentFrames;
 
   setUp(() async {
     sentEvents = [];
+    sentFrames = [];
     final mockedChannel = MockIOWebSocketChannel();
     final mockedSink = MockWebSocketSink();
     when(() => mockedChannel.sink).thenReturn(mockedSink);
@@ -23,7 +25,8 @@ void main() {
     ).thenAnswer((_) => StreamController<dynamic>.broadcast().stream);
     when(() => mockedSink.add(any())).thenAnswer((invocation) {
       final frame = jsonDecode(invocation.positionalArguments.first as String);
-      sentEvents.add((frame as List)[3] as String);
+      sentFrames.add(frame as List);
+      sentEvents.add(frame[3] as String);
     });
     when(() => mockedSink.close()).thenAnswer((_) => Future.value());
     when(
@@ -74,16 +77,83 @@ void main() {
     expect(sentEvents, ['phx_join']);
   });
 
-  test('adding a presence listener to a joined channel rejoins it without '
-      'leaving', () async {
+  test('adding a presence listener to a joined channel without presence '
+      'throws and does not rejoin', () async {
     final channel = await joinedChannel();
 
-    channel.onPresenceSync.listen((_) {});
+    expect(() => channel.onPresenceSync, throwsStateError);
     await pumpEventQueue();
 
-    expect(client.channels, [channel]);
-    expect(channel.joinPush.payload['config']['presence']['enabled'], isTrue);
-    expect(sentEvents, ['phx_join', 'phx_join']);
+    expect(channel.isJoined, isTrue);
+    expect(sentEvents, ['phx_join']);
+  });
+
+  test('a successful track lets presence listeners be added', () async {
+    final channel = await joinedChannel();
+
+    final tracked = channel.track({'online': true});
+    await pumpEventQueue();
+    final trackFrame = sentFrames.last;
+    expect(trackFrame[3], 'presence');
+    channel.trigger('phx_reply', {
+      'status': 'ok',
+      'response': <String, dynamic>{},
+    }, trackFrame[1] as String);
+    expect(await tracked, ChannelResponse.ok);
+
+    expect(() => channel.onPresenceSync, returnsNormally);
+    await pumpEventQueue();
+    expect(sentEvents, ['phx_join', 'presence']);
+  });
+
+  test('a failed track keeps presence listeners rejected', () async {
+    final channel = await joinedChannel();
+
+    final tracked = channel.track({'online': true});
+    await pumpEventQueue();
+    channel.trigger('phx_reply', {
+      'status': 'error',
+      'response': <String, dynamic>{},
+    }, sentFrames.last[1] as String);
+    expect(await tracked, ChannelResponse.error);
+
+    expect(() => channel.onPresenceSync, throwsStateError);
+  });
+
+  test('a track reply that arrives after a rejoin keeps presence listeners '
+      'rejected', () async {
+    final channel = await joinedChannel();
+    final tracked = channel.track({'online': true});
+    await pumpEventQueue();
+    final trackRef = sentFrames.last[1] as String;
+
+    channel.rejoin();
+    channel.joinPush.trigger(PushStatus.ok, {});
+    await pumpEventQueue();
+    channel.trigger('phx_reply', {
+      'status': 'ok',
+      'response': <String, dynamic>{},
+    }, trackRef);
+    expect(await tracked, ChannelResponse.ok);
+
+    expect(() => channel.onPresenceSync, throwsStateError);
+  });
+
+  test('a rejoin after a track turns presence off again', () async {
+    final channel = await joinedChannel();
+    final tracked = channel.track({'online': true});
+    await pumpEventQueue();
+    channel.trigger('phx_reply', {
+      'status': 'ok',
+      'response': <String, dynamic>{},
+    }, sentFrames.last[1] as String);
+    await tracked;
+
+    channel.rejoin();
+    channel.joinPush.trigger(PushStatus.ok, {});
+    await pumpEventQueue();
+
+    expect(() => channel.onPresenceSync, throwsStateError);
   });
 
   test('the rejoin timer does not resend a join awaiting its reply', () async {
