@@ -468,10 +468,8 @@ class RealtimeClient {
       final disconnecting = _disconnect();
       final disconnects = _disconnects;
       await disconnecting;
-      if (_connectionState != SocketState.closed ||
-          disconnects != _disconnects) {
-        return;
-      }
+      // ignore: no-equal-nested-conditions
+      if (_connection != null || disconnects != _disconnects) return;
     }
 
     try {

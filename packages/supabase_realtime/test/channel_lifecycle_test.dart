@@ -266,8 +266,6 @@ void main() {
       });
     });
 
-    // A client whose first connection attempt fails, which leaves the socket
-    // closed. Returns the number of attempts so far.
     int Function() useClientWhoseFirstConnectFails() {
       var attempts = 0;
       client = RealtimeClient(
