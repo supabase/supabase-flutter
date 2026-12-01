@@ -721,6 +721,12 @@ class AuthClient {
   Future<AuthSessionUrlResponse> exchangeCodeForSession(
     String authCode, {
     String? flowId,
+  }) => _exchangeCodeForSession(authCode, flowId: flowId);
+
+  Future<AuthSessionUrlResponse> _exchangeCodeForSession(
+    String authCode, {
+    String? flowId,
+    bool storeSession = true,
   }) async {
     final pkceVerifierStore = _pkceVerifierStore;
     if (pkceVerifierStore == null) {
@@ -771,8 +777,10 @@ class AuthClient {
     await pkceVerifierStore.remove(flowId: requestedFlowId);
 
     final session = _sessionFromResponse(response);
-    _saveSession(session);
-    notifyAllSubscribers(_eventOf(redirectType));
+    if (storeSession) {
+      _saveSession(session);
+      notifyAllSubscribers(_eventOf(redirectType));
+    }
 
     return AuthSessionUrlResponse(session: session, redirectType: redirectType);
   }
@@ -1458,9 +1466,10 @@ class AuthClient {
 
     final authCode = parameters['code'];
     if (authCode != null) {
-      return await exchangeCodeForSession(
+      return await _exchangeCodeForSession(
         authCode,
         flowId: parameters[pkceFlowIdParam],
+        storeSession: storeSession,
       );
     }
 

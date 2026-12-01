@@ -680,6 +680,38 @@ void main() {
       expect(mockClient.submittedCodeVerifiers, [expectedVerifier]);
     });
 
+    test(
+      'getSessionFromUrl does not store the session when told not to',
+      () async {
+        final response = await client.getOAuthSignInUrl(
+          provider: OAuthProvider.google,
+        );
+        final events = <AuthChangeEvent>[];
+        final subscription = client.onAuthStateChange.listen(
+          (state) => events.add(state.event),
+        );
+        addTearDown(subscription.cancel);
+        await pumpEventQueue();
+        events.clear();
+
+        final urlResponse = await client.getSessionFromUrl(
+          Uri.parse(
+            'io.supabase.flutter://callback?code=my-auth-code'
+            '&sb_flow_id=${response.flowId}',
+          ),
+          storeSession: false,
+        );
+        await pumpEventQueue();
+
+        expect(urlResponse.session.accessToken, 'my-access-token');
+        expect(client.currentSession, isNull);
+        expect(events, isEmpty);
+        // The code is spent, so its verifier is removed either way.
+        final store = PKCEVerifierStore(storage, storageKey: client.storageKey);
+        expect(await store.retrieve(flowId: response.flowId), isNull);
+      },
+    );
+
     test('signOut clears every pending verifier', () async {
       final first = await client.getOAuthSignInUrl(
         provider: OAuthProvider.google,
