@@ -386,6 +386,52 @@ void main() {
         expect(delete.oldRecord['task'], 'write tests');
       });
 
+      test('subscribes once the server confirms the subscription', () async {
+        final channel = client.channel(
+          'db-wait',
+          const RealtimeChannelConfig(waitForPostgresChanges: true),
+        );
+        channel.onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'todos',
+        );
+
+        expect(await _subscribe(channel), RealtimeSubscribeStatus.subscribed);
+      });
+
+      test('rejects the join when the server cannot confirm the '
+          'subscription', () async {
+        final channel = client.channel(
+          'db-wait-missing-table',
+          const RealtimeChannelConfig(waitForPostgresChanges: true),
+        );
+        channel.onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'does_not_exist',
+        );
+        final changes = <RealtimeSubscribeStatusChange>[];
+        channel.onStatusChange.listen(changes.add);
+        final rejected = channel.onStatusChange.firstWhere(
+          (change) => change.status == RealtimeSubscribeStatus.channelError,
+        );
+
+        channel.subscribe();
+        await rejected.timeout(const Duration(seconds: 20));
+
+        expect(changes, hasLength(1));
+        expect(
+          changes.single.error,
+          isA<RealtimeException>().having(
+            (error) => error.errorCode,
+            'errorCode',
+            'RealtimeDisabledForConfiguration',
+          ),
+        );
+        expect(channel.isErrored, isTrue);
+      });
+
       test('applies a postgres changes filter', () async {
         final matched = Completer<PostgresChangePayload>();
 

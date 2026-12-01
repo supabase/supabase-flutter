@@ -1399,7 +1399,22 @@ class RealtimeChannel {
     }
     _state = ChannelState.joining;
     _hasPresence = _presenceEnabled;
-    _joinPush.resend(timeout ?? _timeout);
+    _joinPush.resend(_joinTimeout(timeout ?? _timeout));
+  }
+
+  /// [timeout], raised to outlast the server's wait for the Postgres changes
+  /// subscription and the backoff it takes before rejecting the join, so
+  /// that its rejection arrives before the join times out.
+  Duration _joinTimeout(Duration timeout) {
+    if (!config.waitForPostgresChanges ||
+        (_bindings['postgres_changes'] ?? []).isEmpty) {
+      return timeout;
+    }
+    final waitTimeout =
+        (config.postgresChangesWaitTimeout ??
+            RealtimeConstants.defaultPostgresChangesWaitTimeout) +
+        RealtimeConstants.postgresChangesWaitErrorGrace;
+    return waitTimeout > timeout ? waitTimeout : timeout;
   }
 
   /// Marks a subscribed channel as errored without reporting an error, so
