@@ -5,6 +5,7 @@ import 'package:logging/logging.dart';
 import 'package:supabase/src/trace_context_format.dart';
 import 'package:supabase/src/trace_http_client.dart';
 import 'package:supabase/supabase.dart';
+import 'package:supabase_common/supabase_common.dart' show TraceScope, retry;
 import 'package:test/test.dart';
 
 import 'utils.dart';
@@ -109,19 +110,16 @@ void main() {
     expect(captured().headers.containsKey('traceparent'), isFalse);
   });
 
-  test(
-    'keeps traceparent but withholds tracestate and baggage when '
-    'respecting the sampling decision of an unsampled trace',
-    () async {
-      await client(
-        optionsWith(() => unsampledContext),
-      ).get(Uri.parse('$_supabaseUrl/rest/v1/table'));
+  test('keeps traceparent but withholds tracestate and baggage when '
+      'respecting the sampling decision of an unsampled trace', () async {
+    await client(
+      optionsWith(() => unsampledContext),
+    ).get(Uri.parse('$_supabaseUrl/rest/v1/table'));
 
-      expect(captured().headers['traceparent'], _unsampledTraceparent);
-      expect(captured().headers.containsKey('tracestate'), isFalse);
-      expect(captured().headers.containsKey('baggage'), isFalse);
-    },
-  );
+    expect(captured().headers['traceparent'], _unsampledTraceparent);
+    expect(captured().headers.containsKey('tracestate'), isFalse);
+    expect(captured().headers.containsKey('baggage'), isFalse);
+  });
 
   test(
     'sends the full unsampled context when sampling is not respected',
@@ -268,6 +266,69 @@ void main() {
       expect(traceIds, hasLength(2));
     });
 
+    test('shares the trace of a call across its retries', () async {
+      final traced = client(
+        const TracePropagationOptions(originateTraces: true),
+      );
+      var attempts = 0;
+      await retry(
+        () => traced.get(Uri.parse('$_supabaseUrl/rest/v1/table')),
+        options: const SupabaseRetryOptions(initialDelay: Duration.zero),
+        retryIfResult: (_) => ++attempts < 3,
+      );
+
+      final traceparents = httpClient.requests
+          .map((request) => request.headers['traceparent']!.split('-'))
+          .toList();
+      expect(traceparents, hasLength(3));
+      expect(traceparents.map((parts) => parts[1]).toSet(), hasLength(1));
+      expect(traceparents.map((parts) => parts[2]).toSet(), hasLength(3));
+    });
+
+    test('shares the trace of a call it already runs in', () async {
+      final traced = client(
+        const TracePropagationOptions(originateTraces: true),
+      );
+      final scope = TraceScope();
+      await TraceScope.run(() async {
+        await traced.get(Uri.parse('$_supabaseUrl/rest/v1/table'));
+        await retry(() => traced.get(Uri.parse('$_supabaseUrl/rest/v1/table')));
+        scope.traceId = TraceScope.current!.traceId;
+      });
+
+      expect(
+        httpClient.requests.map(
+          (request) => request.headers['traceparent']!.split('-')[1],
+        ),
+        everyElement(scope.traceId),
+      );
+    });
+
+    test('originates no trace for functions when they opt out', () async {
+      final traced = client(
+        const TracePropagationOptions(originateFunctionTraces: false),
+      );
+      await traced.post(Uri.parse('$_supabaseUrl/functions/v1/hello'));
+      await traced.get(Uri.parse('$_supabaseUrl/rest/v1/table'));
+
+      expect(
+        httpClient.requests.first.headers.containsKey('traceparent'),
+        isFalse,
+      );
+      expect(captured().headers['traceparent'], matches(originated));
+    });
+
+    test('sends the trace of the provider to functions that opt out', () async {
+      await client(
+        TracePropagationOptions(
+          traceContextProvider: () => context,
+          originateFunctionTraces: false,
+        ),
+      ).post(Uri.parse('$_supabaseUrl/functions/v1/hello'));
+
+      expect(captured().headers['traceparent'], _sampledTraceparent);
+    });
+
     test('originates a trace when the provider returns null', () async {
       await client(
         optionsWith(() => null, originateTraces: true),
@@ -330,20 +391,30 @@ void main() {
     });
 
     test(
-      'SupabaseClient does not originate traces on the web by default',
+      'SupabaseClient originates no traces for functions on the web',
       testOn: 'browser',
       () async {
         final supabase = SupabaseClient(
           _supabaseUrl,
           'anon-key',
           authOptions: AuthClientOptions(asyncStorage: TestAsyncStorage()),
-          httpClient: httpClient..stubTable('table', rows: []),
+          httpClient: httpClient
+            ..stubTable('table', rows: [])
+            ..stub('ok', path: '/functions/v1/hello'),
         );
         addTearDown(supabase.dispose);
 
         await supabase.from('table').select();
+        await supabase.functions.invoke('hello');
 
-        expect(captured().headers.containsKey('traceparent'), isFalse);
+        expect(
+          httpClient.requestsTo('/rest/v1/table').single.headers,
+          contains('traceparent'),
+        );
+        expect(
+          httpClient.requestsTo('/functions/v1/hello').single.headers,
+          isNot(contains('traceparent')),
+        );
       },
     );
 
@@ -356,11 +427,7 @@ void main() {
         ),
         authOptions: AuthClientOptions(asyncStorage: TestAsyncStorage()),
         httpClient: httpClient
-          ..stub(
-            {'message': 'boom'},
-            path: '/rest/v1/table',
-            statusCode: 500,
-          ),
+          ..stub({'message': 'boom'}, path: '/rest/v1/table', statusCode: 500),
       );
       addTearDown(supabase.dispose);
 

@@ -110,22 +110,29 @@ const _isWeb = bool.fromEnvironment('dart.library.js_interop');
 class TracePropagationOptions {
   const TracePropagationOptions({
     this.traceContextProvider,
-    this.originateTraces = !_isWeb,
+    this.originateTraces = true,
+    this.originateFunctionTraces = !_isWeb,
     this.respectSamplingDecision = true,
   });
 
   /// Whether a request without an active trace gets a `traceparent` with a
   /// new random trace id, so the Supabase logs can correlate it.
   ///
-  /// Each request gets its own trace, flagged as not sampled, so nothing
-  /// downstream records it as sampled. The trace id of a failed request is on
-  /// `SupabaseException.traceId`.
+  /// Each call gets its own trace, flagged as not sampled, so nothing
+  /// downstream records it as sampled. The retries of a call share its trace
+  /// id. The trace id of a failed request is on `SupabaseException.traceId`.
+  ///
+  /// Requests to Edge Functions also need [originateFunctionTraces].
+  /// Defaults to `true`.
+  final bool originateTraces;
+
+  /// Whether [originateTraces] also applies to requests to Edge Functions.
   ///
   /// Defaults to `true`, except on the web, where a `traceparent` makes the
   /// browser send a CORS preflight that an Edge Function only passes when its
   /// `Access-Control-Allow-Headers` lists the header. Set it to `true` on the
   /// web once your functions allow `traceparent`.
-  final bool originateTraces;
+  final bool originateFunctionTraces;
 
   /// Whether an unsampled trace, one whose `traceparent` carries a sampled
   /// flag of `0`, withholds [TraceContext.tracestate] and
