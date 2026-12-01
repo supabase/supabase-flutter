@@ -98,6 +98,22 @@ void main() {
       expect(socket.heartbeatInterval, const Duration(seconds: 60));
       expect(socket.headers['X-Client-Info'], 'supabase-dart/0.0.0');
     });
+
+    test('keeps the query of the endpoint', () {
+      final socket = RealtimeClient('wss://example.com/socket?region=eu');
+      expect(socket.endpoint, 'wss://example.com/socket/websocket?region=eu');
+    });
+
+    test('adds the log level to the query of the endpoint', () {
+      final socket = RealtimeClient(
+        'wss://example.com/socket?region=eu',
+        logLevel: RealtimeLogLevel.info,
+      );
+      expect(
+        socket.endpoint,
+        'wss://example.com/socket/websocket?region=eu&log_level=info',
+      );
+    });
   });
 
   group('endpointURL', () {
