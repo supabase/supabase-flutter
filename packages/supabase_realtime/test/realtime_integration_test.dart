@@ -386,6 +386,57 @@ void main() {
         expect(delete.oldRecord['task'], 'write tests');
       });
 
+      test('subscribes once the server confirms the subscription', () async {
+        final channel = client.channel(
+          'db-wait',
+          const RealtimeChannelConfig(waitForPostgresChanges: true),
+        );
+        channel.onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'todos',
+        );
+
+        final status = await _subscribe(
+          channel,
+          timeout: const Duration(seconds: 30),
+        );
+
+        expect(status, RealtimeSubscribeStatus.subscribed);
+      });
+
+      test('rejects the join when the server cannot confirm the '
+          'subscription', () async {
+        final channel = client.channel(
+          'db-wait-missing-table',
+          const RealtimeChannelConfig(waitForPostgresChanges: true),
+        );
+        channel.onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'does_not_exist',
+        );
+        final changes = <RealtimeSubscribeStatusChange>[];
+        channel.onStatusChange.listen(changes.add);
+        final rejected = channel.onStatusChange.firstWhere(
+          (change) => change.status == RealtimeSubscribeStatus.channelError,
+        );
+
+        channel.subscribe();
+        await rejected.timeout(const Duration(seconds: 30));
+
+        expect(changes, hasLength(1));
+        expect(
+          changes.single.error,
+          isA<RealtimeException>().having(
+            (error) => error.errorCode,
+            'errorCode',
+            'RealtimeDisabledForConfiguration',
+          ),
+        );
+        expect(channel.isErrored, isTrue);
+      });
+
       test('applies a postgres changes filter', () async {
         final matched = Completer<PostgresChangePayload>();
 
@@ -754,7 +805,10 @@ Future<void> _delayInReverseOrder(Object? payload) async {
 }
 
 /// Subscribes to [channel] and resolves with the terminal subscribe status.
-Future<RealtimeSubscribeStatus> _subscribe(RealtimeChannel channel) {
+Future<RealtimeSubscribeStatus> _subscribe(
+  RealtimeChannel channel, {
+  Duration timeout = const Duration(seconds: 15),
+}) {
   final completer = Completer<RealtimeSubscribeStatus>();
   channel.onStatusChange.listen((change) {
     if (completer.isCompleted) return;
@@ -772,7 +826,7 @@ Future<RealtimeSubscribeStatus> _subscribe(RealtimeChannel channel) {
     }
   });
   channel.subscribe();
-  return completer.future.timeout(const Duration(seconds: 15));
+  return completer.future.timeout(timeout);
 }
 
 /// Polls [condition] until it returns true or the timeout elapses.

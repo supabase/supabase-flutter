@@ -7,6 +7,18 @@ class RealtimeConstants {
   /// The default [RealtimeClient.timeout].
   static const Duration defaultTimeout = Duration(milliseconds: 10000);
 
+  /// How long the server waits to confirm a Postgres changes subscription
+  /// when [RealtimeChannelConfig.postgresChangesWaitTimeout] is not set.
+  @internal
+  static const Duration defaultPostgresChangesWaitTimeout = Duration(
+    seconds: 15,
+  );
+
+  /// Added to the Postgres changes wait in the join timeout, covering the
+  /// backoff the server takes before rejecting a join.
+  @internal
+  static const Duration postgresChangesWaitErrorGrace = Duration(seconds: 10);
+
   /// The default [RealtimeClient.connectionCloseTimeout].
   static const Duration defaultConnectionCloseTimeout = Duration(seconds: 6);
 

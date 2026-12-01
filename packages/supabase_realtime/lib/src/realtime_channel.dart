@@ -301,7 +301,8 @@ class RealtimeChannel {
   /// Listen to [onStatusChange] to react to different status changes.
   ///
   /// [timeout] parameter can be used to override the default timeout set on
-  /// [RealtimeClient].
+  /// [RealtimeClient]. With [RealtimeChannelConfig.waitForPostgresChanges],
+  /// the join waits at least as long as the server does.
   ///
   /// Calling it again on a channel that has not closed does nothing, so a
   /// channel returned by [RealtimeClient.channel] for a name already in use
@@ -1399,7 +1400,22 @@ class RealtimeChannel {
     }
     _state = ChannelState.joining;
     _hasPresence = _presenceEnabled;
-    _joinPush.resend(timeout ?? _timeout);
+    _joinPush.resend(_joinTimeout(timeout ?? _timeout));
+  }
+
+  /// [timeout], raised to outlast the server's wait for the Postgres changes
+  /// subscription and the backoff it takes before rejecting the join, so
+  /// that its rejection arrives before the join times out.
+  Duration _joinTimeout(Duration timeout) {
+    if (!config.waitForPostgresChanges ||
+        (_bindings['postgres_changes'] ?? []).isEmpty) {
+      return timeout;
+    }
+    final waitTimeout =
+        (config.postgresChangesWaitTimeout ??
+            RealtimeConstants.defaultPostgresChangesWaitTimeout) +
+        RealtimeConstants.postgresChangesWaitErrorGrace;
+    return waitTimeout > timeout ? waitTimeout : timeout;
   }
 
   /// Marks a subscribed channel as errored without reporting an error, so

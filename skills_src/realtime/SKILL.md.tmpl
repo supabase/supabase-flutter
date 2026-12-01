@@ -159,6 +159,12 @@ channel.subscribe();
 A row from any other source is read the same way after
 `PostgrestPartialRow.fromJson(json, bookTitle)`.
 
+A channel reports `subscribed` once it joins, which can be before the server
+streams its changes, so a change made right after subscribing can be missed.
+Pass `RealtimeChannelConfig(waitForPostgresChanges: true)` as `options` to
+`supabase.channel` when the app writes right after subscribing, and
+`subscribed` waits until the server confirms the subscription.
+
 ## Broadcast
 
 ```dart

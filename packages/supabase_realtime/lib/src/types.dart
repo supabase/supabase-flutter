@@ -320,6 +320,8 @@ class RealtimeChannelConfig {
     this.presenceEnabled = false,
     this.private = false,
     this.replicationReady = false,
+    this.waitForPostgresChanges = false,
+    this.postgresChangesWaitTimeout,
     this.v2BroadcastCompatibility = false,
   });
 
@@ -365,6 +367,31 @@ class RealtimeChannelConfig {
   /// if the connection is not ready in time.
   final bool replicationReady;
 
+  /// Whether [RealtimeChannel.subscribe] reports
+  /// [RealtimeSubscribeStatus.subscribed] only once the server confirms that
+  /// the channel's Postgres changes are streaming.
+  ///
+  /// Without it, the channel reports `subscribed` as soon as it joins, which
+  /// can be before the server streams its Postgres changes, so changes made
+  /// right after subscribing can be missed. When the server cannot confirm
+  /// the subscription in time, the channel reports
+  /// [RealtimeSubscribeStatus.channelError] with the server's reason and
+  /// retries the join.
+  ///
+  /// The join timeout is raised to outlast the server's wait, so a shorter
+  /// timeout passed to [RealtimeChannel.subscribe] does not apply.
+  ///
+  /// Has no effect on a channel without [RealtimeChannel.onPostgresChanges]
+  /// listeners. Needs Realtime v2.143.2 or later.
+  final bool waitForPostgresChanges;
+
+  /// How long the server waits to confirm the Postgres changes subscription
+  /// when [waitForPostgresChanges] is set.
+  ///
+  /// Defaults to the server's wait, 15 seconds. The server lowers a longer
+  /// timeout to its own maximum.
+  final Duration? postgresChangesWaitTimeout;
+
   /// Whether broadcasts sent on this channel can also be read by clients on
   /// v2 of the SDK.
   ///
@@ -388,6 +415,11 @@ class RealtimeChannelConfig {
     if (replicationReady) 'replication_ready': true,
   };
 
+  Map<String, Object> get _postgresChangesOptionsJson => {
+    'wait': true,
+    'timeout': ?postgresChangesWaitTimeout?.inMilliseconds,
+  };
+
   @override
   bool operator ==(Object other) =>
       other is RealtimeChannelConfig &&
@@ -398,6 +430,8 @@ class RealtimeChannelConfig {
       other.presenceEnabled == presenceEnabled &&
       other.private == private &&
       other.replicationReady == replicationReady &&
+      other.waitForPostgresChanges == waitForPostgresChanges &&
+      other.postgresChangesWaitTimeout == postgresChangesWaitTimeout &&
       other.v2BroadcastCompatibility == v2BroadcastCompatibility;
 
   @override
@@ -409,6 +443,8 @@ class RealtimeChannelConfig {
     presenceEnabled,
     private,
     replicationReady,
+    waitForPostgresChanges,
+    postgresChangesWaitTimeout,
     v2BroadcastCompatibility,
   );
 }
@@ -449,6 +485,8 @@ class ChannelJoinPayload {
       'postgres_changes': [
         for (final filter in postgresChanges) filter.toJson(),
       ],
+      if (config.waitForPostgresChanges)
+        'postgres_changes_options': config._postgresChangesOptionsJson,
       'private': config.private,
     },
     'access_token': ?accessToken,

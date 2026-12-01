@@ -2888,6 +2888,12 @@ features:
       - PostgresChangeFilter.type
       - PostgresChangeFilter.value
       - PostgresChangeFilterType
+  realtime.subscriptions.postgres_changes_wait:
+    status: implemented
+    symbols:
+      - RealtimeChannelConfig.waitForPostgresChanges
+    supporting_symbols:
+      - RealtimeChannelConfig.postgresChangesWaitTimeout
   realtime.subscriptions.postgres_changes_multiple_filters:
     status: implemented
     symbols:

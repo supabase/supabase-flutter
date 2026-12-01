@@ -108,6 +108,90 @@ void main() {
     });
   });
 
+  group('waitForPostgresChanges', () {
+    setUp(() {
+      socket = RealtimeClient('', timeout: const Duration(seconds: 10));
+    });
+
+    RealtimeChannel waitingChannel({
+      bool wait = true,
+      Duration? waitTimeout,
+      bool listen = true,
+    }) {
+      final waiting = RealtimeChannel(
+        'topic',
+        socket,
+        config: RealtimeChannelConfig(
+          waitForPostgresChanges: wait,
+          postgresChangesWaitTimeout: waitTimeout,
+        ),
+      );
+      if (listen) {
+        waiting.onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'todos',
+        );
+      }
+      return waiting;
+    }
+
+    test('is not sent when off', () {
+      final payload = waitingChannel(wait: false).joinPush.payload;
+
+      expect(payload['config'], isNot(contains('postgres_changes_options')));
+    });
+
+    test('sends wait and leaves the timeout to the server', () {
+      final payload = waitingChannel().joinPush.payload;
+
+      expect(payload['config']['postgres_changes_options'], {'wait': true});
+    });
+
+    test('sends the wait timeout in milliseconds', () {
+      final payload = waitingChannel(
+        waitTimeout: const Duration(seconds: 20),
+      ).joinPush.payload;
+
+      expect(payload['config']['postgres_changes_options'], {
+        'wait': true,
+        'timeout': 20000,
+      });
+    });
+
+    test('extends the join timeout past the server default wait', () {
+      final waiting = waitingChannel()..subscribe();
+
+      expect(waiting.joinPush.timeout, const Duration(seconds: 25));
+    });
+
+    test('extends the join timeout past the configured wait', () {
+      final waiting = waitingChannel(waitTimeout: const Duration(seconds: 20))
+        ..subscribe();
+
+      expect(waiting.joinPush.timeout, const Duration(seconds: 30));
+    });
+
+    test('keeps a longer subscribe timeout', () {
+      final waiting = waitingChannel(waitTimeout: const Duration(seconds: 5))
+        ..subscribe(const Duration(seconds: 40));
+
+      expect(waiting.joinPush.timeout, const Duration(seconds: 40));
+    });
+
+    test('keeps the join timeout without postgres changes listeners', () {
+      final waiting = waitingChannel(listen: false)..subscribe();
+
+      expect(waiting.joinPush.timeout, const Duration(seconds: 10));
+    });
+
+    test('keeps the join timeout when off', () {
+      final waiting = waitingChannel(wait: false)..subscribe();
+
+      expect(waiting.joinPush.timeout, const Duration(seconds: 10));
+    });
+  });
+
   group('join', () {
     setUp(() {
       socket = RealtimeClient('wss://example.com/socket');

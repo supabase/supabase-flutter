@@ -86,6 +86,56 @@ void main() {
       });
     });
 
+    test(
+      'reports an unconfirmed postgres changes subscription and rejoins',
+      () {
+        fakeAsync((async) {
+          const reason =
+              'PostgresChangesSubscribeTimeout: Timed out after 5000ms waiting '
+              'for the postgres_changes subscription';
+          final client = RealtimeClient(
+            'ws://localhost:0',
+            transport: transport.call,
+          );
+          transport.rejectNextJoin('room', reason: reason);
+          final channel = client.channel(
+            'room',
+            const RealtimeChannelConfig(waitForPostgresChanges: true),
+          );
+          channel.onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: 'todos',
+          );
+          final changes = <RealtimeSubscribeStatusChange>[];
+          channel.onStatusChange.listen(changes.add);
+
+          channel.subscribe();
+          async.elapse(const Duration(minutes: 1));
+
+          expect(changes.map((change) => change.status), [
+            RealtimeSubscribeStatus.channelError,
+            RealtimeSubscribeStatus.subscribed,
+          ]);
+          expect(
+            changes.first.error,
+            isA<RealtimeException>()
+                .having((error) => error.message, 'message', reason)
+                .having(
+                  (error) => error.errorCode,
+                  'errorCode',
+                  'PostgresChangesSubscribeTimeout',
+                ),
+          );
+          expect(joins(), hasLength(2));
+          expect(channel.isJoined, isTrue);
+
+          unawaited(client.disconnect());
+          async.flushMicrotasks();
+        });
+      },
+    );
+
     test('is not rejoined when the socket reconnects', () async {
       final client = RealtimeClient(
         'ws://localhost:0',
