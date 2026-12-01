@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:postgrest/postgrest.dart';
 import 'package:supabase_test/supabase_test.dart';
 import 'package:test/test.dart';
@@ -127,6 +129,20 @@ void main() {
         [3, 4],
       ]);
       expect(sent('matrix'), 'eq.{{1,2},{3,4}}');
+    });
+
+    test('sends a Uint8List element as one bytea element', () async {
+      await client.from('t').select().eq('payloads', [
+        Uint8List.fromList([1, 2]),
+      ]);
+      expect(sent('payloads'), r'eq.{"\\x0102"}');
+
+      await client.from('t').select().match({
+        'payloads': [
+          Uint8List.fromList([1, 2]),
+        ],
+      });
+      expect(sent('payloads'), r'eq.{"\\x0102"}');
     });
 
     test('quotes the text NULL and reserved characters', () async {
