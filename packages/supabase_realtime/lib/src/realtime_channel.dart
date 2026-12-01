@@ -301,7 +301,8 @@ class RealtimeChannel {
   /// Listen to [onStatusChange] to react to different status changes.
   ///
   /// [timeout] parameter can be used to override the default timeout set on
-  /// [RealtimeClient].
+  /// [RealtimeClient]. With [RealtimeChannelConfig.waitForPostgresChanges],
+  /// the join waits at least as long as the server does.
   ///
   /// Calling it again on a channel that has not closed does nothing, so a
   /// channel returned by [RealtimeClient.channel] for a name already in use

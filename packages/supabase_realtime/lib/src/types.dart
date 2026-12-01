@@ -378,6 +378,9 @@ class RealtimeChannelConfig {
   /// [RealtimeSubscribeStatus.channelError] with the server's reason and
   /// retries the join.
   ///
+  /// The join timeout is raised to outlast the server's wait, so a shorter
+  /// timeout passed to [RealtimeChannel.subscribe] does not apply.
+  ///
   /// Has no effect on a channel without [RealtimeChannel.onPostgresChanges]
   /// listeners. Needs Realtime v2.143.2 or later.
   final bool waitForPostgresChanges;
