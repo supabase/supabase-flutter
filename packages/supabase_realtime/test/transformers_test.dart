@@ -449,5 +449,11 @@ void main() {
         equals('https://example.com'),
       );
     });
+    test('Drops the fragment and keeps the port of the socket URL', () {
+      expect(
+        httpEndpointUrl('ws://localhost:4000/socket/websocket/#fragment'),
+        equals('http://localhost:4000'),
+      );
+    });
   });
 }
