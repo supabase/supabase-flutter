@@ -285,23 +285,39 @@ void main() {
       expect(traceparents.map((parts) => parts[2]).toSet(), hasLength(3));
     });
 
-    test('shares the trace of a call it already runs in', () async {
+    test('gives a call nested in another one its own trace', () async {
       final traced = client(
         const TracePropagationOptions(originateTraces: true),
       );
-      final scope = TraceScope();
-      await TraceScope.run(() async {
-        await traced.get(Uri.parse('$_supabaseUrl/rest/v1/table'));
-        await retry(() => traced.get(Uri.parse('$_supabaseUrl/rest/v1/table')));
-        scope.traceId = TraceScope.current!.traceId;
+      await retry(() async {
+        await retry(() => traced.get(Uri.parse('$_supabaseUrl/auth/v1/token')));
+        return traced.get(Uri.parse('$_supabaseUrl/rest/v1/table'));
       });
 
-      expect(
-        httpClient.requests.map(
-          (request) => request.headers['traceparent']!.split('-')[1],
-        ),
-        everyElement(scope.traceId),
+      final traceIds = httpClient.requests
+          .map((request) => request.headers['traceparent']!.split('-')[1])
+          .toSet();
+      expect(traceIds, hasLength(2));
+    });
+
+    test('gives work left running after a call its own trace', () async {
+      final traced = client(
+        const TracePropagationOptions(originateTraces: true),
       );
+      late Future<void> leftRunning;
+      await TraceScope.run(() async {
+        await traced.get(Uri.parse('$_supabaseUrl/rest/v1/table'));
+        leftRunning = Future<void>.delayed(
+          Duration.zero,
+          () => traced.get(Uri.parse('$_supabaseUrl/rest/v1/table')),
+        );
+      });
+      await leftRunning;
+
+      final traceIds = httpClient.requests
+          .map((request) => request.headers['traceparent']!.split('-')[1])
+          .toSet();
+      expect(traceIds, hasLength(2));
     });
 
     test('originates no trace for functions when they opt out', () async {
