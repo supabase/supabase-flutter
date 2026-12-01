@@ -435,6 +435,9 @@ void main() {
         equals('https://custom-domain.com/realtime/v1'),
       );
     });
+    test('Keeps a relative endpoint relative', () {
+      expect(httpEndpointUrl('/socket/websocket'), equals(''));
+    });
     test('Removes the socket path and keeps the port', () {
       expect(
         httpEndpointUrl('ws://localhost:4000/socket/websocket/'),

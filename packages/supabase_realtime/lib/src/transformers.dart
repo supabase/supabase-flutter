@@ -600,7 +600,7 @@ String httpEndpointUrl(String socketUrl) {
   return Uri(
     scheme: uri.scheme.replaceFirst(RegExp('^ws'), 'http'),
     userInfo: uri.userInfo,
-    host: uri.host,
+    host: uri.hasAuthority ? uri.host : null,
     port: uri.hasPort ? uri.port : null,
     path: path,
   ).toString();
