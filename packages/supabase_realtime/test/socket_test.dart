@@ -114,6 +114,18 @@ void main() {
         'wss://example.com/socket/websocket?region=eu&log_level=info',
       );
     });
+
+    test('keeps repeated query parameters of the endpoint', () {
+      final socket = RealtimeClient(
+        'wss://example.com/socket?region=eu&region=us',
+        logLevel: RealtimeLogLevel.info,
+      );
+      expect(
+        socket.endpointUrl,
+        'wss://example.com/socket/websocket'
+        '?region=eu&region=us&log_level=info&vsn=2.0.0',
+      );
+    });
   });
 
   group('endpointURL', () {

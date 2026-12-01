@@ -1061,7 +1061,7 @@ class RealtimeClient {
           path: '${uri.path}/websocket',
           queryParameters: logLevel == null
               ? null
-              : {...uri.queryParameters, 'log_level': logLevel.name},
+              : {...uri.queryParametersAll, 'log_level': logLevel.name},
         )
         .toString();
   }
@@ -1274,7 +1274,7 @@ class RealtimeClient {
     var uri = Uri.parse(url);
     uri = uri.replace(
       queryParameters: {
-        ...uri.queryParameters,
+        ...uri.queryParametersAll,
         ...queryParameters,
       },
     );
