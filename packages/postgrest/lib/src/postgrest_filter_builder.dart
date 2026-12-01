@@ -23,18 +23,11 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   /// ```
   PostgrestFilterBuilder<T> not(String column, String operator, Object? value) {
     final Uri url;
-    if (value is List) {
-      if (operator == "in") {
-        url = _url.appendSearchParameters(
-          column,
-          'not.$operator.(${_cleanFilterList(value)})',
-        );
-      } else {
-        url = _url.appendSearchParameters(
-          column,
-          'not.$operator.{${_cleanFilterList(value)}}',
-        );
-      }
+    if (value is List && operator == "in") {
+      url = _url.appendSearchParameters(
+        column,
+        'not.$operator.(${_cleanFilterList(value)})',
+      );
     } else {
       url = _url.appendSearchParameters(
         column,
@@ -70,19 +63,12 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   ///
   /// For `null` equality, use [isFilter] instead.
   PostgrestFilterBuilder<T> eq(String column, Object value) {
-    final Uri url;
-    if (value is List) {
-      url = _url.appendSearchParameters(
-        column,
-        'eq.{${_cleanFilterList(value)}}',
-      );
-    } else {
-      url = _url.appendSearchParameters(
+    return _copyWithUrl(
+      _url.appendSearchParameters(
         column,
         'eq.${renderPostgrestQueryValue(value)}',
-      );
-    }
-    return _copyWithUrl(url);
+      ),
+    );
   }
 
   /// Finds all rows whose value on the stated [column] doesn't match the
@@ -95,19 +81,12 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   ///     .neq('username', 'supabot');
   /// ```
   PostgrestFilterBuilder<T> neq(String column, Object value) {
-    final Uri url;
-    if (value is List) {
-      url = _url.appendSearchParameters(
-        column,
-        'neq.{${_cleanFilterList(value)}}',
-      );
-    } else {
-      url = _url.appendSearchParameters(
+    return _copyWithUrl(
+      _url.appendSearchParameters(
         column,
         'neq.${renderPostgrestQueryValue(value)}',
-      );
-    }
-    return _copyWithUrl(url);
+      ),
+    );
   }
 
   /// Finds all rows whose value on the stated [column] is greater than the
@@ -374,11 +353,6 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
       // range types can be inclusive '[', ']' or exclusive '(', ')' so just
       // keep it simple and accept a string
       url = _url.appendSearchParameters(column, 'cs.$value');
-    } else if (value is List) {
-      url = _url.appendSearchParameters(
-        column,
-        'cs.{${_cleanFilterList(value)}}',
-      );
     } else {
       url = _url.appendSearchParameters(
         column,
@@ -420,11 +394,6 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
       // range types can be inclusive '[', ']' or exclusive '(', ')' so just
       // keep it simple and accept a string
       url = _url.appendSearchParameters(column, 'cd.$value');
-    } else if (value is List) {
-      url = _url.appendSearchParameters(
-        column,
-        'cd.{${_cleanFilterList(value)}}',
-      );
     } else {
       url = _url.appendSearchParameters(
         column,
@@ -509,21 +478,14 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   ///     .overlaps('age_range', '[2,25)');
   /// ```
   PostgrestFilterBuilder<T> overlaps(String column, Object value) {
-    final Uri url;
-    if (value is List) {
-      url = _url.appendSearchParameters(
-        column,
-        'ov.{${_cleanFilterList(value)}}',
-      );
-    } else {
-      // range types can be inclusive '[', ']' or exclusive '(', ')' so just
-      // keep it simple and accept a string
-      url = _url.appendSearchParameters(
+    // range types can be inclusive '[', ']' or exclusive '(', ')' so just
+    // keep it simple and accept a string
+    return _copyWithUrl(
+      _url.appendSearchParameters(
         column,
         'ov.${renderPostgrestQueryValue(value)}',
-      );
-    }
-    return _copyWithUrl(url);
+      ),
+    );
   }
 
   /// Finds all rows whose text or tsvector value on the stated [column] matches
@@ -571,18 +533,11 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
     Object? value,
   ) {
     final Uri url;
-    if (value is List) {
-      if (operator == "in") {
-        url = _url.appendSearchParameters(
-          column,
-          '$operator.(${_cleanFilterList(value)})',
-        );
-      } else {
-        url = _url.appendSearchParameters(
-          column,
-          '$operator.{${_cleanFilterList(value)}}',
-        );
-      }
+    if (value is List && operator == "in") {
+      url = _url.appendSearchParameters(
+        column,
+        '$operator.(${_cleanFilterList(value)})',
+      );
     } else {
       url = _url.appendSearchParameters(
         column,
