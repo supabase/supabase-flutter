@@ -435,5 +435,19 @@ void main() {
         equals('https://custom-domain.com/realtime/v1'),
       );
     });
+    test('Removes the socket path and keeps the port', () {
+      expect(
+        httpEndpointUrl('ws://localhost:4000/socket/websocket/'),
+        equals('http://localhost:4000'),
+      );
+    });
+    test('Removes the query after the socket path', () {
+      expect(
+        httpEndpointUrl(
+          'wss://example.com/socket/websocket?region=eu&log_level=info',
+        ),
+        equals('https://example.com'),
+      );
+    });
   });
 }
