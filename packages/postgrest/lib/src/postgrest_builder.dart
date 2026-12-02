@@ -214,6 +214,10 @@ T _bodyAs<T>(Object? body) {
   if (T == _Nullable<PostgrestMap>) {
     return (body == null ? null : PostgrestMap.from(body as Map)) as T;
   }
+  // JSON decodes a whole number such as `4` (Postgres' `4::float8`) as an int
+  if (T == double || T == _Nullable<double>) {
+    return (body as num?)?.toDouble() as T;
+  }
   return body as T;
 }
 
