@@ -3597,6 +3597,7 @@ supporting_symbols:
   - RealtimeChannelConfig.v2BroadcastCompatibility
   - RealtimeClient
   - RealtimeClient.RealtimeClient
+  - RealtimeClient.dispose
   - RealtimeClient.endpoint
   - RealtimeClient.endpointUrl
   - RealtimeClient.parameters
