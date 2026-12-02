@@ -36,6 +36,9 @@ abstract class OAuthLauncher {
 /// The default [OAuthLauncher]: opens [url] via `url_launcher`, forcing an
 /// external browser for Google sign-in on Android.
 ///
+/// Only `http` and `https` URLs are opened. Any other scheme throws an
+/// [AuthException].
+///
 /// Google's OAuth policy blocks routing sign-in through an embedded
 /// user-agent under the app's control (see
 /// https://developers.google.com/identity/protocols/oauth2/resources/best-practices),
@@ -51,7 +54,14 @@ class UrlLauncherOAuthLauncher extends OAuthLauncher {
     required Uri? redirectTo,
     required LaunchMode launchMode,
     bool preferEphemeral = false,
-  }) {
+  }) async {
+    if (url.scheme != 'http' && url.scheme != 'https') {
+      throw AuthException(
+        'Refusing to open an authorization URL with the scheme '
+        '"${url.scheme}". Only http and https URLs are opened.',
+      );
+    }
+
     var mode = launchMode;
 
     // `defaultTargetPlatform` reports the host OS even on web, so guard with

@@ -198,6 +198,20 @@ void main() {
       expect(urlLauncher.lastOptions?.mode, PreferredLaunchMode.inAppWebView);
     });
 
+    test('does not open a URL that is not http or https', () async {
+      await expectLater(
+        () => const UrlLauncherOAuthLauncher().launch(
+          Supabase.instance.client.auth,
+          Uri.parse('javascript:alert(1)'),
+          provider: OAuthProvider.github,
+          redirectTo: null,
+          launchMode: LaunchMode.platformDefault,
+        ),
+        throwsA(isA<AuthException>()),
+      );
+      expect(urlLauncher.lastOptions, isNull);
+    });
+
     test('keeps the launch mode of Google sign-in on iOS', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
 

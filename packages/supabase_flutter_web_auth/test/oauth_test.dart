@@ -85,6 +85,11 @@ void main() {
   );
 
   test('https redirectTo forwards host and path for universal links', () async {
+    fakeWebAuth = FakeFlutterWebAuth2(
+      'https://myapp.com/auth/callback?code=my-code-verifier',
+    );
+    FlutterWebAuth2Platform.instance = fakeWebAuth;
+
     await Supabase.instance.client.auth.signInWithOAuth(
       OAuthProvider.github,
       redirectTo: 'https://myapp.com/auth/callback',
@@ -104,6 +109,56 @@ void main() {
       );
     },
   );
+
+  test('signInWithSSO does not open a non-http URL', () async {
+    pkceHttpClient.stub(
+      {'url': 'javascript:alert(1)'},
+      method: HttpMethod.post,
+      path: '/sso',
+    );
+
+    await expectLater(
+      () => Supabase.instance.client.auth.signInWithSSO(
+        domain: 'example.com',
+        redirectTo: 'io.supabase.flutter://callback',
+      ),
+      throwsA(isA<AuthException>()),
+    );
+    expect(fakeWebAuth.authenticatedUrl, isNull);
+  });
+
+  test('a callback that does not match redirectTo is not exchanged', () async {
+    fakeWebAuth = FakeFlutterWebAuth2(
+      'io.supabase.flutter://other-host/?code=my-code-verifier',
+    );
+    FlutterWebAuth2Platform.instance = fakeWebAuth;
+
+    await expectLater(
+      () => Supabase.instance.client.auth.signInWithOAuth(
+        OAuthProvider.github,
+        redirectTo: 'io.supabase.flutter://callback',
+      ),
+      throwsA(isA<AuthException>()),
+    );
+    expect(pkceHttpClient.requestsTo('/token'), isEmpty);
+    expect(Supabase.instance.client.auth.currentSession, isNull);
+  });
+
+  test('a callback with a different https path is not exchanged', () async {
+    fakeWebAuth = FakeFlutterWebAuth2(
+      'https://myapp.com/other/callback?code=my-code-verifier',
+    );
+    FlutterWebAuth2Platform.instance = fakeWebAuth;
+
+    await expectLater(
+      () => Supabase.instance.client.auth.signInWithOAuth(
+        OAuthProvider.github,
+        redirectTo: 'https://myapp.com/auth/callback',
+      ),
+      throwsA(isA<AuthException>()),
+    );
+    expect(pkceHttpClient.requestsTo('/token'), isEmpty);
+  });
 
   group('when the user cancels the web auth session', () {
     setUp(() {
