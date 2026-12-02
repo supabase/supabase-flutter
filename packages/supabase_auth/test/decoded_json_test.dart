@@ -517,6 +517,13 @@ void main() {
       );
     });
 
+    test('JWKSet.fromJson throws for missing keys', () {
+      expect(
+        () => JWKSet.fromJson(<String, dynamic>{}),
+        _throwsFormatExceptionNaming('keys'),
+      );
+    });
+
     test('JWKSet.fromJson throws for keys that are not objects', () {
       expect(
         () => JWKSet.fromJson({

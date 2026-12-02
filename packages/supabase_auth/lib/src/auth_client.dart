@@ -2981,7 +2981,9 @@ class AuthClient {
   /// and a token that arrives earlier is verified through the Auth server like
   /// [getUser]. A refetch that resolves the `kid` clears the wait. A token
   /// without an `alg`, or with one this client cannot verify, is verified
-  /// through the Auth server as well.
+  /// through the Auth server as well. A JWKS download that fails, or whose
+  /// body is not a JWK Set with a `keys` array, throws and leaves the cache
+  /// as it was.
   ///
   /// [jwt] An optional specific JWT you wish to verify, not the one you
   ///       can obtain from [currentSession].
