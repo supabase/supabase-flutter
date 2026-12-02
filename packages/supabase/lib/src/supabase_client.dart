@@ -282,7 +282,8 @@ class SupabaseClient {
   void _replaceHeaders(Map<String, String> newHeaders) {
     _headers.clear();
     _headers.addAll({
-      HttpHeader.clientInfo: _clientInfo,
+      if (newHeaders.header(HttpHeader.clientInfo) == null)
+        HttpHeader.clientInfo: _clientInfo,
       ...newHeaders,
     });
 
