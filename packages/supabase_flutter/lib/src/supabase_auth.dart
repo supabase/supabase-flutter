@@ -330,8 +330,20 @@ class SupabaseAuth with WidgetsBindingObserver {
       flutterLogger.warning('Error while getSessionFromUrl', error, stackTrace);
     } finally {
       if (kIsWeb) {
-        clearAuthUrlParameters();
+        _clearAuthUrlParameters();
       }
+    }
+  }
+
+  void _clearAuthUrlParameters() {
+    try {
+      clearAuthUrlParameters();
+    } catch (error, stackTrace) {
+      flutterLogger.warning(
+        'Error while clearing the auth parameters from the URL',
+        error,
+        stackTrace,
+      );
     }
   }
 
