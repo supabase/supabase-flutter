@@ -157,6 +157,22 @@ void main() {
     expect(fakeLauncher.lastLaunchMode, LaunchMode.inAppBrowserView);
   });
 
+  test(
+    'an authorization URL that is not http or https is not launched',
+    () async {
+      httpClient.stub({'url': 'javascript:alert(1)'}, path: '/auth/v1/sso');
+
+      await expectLater(
+        () => Supabase.instance.client.auth.signInWithSSO(
+          domain: 'company.com',
+          redirectTo: 'io.supabase.flutter://callback',
+        ),
+        throwsA(isA<AuthException>()),
+      );
+      expect(fakeLauncher.lastUrl, isNull);
+    },
+  );
+
   group('UrlLauncherOAuthLauncher', () {
     late _FakeUrlLauncher urlLauncher;
 
