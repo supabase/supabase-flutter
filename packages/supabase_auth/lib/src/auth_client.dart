@@ -1416,6 +1416,10 @@ class AuthClient {
   /// [AuthChangeEvent.passwordRecovery], and an email change confirmation link,
   /// which emits [AuthChangeEvent.userUpdated].
   ///
+  /// With [storeSession] set to `false` the session is only returned: it is
+  /// not stored and no event is emitted. A `code` is still exchanged, so it
+  /// and its code verifier cannot be used again.
+  ///
   /// With [AuthFlowType.pkce] only a URL with a `code` is exchanged, and a
   /// URL with the `access_token` of an implicit flow throws an
   /// [AuthPKCEGrantCodeExchangeException]. With [AuthFlowType.implicit] the
@@ -1527,7 +1531,7 @@ class AuthClient {
       _ => AuthRedirectType.signIn,
     };
 
-    if (storeSession == true) {
+    if (storeSession) {
       _saveSession(session);
       notifyAllSubscribers(_eventOf(redirectType));
     }
