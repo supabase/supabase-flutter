@@ -412,6 +412,8 @@ class RealtimeClient {
   final _heartbeatController =
       StreamController<RealtimeHeartbeatStatus>.broadcast();
 
+  bool _disposed = false;
+
   /// The most recent write that is waiting on an asynchronous [encode], or
   /// `null` when every pushed message has reached the socket.
   ///
@@ -446,9 +448,11 @@ class RealtimeClient {
   /// While the socket is closing, or a dropped socket is being cleaned up,
   /// this waits for that to finish and then opens a new socket, unless
   /// another connect opened one in the meantime. A [disconnect] requested
-  /// during that wait cancels this connect.
+  /// during that wait cancels this connect. Does nothing once the client is
+  /// disposed.
   @internal
   Future<void> connect() async {
+    if (_disposed) return;
     final closing = _closing;
     if (closing != null) {
       final disconnects = _disconnects;
@@ -640,13 +644,27 @@ class RealtimeClient {
     }
   }
 
-  /// Stops listening to the network reachability reports, for a client that
-  /// is being released.
-  @internal
-  void detachNetworkReachability() {
+  /// Disconnects the client and releases its resources.
+  ///
+  /// Stops listening to the network reachability reports, cancels every timer
+  /// and closes [onStatusChange], [onMessage] and [onHeartbeat]. The client
+  /// cannot be used again afterwards. Calling it more than once does nothing.
+  Future<void> dispose() async {
+    if (_disposed) return;
+    _disposed = true;
+    // Cancelling a broadcast subscription takes effect immediately and returns
+    // a future of the root zone, which a fake async zone never completes.
     unawaited(_networkReachabilitySubscription?.cancel());
     _networkReachabilitySubscription = null;
     _stopNetworkWakeSpacing();
+    await disconnect();
+    _pendingDisconnectTimer?.cancel();
+    _reconnectTimer.cancel();
+    _heartbeatTimer?.cancel();
+    _cancelLivenessProbe();
+    unawaited(_statusController.close());
+    unawaited(_messageController.close());
+    unawaited(_heartbeatController.close());
   }
 
   void _stopNetworkWakeSpacing() {
@@ -1023,7 +1041,7 @@ class RealtimeClient {
         }
       }
       final heartbeatStatus = payload is Map ? payload['status'] : null;
-      _heartbeatController.add(
+      _heartbeatController.addUnlessClosed(
         heartbeatStatus == 'ok'
             ? RealtimeHeartbeatStatus.ok
             : RealtimeHeartbeatStatus.error,
@@ -1051,7 +1069,7 @@ class RealtimeClient {
         message.joinRef,
       );
     }
-    _messageController.add(message);
+    _messageController.addUnlessClosed(message);
   }
 
   static String _socketEndpoint(String endpoint, RealtimeLogLevel? logLevel) {
@@ -1213,7 +1231,7 @@ class RealtimeClient {
     _pendingHeartbeatRef = null;
     _startHeartbeatTimer();
 
-    _statusController.add(
+    _statusController.addUnlessClosed(
       const RealtimeConnectionStatusChange(RealtimeConnectionStatus.open),
     );
   }
@@ -1241,7 +1259,7 @@ class RealtimeClient {
     }
     _heartbeatTimer?.cancel();
     _cancelLivenessProbe();
-    _statusController.add(
+    _statusController.addUnlessClosed(
       RealtimeConnectionStatusChange(RealtimeConnectionStatus.closed, event),
     );
   }
@@ -1255,7 +1273,7 @@ class RealtimeClient {
           );
     realtimeLogger.warning('Connection error', exception);
     _triggerChanError(exception);
-    _statusController.addError(exception);
+    _statusController.addErrorUnlessClosed(exception);
   }
 
   void _triggerChanError([dynamic error]) {
@@ -1338,7 +1356,7 @@ class RealtimeClient {
             error,
           );
           _triggerChanError(error);
-          _statusController.addError(error);
+          _statusController.addErrorUnlessClosed(error);
           unawaited(
             _connection?.sink.close(
               RealtimeConstants.webSocketCloseNormal,
@@ -1456,7 +1474,7 @@ class RealtimeClient {
     realtimeLogger.warning(
       'Heartbeat timeout, attempting to re-establish connection',
     );
-    _heartbeatController.add(RealtimeHeartbeatStatus.timeout);
+    _heartbeatController.addUnlessClosed(RealtimeHeartbeatStatus.timeout);
     final timedOutConnection = _connection;
     _connectionState = SocketState.closed;
     unawaited(_connectionSubscription?.cancel());
@@ -1501,7 +1519,7 @@ class RealtimeClient {
         ref: heartbeatRef,
       ),
     );
-    _heartbeatController.add(RealtimeHeartbeatStatus.sent);
+    _heartbeatController.addUnlessClosed(RealtimeHeartbeatStatus.sent);
     if (customAccessToken == null || _refreshingAccessTokenOnHeartbeat) {
       return;
     }
@@ -1516,5 +1534,15 @@ class RealtimeClient {
     } finally {
       _refreshingAccessTokenOnHeartbeat = false;
     }
+  }
+}
+
+extension<T> on StreamController<T> {
+  void addUnlessClosed(T event) {
+    if (!isClosed) add(event);
+  }
+
+  void addErrorUnlessClosed(Object error) {
+    if (!isClosed) addError(error);
   }
 }

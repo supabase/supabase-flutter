@@ -419,9 +419,9 @@ class SupabaseClient {
     }
   }
 
-  /// Closes the auth state subscription, disconnects realtime, and disposes
-  /// the functions, PostgREST, and auth clients, the JSON codec and the http
-  /// client it created itself.
+  /// Closes the auth state subscription and disposes the realtime, functions,
+  /// PostgREST, and auth clients, the JSON codec and the http client it created
+  /// itself.
   Future<void> dispose() async {
     clientLogger.fine('Dispose SupabaseClient');
     await _disposeInterceptors(interceptors);
@@ -451,9 +451,7 @@ class SupabaseClient {
     // a future of the root zone. Awaiting it would resume this method outside
     // the fake async zone of a widget test, which then never completes.
     unawaited(_authStateSubscription?.cancel());
-    // ignore: invalid_use_of_internal_member
-    realtime.detachNetworkReachability();
-    await realtime.disconnect();
+    await realtime.dispose();
     await functions.dispose();
     await _rest.dispose();
     if (_ownsJsonCodec) {

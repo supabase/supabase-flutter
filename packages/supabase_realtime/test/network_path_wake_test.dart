@@ -69,8 +69,7 @@ void main() {
   }
 
   void finish(FakeAsync async, RealtimeClient client) {
-    client.detachNetworkReachability();
-    unawaited(client.disconnect());
+    unawaited(client.dispose());
     async.flushMicrotasks();
   }
 
@@ -224,7 +223,7 @@ void main() {
     });
   });
 
-  test('stops listening to the reports when detached', () {
+  test('stops listening to the reports when disposed', () {
     fakeAsync((async) {
       final client = createClient(
         _Server(async),
