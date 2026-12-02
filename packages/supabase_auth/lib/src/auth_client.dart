@@ -2256,6 +2256,7 @@ class AuthClient {
   ) => AuthRetryableFetchException(
     message: 'The server response did not contain a valid session: $error',
     requestId: response.headers.requestId,
+    traceId: response.request?.headers.traceId,
     cause: error,
   );
 

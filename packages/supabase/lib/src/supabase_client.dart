@@ -148,6 +148,7 @@ class SupabaseClient {
             baseHttpClient,
             tracePropagationOptions,
             supabaseUrl,
+            Uri.parse(_functionsUrl),
           );
     _authApiHttpClient = tracedHttpClient;
     if (accessToken == null) {

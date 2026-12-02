@@ -40,7 +40,12 @@ void main() {
     TracePropagationOptions options, {
     String supabaseUrl = _supabaseUrl,
   }) {
-    return TracePropagationClient(httpClient, options, supabaseUrl);
+    return TracePropagationClient(
+      httpClient,
+      options,
+      supabaseUrl,
+      Uri.parse('$supabaseUrl/functions/v1'),
+    );
   }
 
   const context = TraceContext(
@@ -440,6 +445,29 @@ void main() {
           httpClient.requestsTo('/rest/v1/table').single.headers,
           contains('traceparent'),
         );
+        expect(
+          httpClient.requestsTo('/functions/v1/hello').single.headers,
+          isNot(contains('traceparent')),
+        );
+      },
+    );
+
+    test(
+      'SupabaseClient matches functions under a URL with a trailing slash',
+      () async {
+        final supabase = SupabaseClient(
+          '$_supabaseUrl/',
+          'anon-key',
+          tracePropagationOptions: const TracePropagationOptions(
+            originateFunctionTraces: false,
+          ),
+          authOptions: AuthClientOptions(asyncStorage: TestAsyncStorage()),
+          httpClient: httpClient..stub('ok', path: '/functions/v1/hello'),
+        );
+        addTearDown(supabase.dispose);
+
+        await supabase.functions.invoke('hello');
+
         expect(
           httpClient.requestsTo('/functions/v1/hello').single.headers,
           isNot(contains('traceparent')),

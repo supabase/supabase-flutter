@@ -9,9 +9,12 @@ import 'trace_propagation.dart';
 
 @internal
 class TracePropagationClient extends BaseClient {
-  TracePropagationClient(this._inner, this._options, String supabaseUrl)
-    : _exactHosts = _defaultExactHosts(supabaseUrl),
-      _functionsUrl = Uri.parse('$supabaseUrl/functions/v1');
+  TracePropagationClient(
+    this._inner,
+    this._options,
+    String supabaseUrl,
+    this._functionsUrl,
+  ) : _exactHosts = _defaultExactHosts(supabaseUrl);
   final Client _inner;
   final TracePropagationOptions _options;
   final Set<String> _exactHosts;

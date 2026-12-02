@@ -309,6 +309,7 @@ class Fetch {
           throw StorageException(
             'Expected a JSON response, but got: ${error.message}',
             requestId: response.headers.requestId,
+            traceId: response.request?.headers.traceId,
           );
         }
       }
@@ -360,6 +361,7 @@ class Fetch {
       'Expected status 206 for the range ${range.headerValue}, but got the '
       'whole file with status $statusCode',
       requestId: streamedResponse.headers.requestId,
+      traceId: streamedResponse.request?.headers.traceId,
     );
   }
 
