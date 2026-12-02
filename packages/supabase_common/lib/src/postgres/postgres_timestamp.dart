@@ -50,9 +50,9 @@ const postgresTimestamp = PostgresTimestampCodec();
 ///
 /// It is only meaningful in a value sent to the server. Read or compared on
 /// the client it is the Unix epoch. It is recognized by identity, so pass it
-/// as it is: a [DateTime] derived from it, such as by [DateTime.toLocal] or
-/// [DateTime.add], is computed from the epoch and written as that timestamp
-/// rather than as `now`.
+/// as it is. [DateTime.toUtc] returns it unchanged, but a [DateTime] derived
+/// from it, such as by [DateTime.toLocal] or [DateTime.add], is computed
+/// from the epoch and written as that timestamp rather than as `now`.
 @experimental
 extension type const PostgresTimestamp._(DateTime _value) implements DateTime {
   /// The current time of the database server, written as `now`.
