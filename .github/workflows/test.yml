@@ -195,6 +195,10 @@ jobs:
         working-directory: packages/${{ matrix.package.name }}
         run: dart analyze --fatal-infos .
 
+      - name: Activate coverage
+        if: ${{ matrix.channel == 'stable' }}
+        run: dart pub global activate coverage 1.15.1
+
       - name: Wait for Supabase
         if: ${{ matrix.package.backend }}
         timeout-minutes: 10
@@ -224,27 +228,33 @@ jobs:
           COVERAGE: ${{ matrix.channel == 'stable' }}
         run: |
           set -euo pipefail
-          unit_coverage=()
-          integration_coverage=()
-          if [ "$COVERAGE" = "true" ]; then
-            scope="--coverage-package=^$PACKAGE\$"
-            unit_coverage=(--coverage-path=coverage/unit.lcov "$scope")
-            integration_coverage=(--coverage-path=coverage/integration.lcov "$scope")
-          fi
+          # `dart test --coverage-path` connects to the VM service once per
+          # test file, and when such a connection is dropped the file fails to
+          # load and the test runner never exits. test_with_coverage collects
+          # through a single connection instead.
+          run_tests() {
+            local name=$1
+            shift
+            if [ "$COVERAGE" = "true" ]; then
+              dart pub global run coverage:test_with_coverage \
+                --out "coverage/$name" --scope-output "$PACKAGE" -- "$@"
+            else
+              dart test "$@"
+            fi
+          }
           rm -rf coverage
           status=0
           if [ "$BACKEND" = "true" ]; then
             # Only the tests tagged "integration" use the shared stack, so the
             # rest can run concurrently.
-            dart test -x integration "${unit_coverage[@]}" || status=1
-            dart test -t integration --concurrency=1 \
-              "${integration_coverage[@]}" || status=1
+            run_tests unit -x integration || status=1
+            run_tests integration -t integration --concurrency=1 || status=1
           else
-            dart test "${unit_coverage[@]}" || status=1
+            run_tests unit || status=1
           fi
           if [ "$COVERAGE" = "true" ]; then
             # Coveralls sums the hits of a file listed twice in one report.
-            cat coverage/*.lcov > coverage/lcov.info
+            cat coverage/*/lcov.info > coverage/lcov.info
           fi
           exit "$status"
 
