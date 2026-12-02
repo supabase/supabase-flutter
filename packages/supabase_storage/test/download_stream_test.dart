@@ -207,6 +207,25 @@ void main() {
       await cancelled.future.timeout(const Duration(seconds: 1));
     });
 
+    test(
+      'writeToFile cancels the response body when it cannot open the file',
+      () async {
+        final cancelled = Completer<void>();
+        final body = StreamController<List<int>>(onCancel: cancelled.complete);
+        final client = _client(body.stream);
+        final directory = Directory.systemTemp.createTempSync('storage_test');
+        addTearDown(() => directory.deleteSync(recursive: true));
+
+        final download = await client.from('bucket').downloadStream('a.bin');
+
+        await expectLater(
+          download.writeToFile('${directory.path}/missing/a.bin'),
+          throwsA(isA<FileSystemException>()),
+        );
+        await cancelled.future.timeout(const Duration(seconds: 1));
+      },
+    );
+
     group('against a server', () {
       late HttpServer server;
       late IOClient httpClient;
