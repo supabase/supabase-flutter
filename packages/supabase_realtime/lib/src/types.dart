@@ -752,16 +752,20 @@ class PostgresChangeFilter {
   /// character (`,`, `(`, `)`, `"`, `\`) or surrounding whitespace, so the
   /// server's filter parser doesn't misread it as a condition/list boundary.
   /// Values without reserved characters are sent verbatim, and a [DateTime]
-  /// in ISO 8601 with its offset from UTC.
-  static String _serializeScalar(Object? value) {
-    final serialized = switch (value) {
-      null => 'null',
-      DateTime() => postgresTimestampLiteral(value),
-      _ => '$value',
-    };
+  /// in ISO 8601 with its offset from UTC. An [arrayElement] is also quoted
+  /// when it is empty, spells `NULL` or contains `{` or `}`, since the server
+  /// turns an `in` list into a Postgres array literal.
+  static String _serializeScalar(Object? value, {bool arrayElement = false}) {
+    if (value == null) return 'null';
+    final serialized = value is DateTime
+        ? postgresTimestampLiteral(value)
+        : '$value';
+    final reserved = arrayElement ? RegExp(r'[,(){}"\\]') : RegExp(r'[,()"\\]');
     final needsQuoting =
-        RegExp(r'[,()"\\]').hasMatch(serialized) ||
-        serialized != serialized.trim();
+        reserved.hasMatch(serialized) ||
+        serialized != serialized.trim() ||
+        (arrayElement &&
+            (serialized.isEmpty || serialized.toUpperCase() == 'NULL'));
     if (!needsQuoting) return serialized;
     final escaped = serialized.replaceAll(r'\', r'\\').replaceAll('"', r'\"');
     return '"$escaped"';
@@ -772,7 +776,7 @@ class PostgresChangeFilter {
     final prefix = negate ? 'not.' : '';
     if (type == PostgresChangeFilterType.inFilter) {
       final items = (value as Iterable)
-          .map((s) => _serializeScalar(s))
+          .map((s) => _serializeScalar(s, arrayElement: true))
           .join(',');
       return '$column=${prefix}in.($items)';
     }
