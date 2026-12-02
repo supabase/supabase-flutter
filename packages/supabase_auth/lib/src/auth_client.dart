@@ -2991,7 +2991,8 @@ class AuthClient {
   ///           behavior of this method.
   ///
   /// Returns a [GetClaimsResponse] containing the JWT claims, or throws an
-  /// [AuthException] on error.
+  /// [AuthException] on error, and a [FormatException] when the JWKS download
+  /// answers with a body that is not a JWK Set.
   Future<GetClaimsResponse> getClaims([
     String? jwt,
     GetClaimsOptions? options,
