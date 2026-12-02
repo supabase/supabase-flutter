@@ -806,6 +806,40 @@ void main() {
       },
     );
 
+    test(
+      'signs out as expired and throws when the expired session has no '
+      'refresh token',
+      () async {
+        client.signInWithSession(
+          Session.fromJson(
+            testSessionResponseJson(accessToken: expiredAccessToken())
+              ..remove('refresh_token'),
+          ),
+        );
+        await pumpEventQueue();
+        events.clear();
+
+        await expectLater(
+          () => client.signOut(scope: SignOutScope.others),
+          throwsA(
+            isA<AuthSessionsNotRevokedException>()
+                .having((error) => error.scope, 'scope', SignOutScope.others)
+                .having(
+                  (error) => error.cause,
+                  'cause',
+                  isA<AuthSessionMissingException>(),
+                ),
+          ),
+        );
+        await pumpEventQueue();
+
+        expect(client.currentSession, isNull);
+        expect(events, [AuthChangeEvent.signedOut]);
+        expect(signOutReasons, [SignOutReason.sessionExpired]);
+        expect(httpClient.requests, isEmpty);
+      },
+    );
+
     test('keeps the session it refreshed to revoke', () async {
       await restoreExpiredSession();
       httpClient

@@ -10,7 +10,9 @@ enum SignOutReason {
   /// The session could no longer be refreshed because its refresh token was
   /// rejected (invalid or expired), so the session was removed.
   ///
-  /// Matches the [ErrorCode.sessionExpired] thrown on the stream.
+  /// Matches the [ErrorCode.sessionExpired] thrown on the stream, except when
+  /// [AuthClient.signOut] with [SignOutScope.others] removed the session,
+  /// which throws an [AuthSessionsNotRevokedException] instead.
   sessionExpired,
 
   /// A stored session could not be recovered because it could not be parsed
