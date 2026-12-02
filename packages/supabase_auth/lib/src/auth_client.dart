@@ -71,7 +71,9 @@ bool _holdSameTokens(Session? a, Session? b) =>
 /// outlives the process. Await [initialized] to know when the restore is done.
 /// On web a persisted session is also kept in sync across the tabs of the same
 /// project through a `BroadcastChannel`, so a sign-in or sign-out in one tab
-/// reaches the others. Defaults to false: a client that keeps its own session,
+/// reaches the others. A tab only applies an event that matches the session
+/// persisted in [asyncStorage], so this needs a storage the tabs share, such
+/// as `localStorage`. Defaults to false: a client that keeps its own session,
 /// such as one created with the service role key next to the user's client,
 /// must not be signed in by another tab. `supabase_flutter` defaults it to
 /// true.
@@ -2505,7 +2507,16 @@ class AuthClient {
         _broadcastChannel = web.getBroadcastChannel(broadcastKey);
         _broadcastChannelSubscription = _broadcastChannel?.onMessage
             .asyncMap(_receiveBroadcast)
-            .listen(null);
+            .listen(
+              null,
+              onError: (Object error, StackTrace stackTrace) {
+                authLogger.warning(
+                  'Could not handle a broadcast event',
+                  error,
+                  stackTrace,
+                );
+              },
+            );
       } catch (error, stackTrace) {
         authLogger.warning(
           'Failed to start broadcast channel',
@@ -2520,24 +2531,32 @@ class AuthClient {
   /// Applies an auth event that another tab posted on the broadcast channel.
   ///
   /// Any script on the same origin can post on the channel, so the event is
-  /// only applied when the session it carries is the one persisted in the
-  /// storage that the tabs share.
+  /// only applied when the storage that the tabs share agrees with it: an
+  /// event carrying a session needs that session to be the persisted one, and
+  /// a sign-out needs the current session to no longer be persisted.
   Future<void> _receiveBroadcast(Map<String, dynamic> message) async {
     final rawEvent = message['event'];
     authLogger.fine('Received broadcast event: $rawEvent');
-    final event = AuthChangeEvent.fromValue(rawEvent);
+    final event = rawEvent is String
+        ? AuthChangeEvent.fromValue(rawEvent)
+        : null;
     if (event == null) {
       return;
     }
     final sessionJson = message['session'];
     final Session? broadcastSession;
-    String? persisted;
+    final Session? persistedSession;
+    await _storageWrites;
+    final versionBeforeRead = _sessionVersion;
     try {
       broadcastSession =
           sessionJson == null || sessionJson['access_token'] == null
           ? null
           : Session.fromJson(sessionJson);
-      persisted = await _asyncStorage?.getItem(_storageKey);
+      final persisted = await _asyncStorage?.getItem(_storageKey);
+      persistedSession = persisted == null
+          ? null
+          : _decodePersistedSession(persisted);
     } catch (error, stackTrace) {
       authLogger.warning(
         'Ignoring a broadcast ${event.name} event that could not be checked',
@@ -2549,19 +2568,26 @@ class AuthClient {
     if (_isDisposed) {
       return;
     }
-    final session = persisted == null
-        ? null
-        : _decodePersistedSession(persisted);
-    final matches = broadcastSession == null
-        ? session == null
-        : _holdSameTokens(broadcastSession, session);
-    if (!matches) {
-      authLogger.warning(
-        'Ignoring a broadcast ${event.name} event whose session is not the '
-        'persisted one',
+    if (_sessionVersion != versionBeforeRead) {
+      authLogger.fine(
+        'Session changed while checking a broadcast ${event.name} event, '
+        'ignoring it',
       );
       return;
     }
+    final matches = event == AuthChangeEvent.signedOut
+        ? !_holdSameTokens(_currentSession, persistedSession)
+        : _holdSameTokens(broadcastSession, persistedSession);
+    if (!matches) {
+      authLogger.warning(
+        'Ignoring a broadcast ${event.name} event that does not match the '
+        'persisted session',
+      );
+      return;
+    }
+    final session = event == AuthChangeEvent.signedOut
+        ? null
+        : persistedSession;
     final state = _authStateFor(event, session, fromBroadcast: true);
     if (state == null) {
       authLogger.warning(
@@ -2580,8 +2606,12 @@ class AuthClient {
     _isDisposed = true;
     unawaited(_onAuthStateChangeController.close());
     unawaited(_onAuthStateChangeControllerSync.close());
-    _broadcastChannel?.close();
     unawaited(_broadcastChannelSubscription?.cancel());
+    final channel = _broadcastChannel;
+    if (channel != null) {
+      // Lets the events emitted before disposing reach the other tabs.
+      unawaited(_storageWrites.then((_) => channel.close()));
+    }
     for (final completer in _pendingRefreshes.values) {
       if (!completer.isCompleted) {
         completer.completeError(AuthException('Disposed'), StackTrace.current);
@@ -2787,13 +2817,7 @@ class AuthClient {
       };
       // The other tabs check the session against the storage, so it is
       // posted once the session has been written there.
-      unawaited(
-        _storageWrites.then((_) {
-          if (!_isDisposed) {
-            channel.postMessage(message);
-          }
-        }),
-      );
+      unawaited(_storageWrites.then((_) => channel.postMessage(message)));
     }
     authLogger.finest(
       'onAuthStateChange: ${state.event.name} '

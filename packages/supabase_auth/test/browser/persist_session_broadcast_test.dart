@@ -18,6 +18,8 @@ void main() {
     final client = AuthClient(
       url: url,
       autoRefreshToken: false,
+      httpClient: MockSupabaseHttpClient()
+        ..stub(null, path: '/auth/v1/logout', statusCode: 204),
       asyncStorage: storage,
       persistSession: persistSession,
     );
@@ -53,6 +55,43 @@ void main() {
     final state = await received;
     expect(state.event, AuthChangeEvent.signedIn);
     expect(state.session?.accessToken, session.accessToken);
+    expect(receiver.currentSession?.accessToken, session.accessToken);
+  });
+
+  test('a sign-out reaches the other persisting clients', () async {
+    final sender = createClient(persistSession: true);
+    final receiver = createClient(persistSession: true);
+    await signInTestUser(sender);
+    await receiver.onAuthStateChange
+        .firstWhere((state) => state.fromBroadcast)
+        .timeout(const Duration(seconds: 5));
+
+    final broadcasts = await collectBroadcasts(receiver, sender.signOut);
+
+    expect(broadcasts.map((state) => state.event), [
+      AuthChangeEvent.signedOut,
+    ]);
+    expect(receiver.currentSession, isNull);
+  });
+
+  test('switching accounts reaches the other persisting clients', () async {
+    final sender = createClient(persistSession: true);
+    final receiver = createClient(persistSession: true);
+    await signInTestUser(sender);
+    await receiver.onAuthStateChange
+        .firstWhere((state) => state.fromBroadcast)
+        .timeout(const Duration(seconds: 5));
+
+    late Session session;
+    final broadcasts = await collectBroadcasts(receiver, () async {
+      await sender.signOut();
+      session = await signInTestUser(sender, userId: 'other-user');
+    });
+
+    expect(broadcasts.map((state) => state.event), [
+      AuthChangeEvent.signedOut,
+      AuthChangeEvent.signedIn,
+    ]);
     expect(receiver.currentSession?.accessToken, session.accessToken);
   });
 
