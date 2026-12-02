@@ -2889,25 +2889,32 @@ class AuthClient {
 
   Future<JWK?> _fetchJwk(String kid) async {
     final cachedAt = _jwksCachedAt;
+    final cachedJwk = _jwks?.keys.firstWhereOrNull((key) => key.keyId == kid);
+    final isForcedRefetch = cachedAt != null && cachedJwk == null;
     if (cachedAt != null) {
       final age = clock.now().difference(cachedAt);
-      final cachedJwk = _jwks?.keys.firstWhereOrNull(
-        (key) => key.keyId == kid,
-      );
       if (cachedJwk != null && age < AuthConstants.jwksTtl) {
         return cachedJwk;
       }
       final allowedAt = _jwksRefetchAllowedAt;
-      if (cachedJwk == null &&
+      if (isForcedRefetch &&
           allowedAt != null &&
           clock.now().isBefore(allowedAt)) {
         return null;
       }
     }
 
-    final jwks = await (_pendingJwksFetch ??= _fetchJwks().whenComplete(
-      () => _pendingJwksFetch = null,
-    ));
+    final JWKSet jwks;
+    try {
+      jwks = await (_pendingJwksFetch ??= _fetchJwks().whenComplete(
+        () => _pendingJwksFetch = null,
+      ));
+    } catch (_) {
+      if (isForcedRefetch) {
+        _backOffJwksRefetch();
+      }
+      rethrow;
+    }
     final jwk = jwks.keys.firstWhereOrNull((key) => key.keyId == kid);
     if (jwk != null) {
       _jwksRefetchFailures = 0;
