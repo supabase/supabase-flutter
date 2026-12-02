@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:logging/logging.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:supabase_realtime/src/constants.dart';
 import 'package:supabase_realtime/supabase_realtime.dart';
 import 'package:test/test.dart';
 
@@ -104,5 +105,58 @@ void main() {
     await pumpEventQueue();
 
     expect(warnings, isEmpty);
+  });
+
+  test('closes a subscribed channel and removes it', () async {
+    await client.connect();
+    final channel = client.channel('room')..subscribe();
+    final statuses = expectLater(
+      channel.onStatusChange.map((change) => change.status),
+      emitsThrough(emitsInOrder([RealtimeSubscribeStatus.closed, emitsDone])),
+    );
+
+    await client.dispose();
+
+    await statuses;
+    expect(channel.isClosed, isTrue);
+    expect(client.channels, isEmpty);
+  });
+
+  test('closes a channel that was never subscribed', () async {
+    final channel = client.channel('room');
+    final statusDone = expectLater(channel.onStatusChange, emitsDone);
+
+    await client.dispose();
+
+    await statusDone;
+    expect(client.channels, isEmpty);
+  });
+
+  test('throws when a channel is created once disposed', () async {
+    await client.dispose();
+
+    expect(() => client.channel('room'), throwsStateError);
+  });
+
+  test('throws when a channel of a disposed client subscribes', () async {
+    final channel = client.channel('room');
+    await client.dispose();
+
+    expect(channel.subscribe, throwsStateError);
+  });
+
+  test('drops the messages waiting for a connection', () async {
+    final message = RealtimeMessage.outgoing(
+      topic: 'realtime:room',
+      event: ChannelEvent.broadcast,
+      payload: {},
+    );
+    client.push(message);
+    expect(client.sendBuffer, isNotEmpty);
+
+    await client.dispose();
+    client.push(message);
+
+    expect(client.sendBuffer, isEmpty);
   });
 }

@@ -315,6 +315,9 @@ class RealtimeChannel {
   /// to retry it once the cause is fixed; a new access token retries it as
   /// well.
   RealtimeChannel subscribe([Duration? timeout]) {
+    if (socket.isDisposed) {
+      throw StateError('tried to subscribe a channel of a disposed client');
+    }
     if (!socket.isConnected) {
       unawaited(socket.connect());
     }
@@ -1428,6 +1431,15 @@ class RealtimeChannel {
             RealtimeConstants.defaultPostgresChangesWaitTimeout) +
         RealtimeConstants.postgresChangesWaitErrorGrace;
     return waitTimeout > timeout ? waitTimeout : timeout;
+  }
+
+  /// Closes this channel without sending a leave, for a client that is being
+  /// disposed and closes the socket the channel was joined on.
+  @internal
+  void closeOnDispose() {
+    _state = ChannelState.leaving;
+    _joinPush.destroy();
+    trigger(ChannelEvent.close.eventName(), 'leave', joinRef);
   }
 
   /// Marks a subscribed channel as errored without reporting an error, so

@@ -412,7 +412,11 @@ class RealtimeClient {
   final _heartbeatController =
       StreamController<RealtimeHeartbeatStatus>.broadcast();
 
-  bool _disposed = false;
+  bool _isDisposed = false;
+
+  /// Whether [dispose] has been called.
+  @internal
+  bool get isDisposed => _isDisposed;
 
   /// The most recent write that is waiting on an asynchronous [encode], or
   /// `null` when every pushed message has reached the socket.
@@ -452,7 +456,7 @@ class RealtimeClient {
   /// disposed.
   @internal
   Future<void> connect() async {
-    if (_disposed) return;
+    if (_isDisposed) return;
     final closing = _closing;
     if (closing != null) {
       final disconnects = _disconnects;
@@ -644,24 +648,34 @@ class RealtimeClient {
     }
   }
 
-  /// Disconnects the socket and releases the resources of the client.
+  /// Closes every channel, disconnects the socket and releases the resources
+  /// of the client.
   ///
+  /// The channels are closed without a leave, since closing the socket ends
+  /// them on the server, and each reports [RealtimeSubscribeStatus.closed].
   /// Stops listening to the network reachability reports, cancels the timers
-  /// of the client and closes [onStatusChange], [onMessage] and [onHeartbeat],
-  /// also when closing the socket fails. The channels are left as they are.
-  /// The client does not connect again afterwards. Calling it more than once
-  /// does nothing.
+  /// of the client, drops the messages waiting for a connection and closes
+  /// [onStatusChange], [onMessage] and [onHeartbeat], also when closing the
+  /// socket fails. Calling it more than once does nothing.
+  ///
+  /// The client cannot be used afterwards: [channel] and
+  /// `RealtimeChannel.subscribe` throw a [StateError], and messages pushed
+  /// on a channel are not sent.
   Future<void> dispose() async {
-    if (_disposed) return;
-    _disposed = true;
+    if (_isDisposed) return;
+    _isDisposed = true;
     // Cancelling a broadcast subscription takes effect immediately and returns
     // a future of the root zone, which a fake async zone never completes.
     unawaited(_networkReachabilitySubscription?.cancel());
     _networkReachabilitySubscription = null;
     _stopNetworkWakeSpacing();
+    for (final channel in _channels.toList()) {
+      channel.closeOnDispose();
+    }
     try {
       await disconnect();
     } finally {
+      _sendBuffer.clear();
       _pendingDisconnectTimer?.cancel();
       _reconnectTimer.cancel();
       _heartbeatTimer?.cancel();
@@ -751,7 +765,7 @@ class RealtimeClient {
   @internal
   void remove(RealtimeChannel channel) {
     _channels.removeWhere((c) => identical(c, channel));
-    if (_channels.isEmpty) {
+    if (_channels.isEmpty && !_isDisposed) {
       realtimeLogger.fine('No channels remaining, scheduling disconnect');
       _schedulePendingDisconnect();
     }
@@ -765,11 +779,15 @@ class RealtimeClient {
   /// than [config]; remove it with [removeChannel] before creating the topic
   /// again with new options.
   ///
-  /// Call `RealtimeChannel.subscribe` on the result to join it.
+  /// Call `RealtimeChannel.subscribe` on the result to join it. Throws a
+  /// [StateError] once the client is disposed.
   RealtimeChannel channel(
     String topic, [
     RealtimeChannelConfig config = const RealtimeChannelConfig(),
   ]) {
+    if (_isDisposed) {
+      throw StateError('tried to create a channel on a disposed client');
+    }
     _cancelPendingDisconnect();
     final realtimeTopic = 'realtime:$topic';
     final existing = _channels.firstWhereOrNull(
@@ -845,14 +863,17 @@ class RealtimeClient {
   /// Push out a message if the socket is connected.
   ///
   /// If the socket is not connected, the message gets enqueued within a local
-  /// buffer, and sent out when a connection is next established.
+  /// buffer, and sent out when a connection is next established. Once the
+  /// client is disposed, the message is dropped.
   @internal
   void push(RealtimeMessage message) {
     realtimeLogger.finest(
       () => 'Push ${message.topic} ${message.event} (${message.ref})',
     );
 
-    if (isConnected) {
+    if (_isDisposed) {
+      realtimeLogger.fine('Drop push on a disposed client');
+    } else if (isConnected) {
       _write(message);
     } else {
       _sendBuffer.add(message);
