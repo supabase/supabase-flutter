@@ -2764,7 +2764,7 @@ class AuthClient {
       refreshToken: final String newerToken,
     ) when !_isDisposed && _sessionVersion == versionBeforeRefresh) {
       authLogger.fine('Using the newer session another client persisted');
-      _currentSession = newer;
+      _currentSession = _withUpdatedUser(newer, sessionBeforeRefresh);
       _autoRefreshPausedUntil = null;
       versionBeforeRefresh = _sessionVersion;
       sessionBeforeRefresh = newer;

@@ -132,15 +132,47 @@ void main() {
 
     expect(b.currentSession?.user.id, otherUserId);
   });
+
+  test('keeps a user update made while the storage is read', () async {
+    await signInTestUser(b);
+    httpA.stub(
+      refreshed('r1', lifetime: const Duration(hours: 2)),
+      method: HttpMethod.post,
+      path: '/token',
+    );
+    await a.refreshSession();
+    await pumpEventQueue();
+    final readGate = storage.readGate = Completer<void>();
+    httpB.stub(refreshed('r2'), method: HttpMethod.post, path: '/token');
+    httpB.stub(
+      {
+        ...testUserJson(),
+        'user_metadata': {'name': 'updated'},
+      },
+      method: HttpMethod.put,
+      path: '/user',
+    );
+
+    final refresh = b.refreshSession();
+    await pumpEventQueue();
+    await b.updateUser(UserAttributes(data: {'name': 'updated'}));
+    readGate.complete();
+    await refresh;
+
+    final requests = httpB.requestsTo('/token', method: HttpMethod.post);
+    expect(requests.single.jsonBody, {'refresh_token': 'r1'});
+    expect(b.currentSession?.user.userMetadata, {'name': 'updated'});
+  });
 }
 
-/// Holds reads back until [readGate] completes.
+/// Returns what it read only once [readGate] completes.
 class _GatedStorage extends TestAsyncStorage {
   Completer<void>? readGate;
 
   @override
   Future<String?> getItem(String key) async {
+    final value = await super.getItem(key);
     await readGate?.future;
-    return super.getItem(key);
+    return value;
   }
 }
