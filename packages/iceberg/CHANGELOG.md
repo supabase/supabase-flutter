@@ -1,3 +1,10 @@
+## 0.5.0
+
+> Note: This release has breaking changes.
+
+ - **DOCS**(iceberg): note operations Supabase analytics buckets do not support ([#2198](https://github.com/supabase/supabase-flutter/issues/2198)). ([7b353af7](https://github.com/supabase/supabase-flutter/commit/7b353af745c70c505d5fbd90fcb43935e40bf609))
+ - **BREAKING** **FEAT**(supabase): originate a trace context when no trace is active ([#1978](https://github.com/supabase/supabase-flutter/issues/1978)). ([dab9836c](https://github.com/supabase/supabase-flutter/commit/dab9836c3eb62b195e2c6cdd8f6ce76cd6c8fdaa))
+
 ## 0.4.0
 
 > Note: This release has breaking changes.
