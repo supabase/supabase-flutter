@@ -31,7 +31,8 @@ class TracePropagationClient extends BaseClient {
 
   @override
   Future<StreamedResponse> send(BaseRequest request) async {
-    if (!_shouldPropagateTo(request.url)) {
+    if (!_shouldPropagateTo(request.url) ||
+        request.headers.containsKey('traceparent')) {
       return _inner.send(request);
     }
     var context = await _options.traceContextProvider?.call();

@@ -236,6 +236,19 @@ void main() {
     );
 
     expect(captured().headers['traceparent'], 'existing');
+    expect(captured().headers, isNot(contains('tracestate')));
+    expect(captured().headers, isNot(contains('baggage')));
+  });
+
+  test('fills in a trace header the caller did not set', () async {
+    await client(optionsWith(() => context)).get(
+      Uri.parse('$_supabaseUrl/rest/v1/table'),
+      headers: {'baggage': 'caller=value'},
+    );
+
+    expect(captured().headers['traceparent'], _sampledTraceparent);
+    expect(captured().headers['tracestate'], 'vendor=value');
+    expect(captured().headers['baggage'], 'caller=value');
   });
 
   group('origination', () {
