@@ -36,6 +36,16 @@ void main() {
       expect(filter.toString(), 'status=in.(active,pending)');
     });
 
+    test('quotes text values with a special meaning in Postgres arrays', () {
+      const filter = PostgresChangeFilter(
+        type: PostgresChangeFilterType.inFilter,
+        column: 'label',
+        value: ['', 'NULL', '{draft}', null],
+      );
+
+      expect(filter.toString(), 'label=in.("","NULL","{draft}",null)');
+    });
+
     test('quotes only the `in` elements that contain reserved characters', () {
       final filter = PostgresChangeFilter(
         type: PostgresChangeFilterType.inFilter,

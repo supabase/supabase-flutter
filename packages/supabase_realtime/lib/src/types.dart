@@ -753,7 +753,7 @@ class PostgresChangeFilter {
   /// server's filter parser doesn't misread it as a condition/list boundary.
   /// Values without reserved characters are sent verbatim, and a [DateTime]
   /// in ISO 8601 with its offset from UTC.
-  static String _serializeScalar(Object? value) {
+  static String _serializeScalar(Object? value, {bool arrayElement = false}) {
     final serialized = switch (value) {
       null => 'null',
       DateTime() => postgresTimestampLiteral(value),
@@ -761,7 +761,13 @@ class PostgresChangeFilter {
     };
     final needsQuoting =
         RegExp(r'[,()"\\]').hasMatch(serialized) ||
-        serialized != serialized.trim();
+        serialized != serialized.trim() ||
+        (arrayElement &&
+            value != null &&
+            (serialized.isEmpty ||
+                serialized.toUpperCase() == 'NULL' ||
+                serialized.contains('{') ||
+                serialized.contains('}')));
     if (!needsQuoting) return serialized;
     final escaped = serialized.replaceAll(r'\', r'\\').replaceAll('"', r'\"');
     return '"$escaped"';
@@ -772,7 +778,7 @@ class PostgresChangeFilter {
     final prefix = negate ? 'not.' : '';
     if (type == PostgresChangeFilterType.inFilter) {
       final items = (value as Iterable)
-          .map((s) => _serializeScalar(s))
+          .map((s) => _serializeScalar(s, arrayElement: true))
           .join(',');
       return '$column=${prefix}in.($items)';
     }
