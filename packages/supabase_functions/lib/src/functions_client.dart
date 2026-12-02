@@ -514,17 +514,21 @@ class FunctionsClient {
     String? body,
   }) {
     final requestId = response.headers.requestId;
+    // HTTP/2, which a browser uses, has no reason phrase: it is then empty
+    final reasonPhrase = response.reasonPhrase == ''
+        ? null
+        : response.reasonPhrase;
     final (:message, :errorCode) = switch (details) {
       Map() => (
         message:
             _stringField(details, 'message') ??
             _stringField(details, 'error') ??
-            response.reasonPhrase,
+            reasonPhrase,
         errorCode:
             _stringField(details, 'code') ??
             _stringField(details, 'error_code'),
       ),
-      _ => (message: response.reasonPhrase, errorCode: null),
+      _ => (message: reasonPhrase, errorCode: null),
     };
     if (isRelayError) {
       return FunctionsRelayException(
