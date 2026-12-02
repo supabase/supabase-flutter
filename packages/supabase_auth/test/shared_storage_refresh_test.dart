@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:supabase_auth/supabase_auth.dart';
 import 'package:test/test.dart';
 
@@ -30,14 +32,18 @@ void main() {
     return client;
   }
 
-  Map<String, dynamic> refreshed(String refreshToken) {
-    final expiresAt = DateTime.now().add(const Duration(hours: 1));
+  Map<String, dynamic> refreshed(
+    String refreshToken, {
+    Duration lifetime = const Duration(hours: 1),
+  }) {
+    final expiresAt = DateTime.now().add(lifetime);
     return testSessionResponseJson(
       accessToken: unsignedTestJwt({
         'exp': expiresAt.millisecondsSinceEpoch ~/ 1000,
         'sub': testUserId,
       }),
       refreshToken: refreshToken,
+      expiresIn: lifetime.inSeconds,
     );
   }
 
@@ -90,6 +96,20 @@ void main() {
   test('keeps its own token when another user is persisted', () async {
     await signInTestUser(a, userId: '11111111-1111-1111-1111-111111111111');
     await pumpEventQueue();
+    httpB.stub(refreshed('r1'), method: HttpMethod.post, path: '/token');
+
+    await b.getSession();
+
+    final requests = httpB.requestsTo('/token', method: HttpMethod.post);
+    expect(requests.single.jsonBody, {'refresh_token': initialRefreshToken});
+  });
+
+  test('keeps its own token when an older session is persisted', () async {
+    // A write from another isolate can land after a newer one.
+    await storage.setItem(
+      defaultPersistSessionKey(authUrl),
+      jsonEncode(refreshed('older', lifetime: const Duration(seconds: 10))),
+    );
     httpB.stub(refreshed('r1'), method: HttpMethod.post, path: '/token');
 
     await b.getSession();
