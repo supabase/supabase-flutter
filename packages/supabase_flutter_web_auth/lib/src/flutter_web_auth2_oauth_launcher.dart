@@ -18,11 +18,12 @@ import 'oauth_redirect_stub.dart'
 /// observe the callback.
 ///
 /// [launch] returns `false` when the user dismisses the session without
-/// finishing sign-in. A failed exchange of the callback URL is reported as an
-/// [AuthException] error on [AuthClient.onAuthStateChange], the same as a
-/// failed deep link callback with the default launcher, and [launch] still
-/// returns `true`. After a successful exchange, the session is set by the
-/// time [launch] completes.
+/// finishing sign-in. The callback URL is exchanged only when its scheme, host
+/// and path match [redirectTo]. A callback that does not match, or a failed
+/// exchange, is reported as an [AuthException] error on
+/// [AuthClient.onAuthStateChange], the same as a failed deep link callback
+/// with the default launcher, and [launch] still returns `true`. After a
+/// successful exchange, the session is set by the time [launch] completes.
 ///
 /// Unlike [UrlLauncherOAuthLauncher], this never forces an external browser
 /// for Google sign-in on Android: Custom Tabs runs as Chrome's own sandboxed
@@ -73,11 +74,26 @@ class FlutterWebAuth2OAuthLauncher extends OAuthLauncher {
     }
 
     try {
-      await client.getSessionFromUrl(Uri.parse(result));
+      final callback = Uri.parse(result);
+      if (!_matches(callback, redirectTo)) {
+        throw const AuthException(
+          'The authentication callback does not match redirectTo.',
+        );
+      }
+      await client.getSessionFromUrl(callback);
     } on AuthException catch (error, stackTrace) {
       // ignore: invalid_use_of_internal_member
       client.notifyException(error, stackTrace);
     }
     return true;
   }
+
+  static bool _matches(Uri callback, Uri redirectTo) =>
+      callback.scheme == redirectTo.scheme &&
+      callback.host == redirectTo.host &&
+      _normalizedPath(callback) == _normalizedPath(redirectTo);
+
+  static String _normalizedPath(Uri uri) => uri.path.endsWith('/')
+      ? uri.path.substring(0, uri.path.length - 1)
+      : uri.path;
 }

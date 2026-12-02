@@ -20,15 +20,18 @@ external JSFunction? supabaseFlutterClientToDispose;
 /// logged.
 @internal
 void markClientToDispose(SupabaseClient client) {
-  void dispose() {
-    unawaited(
-      client.realtime.disconnect(
+  Future<void> disposeClient() async {
+    try {
+      await client.realtime.disconnect(
         code: 1000,
         reason: 'Closed due to Flutter Web hot-restart',
-      ),
-    );
-    unawaited(client.dispose());
+      );
+    } finally {
+      await client.dispose();
+    }
   }
+
+  void dispose() => unawaited(disposeClient());
 
   supabaseFlutterClientToDispose = dispose.toJS;
 }

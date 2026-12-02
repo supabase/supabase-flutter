@@ -322,6 +322,9 @@ class RealtimeChannel {
   /// to retry it once the cause is fixed; a new access token retries it as
   /// well.
   RealtimeChannel subscribe([Duration? timeout]) {
+    if (socket.isDisposed) {
+      throw StateError('tried to subscribe a channel of a disposed client');
+    }
     if (!socket.isConnected) {
       unawaited(socket.connect());
     }
@@ -959,7 +962,8 @@ class RealtimeChannel {
   /// sent with [sendBroadcastMessage].
   ///
   /// [event] is the name of the broadcast event.
-  /// [timeout] is an optional timeout duration.
+  /// [timeout] bounds the whole call, including resolving the access token,
+  /// and defaults to [RealtimeClient.timeout].
   /// [persist] stores the message so that it can be replayed, which requires
   /// a private channel.
   ///
@@ -967,7 +971,7 @@ class RealtimeChannel {
   ///
   /// Returns a [Future] that resolves when the message is sent successfully.
   /// It throws a [RealtimeApiException] when the endpoint rejects the message,
-  /// a [RealtimeTransportException] when the request gets no response within
+  /// a [RealtimeTransportException] when the call does not complete within
   /// [timeout], and an [AccessTokenException] when
   /// [RealtimeClient.customAccessToken] throws or does not complete within
   /// [RealtimeClient.timeout]. It throws a [RealtimeException] without
@@ -1037,10 +1041,8 @@ class RealtimeChannel {
       throw _persistOnPublicChannel;
     }
 
-    final accessToken = await resolveAccessToken(socket.resolveAccessToken);
     final headers = {
       ..._broadcastHeaders,
-      if (accessToken != null) HttpHeader.authorization: 'Bearer $accessToken',
       HttpHeader.contentType: contentType.value,
     };
 
@@ -1062,12 +1064,31 @@ class RealtimeChannel {
         request.bodyBytes = bytes;
     }
 
+    final callTimeout = timeout ?? _timeout;
+    var timedOut = false;
+    Future<Response> authorizeAndSend() async {
+      final accessToken = await resolveAccessToken(socket.resolveAccessToken);
+      if (timedOut) {
+        throw TimeoutException(null, callTimeout);
+      }
+      if (accessToken != null) {
+        request.headers[HttpHeader.authorization] = 'Bearer $accessToken';
+      }
+      return Response.fromStream(await request.sendWith(socket.httpClient));
+    }
+
     final Response response;
     try {
-      response = await request
-          .sendWith(socket.httpClient)
-          .then(Response.fromStream)
-          .timeout(timeout ?? _timeout);
+      response = await authorizeAndSend().timeout(
+        callTimeout,
+        onTimeout: () {
+          timedOut = true;
+          throw TimeoutException(
+            'httpSend() did not complete within $callTimeout',
+            callTimeout,
+          );
+        },
+      );
     } on SupabaseException {
       rethrow;
     } on Exception catch (error) {
@@ -1432,6 +1453,15 @@ class RealtimeChannel {
             RealtimeConstants.defaultPostgresChangesWaitTimeout) +
         RealtimeConstants.postgresChangesWaitErrorGrace;
     return waitTimeout > timeout ? waitTimeout : timeout;
+  }
+
+  /// Closes this channel without sending a leave, for a client that is being
+  /// disposed and closes the socket the channel was joined on.
+  @internal
+  void closeOnDispose() {
+    _state = ChannelState.leaving;
+    _joinPush.destroy();
+    trigger(ChannelEvent.close.eventName(), 'leave', joinRef);
   }
 
   /// Marks a subscribed channel as errored without reporting an error, so

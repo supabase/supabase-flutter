@@ -686,6 +686,18 @@ void main() {
         await reachability.close();
       });
 
+      test('disposes the realtime client', () async {
+        final client = SupabaseClient(supabaseUrl, supabaseKey);
+        final statusDone = expectLater(
+          client.realtime.onStatusChange,
+          emitsDone,
+        );
+
+        await client.dispose();
+
+        await statusDone;
+      });
+
       test('closes the http client it created', () async {
         final client = SupabaseClient('http://127.0.0.1:1', supabaseKey);
         await client.dispose();

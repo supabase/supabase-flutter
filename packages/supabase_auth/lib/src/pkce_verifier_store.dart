@@ -211,8 +211,8 @@ class PKCEVerifierStore {
     }
   }
 
-  /// Drops the verifier of [flowId], a flow whose request failed and that can
-  /// therefore never be exchanged.
+  /// Drops the verifier of [flowId], a flow that no redirect will complete,
+  /// because its request failed or already returned a session.
   ///
   /// When the flow is the one mirrored under the legacy key, the mirror goes
   /// back to the most recently started flow that is still pending, so an
