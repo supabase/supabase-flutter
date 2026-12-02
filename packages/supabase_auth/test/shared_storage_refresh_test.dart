@@ -125,42 +125,6 @@ void main() {
     expect(requests.single.jsonBody, {'refresh_token': 'r2'});
   });
 
-  test('joins a refresh of the persisted token in flight', () async {
-    for (final token in ['r1', 'r2']) {
-      httpA.stub(
-        refreshed(token),
-        method: HttpMethod.post,
-        path: '/token',
-        times: 1,
-      );
-      await a.refreshSession();
-    }
-    await pumpEventQueue();
-    final readGate = storage.readGate = Completer<void>();
-    final response = Completer<void>();
-    httpB.stubHandler(
-      (_) async {
-        await response.future;
-        return jsonResponse(refreshed('r3'));
-      },
-      method: HttpMethod.post,
-      path: '/token',
-    );
-
-    final stored = b.getSession();
-    await pumpEventQueue();
-    final explicit = b.refreshSession('r2');
-    await pumpEventQueue();
-    readGate.complete();
-    await pumpEventQueue();
-    response.complete();
-    await Future.wait([stored, explicit]);
-
-    final requests = httpB.requestsTo('/token', method: HttpMethod.post);
-    expect(requests.single.jsonBody, {'refresh_token': 'r2'});
-    expect(b.currentSession?.refreshToken, 'r3');
-  });
-
   test('keeps its own token when another user is persisted', () async {
     await signInTestUser(a, userId: '11111111-1111-1111-1111-111111111111');
     await pumpEventQueue();

@@ -2767,10 +2767,6 @@ class AuthClient {
     if (newer case Session(
       refreshToken: final String newerToken,
     ) when !_isDisposed && _sessionVersion == versionBeforeRefresh) {
-      // A refresh that already sends the persisted token is joined instead.
-      if (_pendingRefreshes[newerToken] case final inFlight?) {
-        return inFlight.future;
-      }
       authLogger.fine('Using the newer session another client persisted');
       _currentSession = _withUpdatedUser(newer, sessionBeforeRefresh);
       _autoRefreshPausedUntil = null;
@@ -2779,7 +2775,7 @@ class AuthClient {
       refreshToken = newerToken;
       // Callers that refresh the adopted token join this refresh.
       if (_pendingRefreshes[requestedToken] case final pending?) {
-        _pendingRefreshes[newerToken] = pending;
+        _pendingRefreshes[newerToken] ??= pending;
       }
       notifyAllSubscribers(AuthChangeEvent.tokenRefreshed);
     }
