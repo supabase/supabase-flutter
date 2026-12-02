@@ -120,6 +120,20 @@ void main() {
     expect(() => channel.onPresenceSync, throwsStateError);
   });
 
+  for (final event in ['phx_close', 'phx_error']) {
+    test('a track waiting for its reply fails at once on a $event', () async {
+      final channel = await joinedChannel();
+      ChannelResponse? response;
+      unawaited(channel.track({'online': true}).then((r) => response = r));
+      await pumpEventQueue();
+
+      channel.trigger(event, <String, dynamic>{}, channel.joinRef);
+      await pumpEventQueue();
+
+      expect(response, ChannelResponse.error);
+    });
+  }
+
   test('a track reply that arrives after a rejoin keeps presence listeners '
       'rejected', () async {
     final channel = await joinedChannel();

@@ -66,6 +66,7 @@ class RealtimeChannel {
       for (final droppedPush in droppedPushes) {
         droppedPush.trigger(PushStatus.error, {});
       }
+      _failPresencePushes();
       // Deferred so that bindings registered after this one (such as the
       // status forwarding set up in [subscribe]) still run for this close
       // event before their controllers are closed.
@@ -78,6 +79,7 @@ class RealtimeChannel {
       }
       realtimeLogger.warning('Channel error: $topic (${reason.runtimeType})');
       _state = ChannelState.errored;
+      _failPresencePushes();
       if (socket.isConnected) {
         // A phx_error from the server, which carries the join ref, fails a
         // join in flight that the rejoin sends again, so its reply is not
@@ -161,6 +163,10 @@ class RealtimeChannel {
 
   late final RetryTimer _rejoinTimer;
   List<Push> _pushBuffer = [];
+
+  /// The presence pushes waiting for their reply. No reply can arrive once
+  /// the channel closes or errors, so they fail then instead of timing out.
+  final _presencePushes = <Push>{};
   late final RealtimePresence _presence;
 
   /// The endpoint used for [httpSend].
@@ -425,6 +431,12 @@ class RealtimeChannel {
     }
   }
 
+  void _failPresencePushes() {
+    for (final push in _presencePushes.toList()) {
+      push.trigger(PushStatus.error, {});
+    }
+  }
+
   void _closeStreamControllers() {
     unawaited(_statusController.close());
     for (final controller in _eventControllers) {
@@ -517,7 +529,8 @@ class RealtimeChannel {
   /// channel reports [RealtimeSubscribeStatus.subscribed].
   ///
   /// [timeout] bounds how long to wait for the server to acknowledge it, and
-  /// defaults to the client's timeout.
+  /// defaults to the client's timeout. When the channel closes or errors
+  /// first, it resolves with [ChannelResponse.error] at once.
   ///
   /// A successful track turns presence on until the channel rejoins, so
   /// presence listeners can be added to it afterwards.
@@ -548,7 +561,8 @@ class RealtimeChannel {
   /// channel is not joined.
   ///
   /// [timeout] bounds how long to wait for the server to acknowledge it, and
-  /// defaults to the client's timeout.
+  /// defaults to the client's timeout. When the channel closes or errors
+  /// first, it resolves with [ChannelResponse.error] at once.
   Future<ChannelResponse> untrack({Duration? timeout}) {
     return send(
       type: RealtimeListenType.presence,
@@ -1326,6 +1340,13 @@ class RealtimeChannel {
         completer.complete(ChannelResponse.timedOut);
       }
     });
+
+    if (type == RealtimeListenType.presence) {
+      _presencePushes.add(push);
+      unawaited(
+        completer.future.whenComplete(() => _presencePushes.remove(push)),
+      );
+    }
 
     return completer.future;
   }
