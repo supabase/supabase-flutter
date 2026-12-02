@@ -120,6 +120,57 @@ void main() {
     expect(() => channel.onPresenceSync, throwsStateError);
   });
 
+  final presenceCalls =
+      <String, Future<ChannelResponse> Function(RealtimeChannel)>{
+        'track': (channel) => channel.track({'online': true}),
+        'untrack': (channel) => channel.untrack(),
+      };
+
+  for (final MapEntry(key: name, value: call) in presenceCalls.entries) {
+    for (final event in ['phx_close', 'phx_error']) {
+      test('a $name waiting for its reply fails at once on a $event', () async {
+        final channel = await joinedChannel();
+        ChannelResponse? response;
+        unawaited(call(channel).then((result) => response = result));
+        await pumpEventQueue();
+
+        final joinRef = channel.joinRef;
+        channel.trigger(event, <String, dynamic>{}, joinRef);
+        await pumpEventQueue();
+
+        expect(response, ChannelResponse.error);
+      });
+    }
+
+    test('a $name waiting for its reply fails at once on a channel error '
+        'the client raises', () async {
+      final channel = await joinedChannel();
+      ChannelResponse? response;
+      unawaited(call(channel).then((result) => response = result));
+      await pumpEventQueue();
+
+      channel.trigger('phx_error', 'socket closed');
+      await pumpEventQueue();
+
+      expect(response, ChannelResponse.error);
+    });
+
+    test(
+      'a $name waiting for its reply fails at once on a disconnect',
+      () async {
+        final channel = await joinedChannel();
+        ChannelResponse? response;
+        unawaited(call(channel).then((result) => response = result));
+        await pumpEventQueue();
+
+        await client.disconnect();
+        await pumpEventQueue();
+
+        expect(response, ChannelResponse.error);
+      },
+    );
+  }
+
   test('a track reply that arrives after a rejoin keeps presence listeners '
       'rejected', () async {
     final channel = await joinedChannel();
