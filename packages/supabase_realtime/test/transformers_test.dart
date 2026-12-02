@@ -435,6 +435,13 @@ void main() {
         equals('https://custom-domain.com/realtime/v1'),
       );
     });
+    test('Keeps a relative endpoint relative', () {
+      expect(
+        httpEndpointUrl('/realtime/v1/websocket?log_level=info'),
+        equals('/realtime/v1'),
+      );
+      expect(httpEndpointUrl('/socket/websocket'), equals(''));
+    });
     test('Removes the socket path and keeps the port', () {
       expect(
         httpEndpointUrl('ws://localhost:4000/socket/websocket/'),
@@ -447,6 +454,12 @@ void main() {
           'wss://example.com/socket/websocket?region=eu&log_level=info',
         ),
         equals('https://example.com'),
+      );
+    });
+    test('Drops the fragment and keeps the port of the socket URL', () {
+      expect(
+        httpEndpointUrl('ws://localhost:4000/socket/websocket/#fragment'),
+        equals('http://localhost:4000'),
       );
     });
   });

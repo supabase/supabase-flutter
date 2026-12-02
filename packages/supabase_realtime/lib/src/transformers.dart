@@ -584,7 +584,7 @@ Map<String, Map<String, dynamic>> getPayloadRecords(
 List<Map<String, dynamic>> _columns(Map<String, dynamic> payload) =>
     payload.requiredListOf('columns');
 
-/// Converts a WebSocket URL to an HTTP URL without its query.
+/// Converts a WebSocket URL to an HTTP URL without its query and fragment.
 @internal
 String httpEndpointUrl(String socketUrl) {
   final uri = Uri.parse(socketUrl);
@@ -600,7 +600,7 @@ String httpEndpointUrl(String socketUrl) {
   return Uri(
     scheme: uri.scheme.replaceFirst(RegExp('^ws'), 'http'),
     userInfo: uri.userInfo,
-    host: uri.host,
+    host: uri.hasAuthority ? uri.host : null,
     port: uri.hasPort ? uri.port : null,
     path: path,
   ).toString();

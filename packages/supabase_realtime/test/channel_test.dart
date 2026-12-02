@@ -1511,6 +1511,37 @@ void main() {
       },
     );
 
+    test('sends to the broadcast endpoint when a log level is set', () async {
+      socket = RealtimeClient(
+        'ws://${mockServer.address.host}:${mockServer.port}/realtime/v1',
+        headers: {'apikey': 'supabaseKey'},
+        parameters: {'apikey': 'supabaseKey'},
+        logLevel: RealtimeLogLevel.info,
+      );
+      channel = socket.channel(
+        'myTopic',
+        const RealtimeChannelConfig(private: true),
+      );
+
+      final requestFuture = mockServer.first;
+      final sendFuture = channel.httpSend(
+        event: 'test',
+        payload: {'myKey': 'myValue'},
+      );
+
+      final request = await requestFuture;
+      expect(
+        request.uri.path,
+        '/realtime/v1/api/broadcast/myTopic/events/test',
+      );
+      expect(request.uri.queryParameters, {'private': 'true'});
+
+      request.response.statusCode = 202;
+      await request.response.close();
+
+      await sendFuture;
+    });
+
     test('omits private query parameter for public channels', () async {
       socket = RealtimeClient(
         'ws://${mockServer.address.host}:${mockServer.port}/realtime/v1',
