@@ -22,18 +22,20 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Setup Flutter
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
-        with:
-          channel: 'stable'
-          cache: true
+      # Only Dart is installed here. Melos runs without Flutter as long as the
+      # global installation is the locked version and pubspec.lock looks up
+      # to date, so it does not hand over to the workspace installation.
+      - name: Setup Dart
+        uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
 
       - name: Detect affected packages
         id: detect
         run: |
           set -euo pipefail
 
-          dart pub global activate melos
+          MELOS_VERSION=$(yq '.packages.melos.version' pubspec.lock)
+          dart pub global activate melos "$MELOS_VERSION"
+          touch pubspec.lock
 
           BASE="${{ github.event.pull_request.base.sha }}"
 
