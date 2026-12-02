@@ -567,9 +567,11 @@ class AuthClient {
 
     final Map<String, dynamic> response;
     final sentAt = clock.now();
+    String? pkceFlowId;
 
     if (email != null) {
       final pkceFlow = await _startPKCEFlow();
+      pkceFlowId = pkceFlow?.flowId;
 
       final body = await _sendPKCEFlowRequest(
         pkceFlow?.flowId,
@@ -618,6 +620,9 @@ class AuthClient {
 
     final session = authResponse.session;
     if (session != null) {
+      if (pkceFlowId != null) {
+        await _discardPKCEFlow(pkceFlowId);
+      }
       _saveSession(session);
       notifyAllSubscribers(AuthChangeEvent.signedIn);
     }
@@ -840,17 +845,23 @@ class AuthClient {
       return await request();
     } catch (error) {
       if (flowId != null && (!sendsEmail || error is! AuthRetryableException)) {
-        try {
-          await _pkceVerifierStore!.discard(flowId: flowId);
-        } catch (discardError, stackTrace) {
-          authLogger.warning(
-            'Could not discard the PKCE verifier of a failed request',
-            discardError,
-            stackTrace,
-          );
-        }
+        await _discardPKCEFlow(flowId);
       }
       rethrow;
+    }
+  }
+
+  /// Discards the verifier of the PKCE flow [flowId], which no redirect will
+  /// complete, logging instead of throwing when the storage fails.
+  Future<void> _discardPKCEFlow(String flowId) async {
+    try {
+      await _pkceVerifierStore!.discard(flowId: flowId);
+    } catch (error, stackTrace) {
+      authLogger.warning(
+        'Could not discard the PKCE verifier of flow $flowId',
+        error,
+        stackTrace,
+      );
     }
   }
 
