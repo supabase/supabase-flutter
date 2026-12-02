@@ -451,7 +451,15 @@ class SupabaseClient {
     // a future of the root zone. Awaiting it would resume this method outside
     // the fake async zone of a widget test, which then never completes.
     unawaited(_authStateSubscription?.cancel());
-    await realtime.dispose();
+    try {
+      await realtime.dispose();
+    } catch (error, stackTrace) {
+      clientLogger.warning(
+        'Realtime client failed to dispose',
+        error,
+        stackTrace,
+      );
+    }
     await functions.dispose();
     await _rest.dispose();
     if (_ownsJsonCodec) {

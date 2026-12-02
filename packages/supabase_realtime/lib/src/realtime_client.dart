@@ -644,11 +644,13 @@ class RealtimeClient {
     }
   }
 
-  /// Disconnects the client and releases its resources.
+  /// Disconnects the socket and releases the resources of the client.
   ///
-  /// Stops listening to the network reachability reports, cancels every timer
-  /// and closes [onStatusChange], [onMessage] and [onHeartbeat]. The client
-  /// cannot be used again afterwards. Calling it more than once does nothing.
+  /// Stops listening to the network reachability reports, cancels the timers
+  /// of the client and closes [onStatusChange], [onMessage] and [onHeartbeat],
+  /// also when closing the socket fails. The channels are left as they are.
+  /// The client does not connect again afterwards. Calling it more than once
+  /// does nothing.
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
@@ -657,14 +659,17 @@ class RealtimeClient {
     unawaited(_networkReachabilitySubscription?.cancel());
     _networkReachabilitySubscription = null;
     _stopNetworkWakeSpacing();
-    await disconnect();
-    _pendingDisconnectTimer?.cancel();
-    _reconnectTimer.cancel();
-    _heartbeatTimer?.cancel();
-    _cancelLivenessProbe();
-    unawaited(_statusController.close());
-    unawaited(_messageController.close());
-    unawaited(_heartbeatController.close());
+    try {
+      await disconnect();
+    } finally {
+      _pendingDisconnectTimer?.cancel();
+      _reconnectTimer.cancel();
+      _heartbeatTimer?.cancel();
+      _cancelLivenessProbe();
+      unawaited(_statusController.close());
+      unawaited(_messageController.close());
+      unawaited(_heartbeatController.close());
+    }
   }
 
   void _stopNetworkWakeSpacing() {

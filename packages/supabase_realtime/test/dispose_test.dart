@@ -11,9 +11,11 @@ import 'socket_test_stubs.dart';
 void main() {
   late RealtimeClient client;
   late int connections;
+  late Future<void> Function() closeSink;
 
   setUp(() {
     connections = 0;
+    closeSink = Future.value;
     client = RealtimeClient(
       'wss://localhost:0/',
       transport: (url, headers) {
@@ -28,8 +30,8 @@ void main() {
         when(() => channel.closeCode).thenReturn(null);
         when(() => channel.closeReason).thenReturn(null);
         when(() => sink.add(any())).thenAnswer((_) {});
-        when(() => sink.close()).thenAnswer((_) => Future.value());
-        when(() => sink.close(any(), any())).thenAnswer((_) => Future.value());
+        when(() => sink.close()).thenAnswer((_) => closeSink());
+        when(() => sink.close(any(), any())).thenAnswer((_) => closeSink());
         return channel;
       },
     );
@@ -47,6 +49,20 @@ void main() {
 
     await streamsDone;
     expect(client.connectionState, SocketState.disconnected);
+  });
+
+  test('closes the event streams when closing the socket fails', () async {
+    await client.connect();
+    closeSink = () => Future.error(StateError('close failed'));
+    final streamsDone = Future.wait([
+      expectLater(client.onStatusChange, emitsThrough(emitsDone)),
+      expectLater(client.onMessage, emitsDone),
+      expectLater(client.onHeartbeat, emitsDone),
+    ]);
+
+    await expectLater(client.dispose(), throwsStateError);
+
+    await streamsDone;
   });
 
   test('can be called more than once', () async {
