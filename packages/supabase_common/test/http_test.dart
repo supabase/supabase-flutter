@@ -5,6 +5,9 @@ import 'package:supabase_common/supabase_common.dart';
 import 'package:test/test.dart';
 
 class _RecordingClient extends BaseClient {
+  _RecordingClient({this.returnsRequest = true});
+
+  final bool returnsRequest;
   BaseRequest? sentRequest;
 
   @override
@@ -13,7 +16,7 @@ class _RecordingClient extends BaseClient {
     return StreamedResponse(
       Stream.value(utf8.encode('sent by the custom client')),
       200,
-      request: request,
+      request: returnsRequest ? request : null,
     );
   }
 }
@@ -27,6 +30,20 @@ void main() {
       final response = await request.sendWith(httpClient);
 
       expect(httpClient.sentRequest, same(request));
+      expect(
+        await response.stream.bytesToString(),
+        'sent by the custom client',
+      );
+    });
+
+    test('attaches the request to a response that lacks it', () async {
+      final request = Request('GET', Uri.parse('http://localhost/things'));
+
+      final response = await request.sendWith(
+        _RecordingClient(returnsRequest: false),
+      );
+
+      expect(response.request, same(request));
       expect(
         await response.stream.bytesToString(),
         'sent by the custom client',

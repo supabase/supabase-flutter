@@ -10,8 +10,25 @@ extension SendWith on BaseRequest {
   ///
   /// Every Supabase client takes an optional [Client] so callers can plug in
   /// their own transport, and falls back to the default one otherwise.
-  Future<StreamedResponse> sendWith(Client? httpClient) =>
-      httpClient?.send(this) ?? send();
+  ///
+  /// A response that a custom [Client] returns without its request gets this
+  /// request, so its headers, such as the `traceparent`, can still be read.
+  Future<StreamedResponse> sendWith(Client? httpClient) async {
+    final response = await (httpClient?.send(this) ?? send());
+    if (response.request != null) {
+      return response;
+    }
+    return StreamedResponse(
+      response.stream,
+      response.statusCode,
+      contentLength: response.contentLength,
+      request: this,
+      headers: response.headers,
+      isRedirect: response.isRedirect,
+      persistentConnection: response.persistentConnection,
+      reasonPhrase: response.reasonPhrase,
+    );
+  }
 }
 
 /// Reading and logging a map of HTTP headers.
