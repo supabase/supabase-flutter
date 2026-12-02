@@ -94,6 +94,37 @@ void main() {
     );
   });
 
+  test('joins the refresh of the adopted token', () async {
+    for (final token in ['r1', 'r2']) {
+      httpA.stub(
+        refreshed(token),
+        method: HttpMethod.post,
+        path: '/token',
+        times: 1,
+      );
+      await a.refreshSession();
+    }
+    await pumpEventQueue();
+    final response = Completer<void>();
+    httpB.stubHandler(
+      (_) async {
+        await response.future;
+        return jsonResponse(refreshed('r3'));
+      },
+      method: HttpMethod.post,
+      path: '/token',
+    );
+
+    final first = b.getSession();
+    await pumpEventQueue();
+    final second = b.refreshSession();
+    response.complete();
+    await Future.wait([first, second]);
+
+    final requests = httpB.requestsTo('/token', method: HttpMethod.post);
+    expect(requests.single.jsonBody, {'refresh_token': 'r2'});
+  });
+
   test('keeps its own token when another user is persisted', () async {
     await signInTestUser(a, userId: '11111111-1111-1111-1111-111111111111');
     await pumpEventQueue();

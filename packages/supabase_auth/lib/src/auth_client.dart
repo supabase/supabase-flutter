@@ -2720,7 +2720,11 @@ class AuthClient {
               }
             },
           )
-          .whenComplete(() => _pendingRefreshes.remove(refreshToken)),
+          .whenComplete(
+            () => _pendingRefreshes.removeWhere(
+              (_, pending) => identical(pending, completer),
+            ),
+          ),
     );
 
     return completer.future;
@@ -2769,6 +2773,10 @@ class AuthClient {
       versionBeforeRefresh = _sessionVersion;
       sessionBeforeRefresh = newer;
       refreshToken = newerToken;
+      // Callers that refresh the adopted token join this refresh.
+      if (_pendingRefreshes[requestedToken] case final pending?) {
+        _pendingRefreshes[newerToken] ??= pending;
+      }
       notifyAllSubscribers(AuthChangeEvent.tokenRefreshed);
     }
     authLogger.fine('Refresh access token');
