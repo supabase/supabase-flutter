@@ -323,14 +323,15 @@ class SupabaseAuth with WidgetsBindingObserver {
 
     try {
       await Supabase.instance.client.auth.getSessionFromUrl(uri);
-      if (kIsWeb) {
-        clearAuthUrlParameters();
-      }
     } on AuthException catch (error, stackTrace) {
       // ignore: invalid_use_of_internal_member
       Supabase.instance.client.auth.notifyException(error, stackTrace);
     } catch (error, stackTrace) {
       flutterLogger.warning('Error while getSessionFromUrl', error, stackTrace);
+    } finally {
+      if (kIsWeb) {
+        clearAuthUrlParameters();
+      }
     }
   }
 
