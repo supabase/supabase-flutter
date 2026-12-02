@@ -432,6 +432,24 @@ void main() {
       expect(mockClient.requestsTo('/user'), hasLength(1));
     });
 
+    test('does not wait after a failed refresh of a cached kid', () async {
+      mockClient.stub(null, path: '/.well-known/jwks.json', statusCode: 503);
+      now = now.add(const Duration(minutes: 11));
+      await expectLater(
+        withClock(
+          Clock(() => now),
+          () => client.getClaims(_signEs256({'sub': 'user-id'})),
+        ),
+        throwsA(isA<AuthException>()),
+      );
+      stubRotatedKey();
+
+      await getClaimsAfter(const Duration(milliseconds: 500));
+
+      expect(mockClient.requestsTo('/.well-known/jwks.json'), hasLength(3));
+      expect(mockClient.requestsTo('/user'), isEmpty);
+    });
+
     test('keeps the wait at 16 seconds after many failed refetches', () async {
       for (var i = 0; i < 70; i++) {
         await getClaimsAfter(const Duration(seconds: 16));

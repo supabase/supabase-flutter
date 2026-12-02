@@ -2889,16 +2889,15 @@ class AuthClient {
 
   Future<JWK?> _fetchJwk(String kid) async {
     final cachedAt = _jwksCachedAt;
+    final cachedJwk = _jwks?.keys.firstWhereOrNull((key) => key.keyId == kid);
+    final isForcedRefetch = cachedAt != null && cachedJwk == null;
     if (cachedAt != null) {
       final age = clock.now().difference(cachedAt);
-      final cachedJwk = _jwks?.keys.firstWhereOrNull(
-        (key) => key.keyId == kid,
-      );
       if (cachedJwk != null && age < AuthConstants.jwksTtl) {
         return cachedJwk;
       }
       final allowedAt = _jwksRefetchAllowedAt;
-      if (cachedJwk == null &&
+      if (isForcedRefetch &&
           allowedAt != null &&
           clock.now().isBefore(allowedAt)) {
         return null;
@@ -2911,9 +2910,7 @@ class AuthClient {
         () => _pendingJwksFetch = null,
       ));
     } catch (_) {
-      // A refetch that fails waits like one that misses the kid, so an
-      // unreachable endpoint does not turn a kid storm into a fetch per call.
-      if (cachedAt != null) {
+      if (isForcedRefetch) {
         _backOffJwksRefetch();
       }
       rethrow;
