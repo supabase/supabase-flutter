@@ -227,7 +227,10 @@ class RealtimeClient {
       'Initialize with headers: ${_headers.loggableNames}, '
       'parameters: ${parameters.keys.toList()}',
     );
-    final customJWT = _headers[HttpHeader.authorization]?.split(' ').last;
+    final customJWT = _headers
+        .header(HttpHeader.authorization)
+        ?.split(' ')
+        .last;
     _accessToken = customJWT ?? parameters['apikey'];
 
     this.disconnectOnEmptyChannelsAfter =

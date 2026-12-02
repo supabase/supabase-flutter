@@ -99,6 +99,15 @@ void main() {
       expect(socket.headers['X-Client-Info'], 'supabase-dart/0.0.0');
     });
 
+    test('reads the access token of a lowercase authorization header', () {
+      final socket = RealtimeClient(
+        'wss://example.com/socket',
+        parameters: {'apikey': '123'},
+        headers: {'authorization': 'Bearer header-jwt'},
+      );
+      expect(socket.accessToken, 'header-jwt');
+    });
+
     test('keeps the query of the endpoint', () {
       final socket = RealtimeClient('wss://example.com/socket?region=eu');
       expect(socket.endpoint, 'wss://example.com/socket/websocket?region=eu');
