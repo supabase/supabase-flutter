@@ -380,6 +380,15 @@ void main() {
     expect(request.queryParameters['created_at'], 'lt.infinity');
   });
 
+  // Postgres sends a `NaN` or `Infinity` float or numeric as a JSON string
+  test('non-finite floats and numerics read as doubles', () {
+    final row = BooksRow({'rating': 'Infinity', 'price': 'NaN'});
+    expect(row.rating, double.infinity);
+    expect(row.price, isNaN);
+    expect(BooksRow({'rating': '-Infinity'}).rating, double.negativeInfinity);
+    expect(BooksRow({'rating': 4}).rating, 4.0);
+  });
+
   test('the server time is written as now', () async {
     httpClient.stub(null);
     await client

@@ -188,8 +188,12 @@ sealed class PostgrestColumnExpression<Row, Value extends Object>
       _derive(_AggregateFunction.count.suffix, fromJson: null);
 }
 
-/// Reads a number PostgREST may have sent as a JSON integer as a [double].
-double _toDouble(Object json) => (json as num).toDouble();
+/// Reads a number PostgREST may have sent as a JSON integer, or as a string
+/// for `NaN` and `Infinity`, as a [double].
+double _toDouble(Object json) => switch (json) {
+  final num number => number.toDouble(),
+  _ => double.parse(json as String),
+};
 
 /// The aggregate functions PostgREST applies to a `select` list entry.
 enum _AggregateFunction {

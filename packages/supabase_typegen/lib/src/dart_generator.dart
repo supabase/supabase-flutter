@@ -1743,9 +1743,6 @@ String _readExpression(ColumnDescription column, _Binding binding) {
   if (binding.kind == ColumnTypeKind.json && !binding.isJsonObject) {
     return '$access as Object?';
   }
-  if (binding.kind == ColumnTypeKind.floating) {
-    return '($access as num$suffix)$suffix.toDouble()';
-  }
   if (binding.kind == ColumnTypeKind.array) {
     // PostgREST encodes integral elements of floating point arrays as JSON
     // integers, so converted elements go through the same conversion as the
@@ -1775,7 +1772,13 @@ String? _readConversion(
 ) => switch (binding.kind) {
   ColumnTypeKind.json when binding.isJsonObject =>
     '${binding.dartType}.fromJson($value as Map<String, dynamic>)',
-  ColumnTypeKind.floating => '($value as num).toDouble()',
+  // Postgres sends `NaN` and `Infinity` as JSON strings.
+  ColumnTypeKind.floating =>
+    'switch ($value) { final num number => number.toDouble(), '
+        'final other => double.parse(other as String) }',
+  ColumnTypeKind.numeric =>
+    'switch ($value) { final num number => number, '
+        'final other => num.parse(other as String) }',
   ColumnTypeKind.integerString => 'int.parse($value as String)',
   ColumnTypeKind.bigInteger => 'BigInt.parse($value as String)',
   ColumnTypeKind.timestamp || ColumnTypeKind.timestampWithTimeZone =>
@@ -1807,7 +1810,6 @@ String? _readConversion(
     'PostgresMultirange.parse($value as String, '
         '${_boundParser(binding.boundKind)})',
   ColumnTypeKind.integer ||
-  ColumnTypeKind.numeric ||
   ColumnTypeKind.boolean ||
   ColumnTypeKind.text ||
   ColumnTypeKind.array ||

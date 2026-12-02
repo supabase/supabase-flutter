@@ -271,7 +271,12 @@ extension type const PostgrestTableRow(Map<String, dynamic> _json)
     final Object value => String$.fromWire(value as String),
   };
   List<double> get samples => (_json['samples'] as List<dynamic>)
-      .map((element) => (element as num).toDouble())
+      .map(
+        (element) => switch (element) {
+          final num number => number.toDouble(),
+          final other => double.parse(other as String),
+        },
+      )
       .toList();
   List<PostgresDate>? get days => (_json['days'] as List<dynamic>?)
       ?.map((element) => PostgresDate.parse(element as String))
@@ -1834,7 +1839,10 @@ class Map$ {
 extension type const CoreTypeNamesRow(Map<String, dynamic> _json)
     implements Object {
   int get num$ => _json['num'] as int;
-  num get int$ => _json['int'] as num;
+  num get int$ => switch (_json['int']) {
+    final num number => number,
+    final other => num.parse(other as String),
+  };
   bool get active => _json['active'] as bool;
 
   /// The row as decoded from the response.
@@ -1935,7 +1943,10 @@ class CoreTypeNames {
       );
 
   static const num$ = PostgrestColumn<CoreTypeNamesRow, int>('num');
-  static const int$ = PostgrestColumn<CoreTypeNamesRow, num>('int');
+  static const int$ = PostgrestColumn<CoreTypeNamesRow, num>(
+    'int',
+    fromJson: _numFromJson,
+  );
   static const active = PostgrestColumn<CoreTypeNamesRow, bool>('active');
 
   /// The `bool` computed field, selected by name; `select()` leaves it out.
@@ -3178,7 +3189,12 @@ class Class {
 /// A row returned by the `map` function.
 extension type const MapRow$(Map<String, dynamic> _json) implements Object {
   List<double>? get list => (_json['list'] as List<dynamic>?)
-      ?.map((element) => (element as num).toDouble())
+      ?.map(
+        (element) => switch (element) {
+          final num number => number.toDouble(),
+          final other => double.parse(other as String),
+        },
+      )
       .toList();
 
   /// The row as decoded from the response.
@@ -3549,10 +3565,18 @@ List<DateTime> _dateTimeListFromJson(Object json) => (json as List<dynamic>)
     .map((element) => postgresTimestamp.decode(element as String))
     .toList();
 
-double _doubleFromJson(Object json) => (json as num).toDouble();
+double _doubleFromJson(Object json) => switch (json) {
+  final num number => number.toDouble(),
+  final other => double.parse(other as String),
+};
 
 List<double> _doubleListFromJson(Object json) => (json as List<dynamic>)
-    .map((element) => (element as num).toDouble())
+    .map(
+      (element) => switch (element) {
+        final num number => number.toDouble(),
+        final other => double.parse(other as String),
+      },
+    )
     .toList();
 
 List<double> _doubleListFromJson$(Object json) =>
@@ -3563,6 +3587,11 @@ int _intFromJson(Object json) => int.parse(json as String);
 List<int> _intListFromJson(Object json) => (json as List<dynamic>)
     .map((element) => int.parse(element as String))
     .toList();
+
+num _numFromJson(Object json) => switch (json) {
+  final num number => number,
+  final other => num.parse(other as String),
+};
 
 PostgresBox _postgresBoxFromJson(Object json) =>
     PostgresBox.parse(json as String);
