@@ -584,20 +584,24 @@ Map<String, Map<String, dynamic>> getPayloadRecords(
 List<Map<String, dynamic>> _columns(Map<String, dynamic> payload) =>
     payload.requiredListOf('columns');
 
-/// Converts a WebSocket URL to an HTTP URL.
+/// Converts a WebSocket URL to an HTTP URL without its query.
 @internal
 String httpEndpointUrl(String socketUrl) {
-  var url = socketUrl;
-
-  // Replace 'ws' or 'wss' with 'http' or 'https' respectively
-  url = url.replaceFirst(RegExp(r'^ws', caseSensitive: false), 'http');
-
-  // Remove WebSocket-specific endings
-  url = url.replaceFirst(
-    RegExp(r'(/socket/websocket|/socket|/websocket)/?$', caseSensitive: false),
-    '',
-  );
-
-  // Remove trailing slashes
-  return url.replaceAll(RegExp(r'/+$'), '');
+  final uri = Uri.parse(socketUrl);
+  final path = uri.path
+      .replaceFirst(
+        RegExp(
+          r'(/socket/websocket|/socket|/websocket)/?$',
+          caseSensitive: false,
+        ),
+        '',
+      )
+      .replaceAll(RegExp(r'/+$'), '');
+  return Uri(
+    scheme: uri.scheme.replaceFirst(RegExp('^ws'), 'http'),
+    userInfo: uri.userInfo,
+    host: uri.host,
+    port: uri.hasPort ? uri.port : null,
+    path: path,
+  ).toString();
 }

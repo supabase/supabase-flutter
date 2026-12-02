@@ -210,13 +210,7 @@ class RealtimeClient {
     this.httpClient,
     this.customAccessToken,
     Stream<bool>? networkReachability,
-  }) : endpoint = Uri.parse('$endpoint/websocket')
-           .replace(
-             queryParameters: logLevel == null
-                 ? null
-                 : {'log_level': logLevel.name},
-           )
-           .toString(),
+  }) : endpoint = _socketEndpoint(endpoint, logLevel),
        _headers = {
          ...RealtimeConstants.defaultHeaders,
          ...?headers,
@@ -1060,6 +1054,18 @@ class RealtimeClient {
     _messageController.add(message);
   }
 
+  static String _socketEndpoint(String endpoint, RealtimeLogLevel? logLevel) {
+    final uri = Uri.parse(endpoint);
+    return uri
+        .replace(
+          path: '${uri.path}/websocket',
+          queryParameters: logLevel == null
+              ? null
+              : {...uri.queryParametersAll, 'log_level': logLevel.name},
+        )
+        .toString();
+  }
+
   /// Returns the URL of the websocket.
   String get endpointUrl {
     return _appendParameters(endpoint, {
@@ -1268,7 +1274,7 @@ class RealtimeClient {
     var uri = Uri.parse(url);
     uri = uri.replace(
       queryParameters: {
-        ...uri.queryParameters,
+        ...uri.queryParametersAll,
         ...queryParameters,
       },
     );
