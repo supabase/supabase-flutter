@@ -131,6 +131,11 @@ void main() {
       expect(sent('matrix'), 'eq.{{1,2},{3,4}}');
     });
 
+    test('sends a Uint8List value as bytea, not as an array', () async {
+      await client.from('t').select().eq('payload', Uint8List.fromList([1, 2]));
+      expect(sent('payload'), r'eq.\x0102');
+    });
+
     test('sends a Uint8List element as one bytea element', () async {
       await client.from('t').select().eq('payloads', [
         Uint8List.fromList([1, 2]),

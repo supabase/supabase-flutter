@@ -519,8 +519,7 @@ String _renderArrayLiteral(List<Object?> values) {
   final elements = values.map(
     (element) => switch (element) {
       null => 'NULL',
-      Uint8List() => _escapeArrayElement(_renderFilterValue(element)),
-      List() => _renderArrayLiteral(element),
+      List() when element is! Uint8List => _renderArrayLiteral(element),
       _ => _escapeArrayElement(_renderFilterValue(element)),
     },
   );

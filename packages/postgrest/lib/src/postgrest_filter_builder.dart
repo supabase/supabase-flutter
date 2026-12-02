@@ -348,18 +348,12 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   ///   .contains('address', { 'street': 'Melrose Place' });
   /// ```
   PostgrestFilterBuilder<T> contains(String column, Object value) {
-    final Uri url;
-    if (value is String) {
-      // range types can be inclusive '[', ']' or exclusive '(', ')' so just
-      // keep it simple and accept a string
-      url = _url.appendSearchParameters(column, 'cs.$value');
-    } else {
-      url = _url.appendSearchParameters(
+    return _copyWithUrl(
+      _url.appendSearchParameters(
         column,
         'cs.${renderPostgrestQueryValue(value)}',
-      );
-    }
-    return _copyWithUrl(url);
+      ),
+    );
   }
 
   /// Finds all rows whose json, array, or range value on the stated [column] is
@@ -389,18 +383,12 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   ///   .containedBy('address', {'postcode': 90210});
   /// ```
   PostgrestFilterBuilder<T> containedBy(String column, Object value) {
-    final Uri url;
-    if (value is String) {
-      // range types can be inclusive '[', ']' or exclusive '(', ')' so just
-      // keep it simple and accept a string
-      url = _url.appendSearchParameters(column, 'cd.$value');
-    } else {
-      url = _url.appendSearchParameters(
+    return _copyWithUrl(
+      _url.appendSearchParameters(
         column,
         'cd.${renderPostgrestQueryValue(value)}',
-      );
-    }
-    return _copyWithUrl(url);
+      ),
+    );
   }
 
   /// Finds all rows whose range value on the stated [column] is strictly to the
@@ -478,8 +466,6 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   ///     .overlaps('age_range', '[2,25)');
   /// ```
   PostgrestFilterBuilder<T> overlaps(String column, Object value) {
-    // range types can be inclusive '[', ']' or exclusive '(', ')' so just
-    // keep it simple and accept a string
     return _copyWithUrl(
       _url.appendSearchParameters(
         column,

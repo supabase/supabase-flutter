@@ -115,6 +115,35 @@ void main() {
         expect(item['username'], 'supabot');
       }
     });
+
+    test('eq list tells a null element apart from the text NULL', () async {
+      await postgrest.from('users').insert([
+        {
+          'username': 'null-element',
+          'interests': ['tennis', null],
+        },
+        {
+          'username': 'null-text',
+          'interests': ['tennis', 'NULL'],
+        },
+      ]);
+
+      final withNull = await postgrest.from('users').select('username').eq(
+        'interests',
+        ['tennis', null],
+      );
+      expect(withNull, [
+        {'username': 'null-element'},
+      ]);
+
+      final withText = await postgrest.from('users').select('username').eq(
+        'interests',
+        ['tennis', 'NULL'],
+      );
+      expect(withText, [
+        {'username': 'null-text'},
+      ]);
+    });
   });
 
   group("neq", () {
