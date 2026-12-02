@@ -431,7 +431,9 @@ class RealtimeChannel {
   }
 
   void _failPresencePushes() {
-    for (final push in _presencePushes.toList()) {
+    final pushes = _presencePushes.toList();
+    _presencePushes.clear();
+    for (final push in pushes) {
       push.trigger(PushStatus.error, {});
     }
   }
@@ -1341,10 +1343,9 @@ class RealtimeChannel {
     });
 
     if (type == RealtimeListenType.presence) {
-      _presencePushes.add(push);
-      unawaited(
-        completer.future.whenComplete(() => _presencePushes.remove(push)),
-      );
+      _presencePushes
+        ..removeWhere((pending) => !pending.isAwaitingReply)
+        ..add(push);
     }
 
     return completer.future;
