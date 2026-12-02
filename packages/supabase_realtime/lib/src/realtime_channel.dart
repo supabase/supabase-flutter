@@ -79,6 +79,9 @@ class RealtimeChannel {
       realtimeLogger.warning('Channel error: $topic (${reason.runtimeType})');
       _state = ChannelState.errored;
       if (socket.isConnected) {
+        // The rejoin sends the join again, so a join in flight that failed
+        // with this error gets no reply worth waiting for.
+        _joinPush.destroy();
         _rejoinTimer.scheduleTimeout();
       }
     });
