@@ -127,7 +127,8 @@ void main() {
       unawaited(channel.track({'online': true}).then((r) => response = r));
       await pumpEventQueue();
 
-      channel.trigger(event, <String, dynamic>{}, channel.joinRef);
+      final joinRef = channel.joinRef;
+      channel.trigger(event, <String, dynamic>{}, joinRef);
       await pumpEventQueue();
 
       expect(response, ChannelResponse.error);
