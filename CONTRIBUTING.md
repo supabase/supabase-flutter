@@ -22,9 +22,8 @@ we can agree on the approach before you spend time on it.
 ## Before you open a pull request
 
 - Run `melos analyze` and `melos format`.
-- Make sure the tests pass for the packages you changed. See
-  [Testing this repo](README.md#testing-this-repo) for how to run the tests that need a local
-  Supabase stack.
+- Make sure `melos test` passes. Some packages test against a local Supabase stack, so start it
+  first as described in [Testing this repo](README.md#testing-this-repo).
 - Use a [Conventional Commits](https://www.conventionalcommits.org/) title for the pull request,
   for example `fix(auth): refresh the session after a network error`.
 
