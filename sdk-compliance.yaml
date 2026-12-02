@@ -1813,6 +1813,15 @@ features:
     supporting_symbols:
       - PostgrestRpc
 
+  database.generated_types.server_time:
+    status: implemented
+    symbols:
+      - PostgresTimestamp.now
+      - PostgresDate.now
+      - PostgresTime.now
+    supporting_symbols:
+      - PostgresTimestamp
+
   # storage — file buckets
   storage.file_buckets.access_bucket:
     status: implemented

@@ -37,6 +37,30 @@ final class PostgresTimestampCodec extends Codec<DateTime, String> {
 @experimental
 const postgresTimestamp = PostgresTimestampCodec();
 
+/// A [DateTime] that stands for the current time of the database server, for
+/// a `timestamp` or `timestamptz` column.
+///
+/// [now] goes wherever a [DateTime] is written, such as a parameter of a
+/// generated insert or update type, and is sent as `now`, so the server's
+/// clock sets the value instead of the client's.
+///
+/// ```dart
+/// BooksUpdate(updatedAt: PostgresTimestamp.now)
+/// ```
+///
+/// It is only meaningful in a value sent to the server. Read or compared on
+/// the client it is the Unix epoch. It is recognized by identity, so pass it
+/// as it is. [DateTime.toUtc] returns it unchanged, but a [DateTime] derived
+/// from it, such as by [DateTime.toLocal] or [DateTime.add], is computed
+/// from the epoch and written as that timestamp rather than as `now`.
+@experimental
+extension type const PostgresTimestamp._(DateTime _value) implements DateTime {
+  /// The current time of the database server, written as `now`.
+  static final now = PostgresTimestamp._(
+    DateTime.fromMicrosecondsSinceEpoch(0, isUtc: true),
+  );
+}
+
 final class _TimestampEncoder extends Converter<DateTime, String> {
   const _TimestampEncoder();
 

@@ -19,6 +19,10 @@ void main() {
       expect(PostgresDate.negativeInfinity.literal, '-infinity');
     });
 
+    test('the server date is written as now', () {
+      expect(PostgresDate.now.literal, 'now');
+    });
+
     test('toString is the literal', () {
       expect('${PostgresDate(2024, 2, 29)}', '2024-02-29');
     });
@@ -111,6 +115,17 @@ void main() {
       expect(() => PostgresDate.infinity.toDateTime(), throwsStateError);
     });
 
+    test('throw for the server date', () {
+      expect(PostgresDate.now.isFinite, isFalse);
+      expect(PostgresDate.now.isInfinite, isFalse);
+      expect(() => PostgresDate.now.year, throwsStateError);
+      expect(() => PostgresDate.now.toDateTime(), throwsStateError);
+      expect(
+        () => PostgresDate.now.compareTo(PostgresDate(2024, 2, 29)),
+        throwsStateError,
+      );
+    });
+
     test('toDateTime is midnight, local or UTC', () {
       final date = PostgresDate(2024, 2, 29);
 
@@ -151,6 +166,7 @@ void main() {
       );
       expect(PostgresDate(2024, 2, 29), isNot(PostgresDate(2024, 3, 1)));
       expect(PostgresDate.infinity, isNot(PostgresDate.negativeInfinity));
+      expect(PostgresDate.now, isNot(PostgresDate(0, 1, 1)));
     });
   });
 }

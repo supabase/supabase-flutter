@@ -24,6 +24,7 @@ export 'package:supabase_common/supabase_common.dart'
         PostgresPolygon,
         PostgresRange,
         PostgresTime,
+        PostgresTimestamp,
         PostgresTimestampCodec,
         PostgresValue,
         PostgresVectorCodec,

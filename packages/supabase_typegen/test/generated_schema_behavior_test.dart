@@ -380,6 +380,37 @@ void main() {
     expect(request.queryParameters['created_at'], 'lt.infinity');
   });
 
+  test('the server time is written as now', () async {
+    httpClient.stub(null);
+    await client
+        .table(hostile.Map$.table)
+        .insert(
+          hostile.MapInsert(
+            list: 1,
+            dateTime: PostgresTimestamp.now,
+            pages: const PostgresRange.closedOpen(1, 10),
+            shift: PostgresRange.closedOpen(
+              DateTime(2026, 7, 23, 9),
+              DateTime(2026, 7, 23, 17),
+            ),
+            since: PostgresDate.now,
+            opensAt: PostgresTime.now,
+            closesAt: PostgresTime.now,
+          ),
+        );
+    await client
+        .table(Books.table)
+        .update(BooksUpdate(createdAt: PostgresTimestamp.now))
+        .where(Books.id.eq(1));
+
+    final inserted = httpClient.requests.first.jsonBody as Map<String, dynamic>;
+    expect(inserted['date_time'], 'now');
+    expect(inserted['since'], 'now');
+    expect(inserted['opens_at'], 'now');
+    expect(inserted['closes_at'], 'now');
+    expect((httpClient.requests.last.jsonBody as Map)['created_at'], 'now');
+  });
+
   test(
     'timestamp column tokens filter on the instant an update writes',
     () async {

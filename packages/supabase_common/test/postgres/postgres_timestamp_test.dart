@@ -36,6 +36,23 @@ void main() {
       expect(postgresTimestamp.encode(negativeInfinity), '-infinity');
     });
 
+    test('writes the server time as now', () {
+      expect(postgresTimestamp.encode(PostgresTimestamp.now), 'now');
+      expect(postgresTimestamp.encode(PostgresTimestamp.now.toUtc()), 'now');
+    });
+
+    test('writes an epoch that is not the server time in ISO 8601', () {
+      expect(
+        postgresTimestamp.encode(DateTime.utc(1970)),
+        '1970-01-01T00:00:00.000Z',
+      );
+      expect(
+        postgresTimestamp.encode(DateTime.fromMicrosecondsSinceEpoch(0)),
+        isNot('now'),
+      );
+      expect(postgresTimestamp.encode(DateTime.now()), isNot('now'));
+    });
+
     test('writes any other value in ISO 8601', () {
       expect(
         postgresTimestamp.encode(DateTime.utc(2024, 2, 29, 12)),
