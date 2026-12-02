@@ -164,8 +164,7 @@ class RealtimeChannel {
   late final RetryTimer _rejoinTimer;
   List<Push> _pushBuffer = [];
 
-  /// The presence pushes waiting for their reply. No reply can arrive once
-  /// the channel closes or errors, so they fail then instead of timing out.
+  /// The presence pushes waiting for their reply.
   final _presencePushes = <Push>{};
   late final RealtimePresence _presence;
 
@@ -1499,6 +1498,7 @@ class RealtimeChannel {
     _joinPush.destroy();
     _rejoinTimer.reset();
     _state = ChannelState.errored;
+    _failPresencePushes();
   }
 
   /// Dispatches an incoming [type] event with [payload] to every matching
