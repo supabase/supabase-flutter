@@ -1,3 +1,11 @@
+## 3.0.0-dev.14
+
+> Note: This release has breaking changes.
+
+ - **FIX**(functions): use the default message when the reason phrase is empty ([#2229](https://github.com/supabase/supabase-flutter/issues/2229)). ([64a36d23](https://github.com/supabase/supabase-flutter/commit/64a36d23d022a34ac38e24b438d32c78354feb9e))
+ - **BREAKING** **FIX**(functions): return a response that is not text as bytes ([#2208](https://github.com/supabase/supabase-flutter/issues/2208)). ([47c5421e](https://github.com/supabase/supabase-flutter/commit/47c5421e4466b3b8b968a433211ff16660bc2671))
+ - **BREAKING** **FEAT**(supabase): originate a trace context when no trace is active ([#1978](https://github.com/supabase/supabase-flutter/issues/1978)). ([dab9836c](https://github.com/supabase/supabase-flutter/commit/dab9836c3eb62b195e2c6cdd8f6ce76cd6c8fdaa))
+
 ## 3.0.0-dev.13
 
 > Note: This release has breaking changes.

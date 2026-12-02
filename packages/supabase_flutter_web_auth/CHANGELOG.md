@@ -1,3 +1,8 @@
+## 0.3.3
+
+ - **FIX**(supabase_flutter): open only http and https OAuth URLs and match the callback against redirectTo ([#2219](https://github.com/supabase/supabase-flutter/issues/2219)). ([b0eda306](https://github.com/supabase/supabase-flutter/commit/b0eda306d6cdd0a92f0210f426144c8a6ae371ee))
+ - **FIX**(deps): allow flutter_web_auth_2 6.x ([#2196](https://github.com/supabase/supabase-flutter/issues/2196)). ([0cf28013](https://github.com/supabase/supabase-flutter/commit/0cf280134cb9114290a63335e55dc9a17a887f79))
+
 ## 0.3.2
 
  - Update a dependency to the latest release.

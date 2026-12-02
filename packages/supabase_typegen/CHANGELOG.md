@@ -1,3 +1,7 @@
+## 0.9.2
+
+ - **FEAT**(postgrest): let generated write types set a column to the server's current time ([#2217](https://github.com/supabase/supabase-flutter/issues/2217)). ([a9d7614e](https://github.com/supabase/supabase-flutter/commit/a9d7614e6cb8d9975691d286192d8b7897e663e6))
+
 ## 0.9.1
 
  - **FIX**(typegen): keep stdin's descriptor taken so dart format does not hang ([#2175](https://github.com/supabase/supabase-flutter/issues/2175)). ([4be78a64](https://github.com/supabase/supabase-flutter/commit/4be78a6426a707f3395b5fcc59226cd72343e56a))
