@@ -186,6 +186,24 @@ void main() {
       });
     });
 
+    test('a channel subscribed while removeAllChannels waits stays joined', () {
+      fakeAsync((async) {
+        client.channel('old').subscribe();
+        async.flushMicrotasks();
+
+        unawaited(client.removeAllChannels());
+        final next = client.channel('next').subscribe();
+        async.elapse(const Duration(minutes: 1));
+
+        expect(client.isConnected, isTrue);
+        expect(next.isJoined, isTrue);
+        expect(transport.connectionCount, 1);
+
+        unawaited(client.removeAllChannels());
+        async.elapse(client.timeout);
+      });
+    });
+
     test(
       'a channel subscribed while the close fails joins on a new socket',
       () {
