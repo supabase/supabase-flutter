@@ -1365,6 +1365,8 @@ class RealtimeChannel {
   /// Resolves once the leave is sent, without waiting for the server to
   /// acknowledge it, so the result is normally [ChannelResponse.ok]. The
   /// channel is closed and removed from [RealtimeClient.channels] by then.
+  /// Its presence state is cleared: [onPresenceLeave] reports every presence
+  /// it held, then [onPresenceSync] the empty state.
   /// ```dart
   /// final response = await channel.unsubscribe();
   /// print(response); // ChannelResponse.ok
@@ -1373,6 +1375,7 @@ class RealtimeChannel {
     _state = ChannelState.leaving;
     void onClose() {
       realtimeLogger.fine('Channel leave: $topic');
+      _presence.clear();
       trigger(ChannelEvent.close.eventName(), 'leave', joinRef);
     }
 
