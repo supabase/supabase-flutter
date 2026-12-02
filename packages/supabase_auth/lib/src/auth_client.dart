@@ -1571,11 +1571,13 @@ class AuthClient {
   /// hold the other sessions of the user, so that also throws, and
   /// [SignOutScope.local] signs out this device instead. When the server
   /// rejects the refresh token, nothing is left to revoke the other sessions
-  /// with, so this device is signed out with [SignOutReason.userInitiated]
-  /// and this throws an [AuthSessionsNotRevokedException]. Sign in again to
-  /// revoke them. With [SignOutScope.global] the session is removed from this
-  /// device once the server has revoked it, unless another sign-in or
-  /// sign-out happened in the meantime.
+  /// with, so this device is signed out and this throws an
+  /// [AuthSessionsNotRevokedException]. Sign in again to revoke them. The
+  /// reason is [SignOutReason.userInitiated] with [SignOutScope.global], and
+  /// [SignOutReason.sessionExpired] with [SignOutScope.others], which did not
+  /// ask to end this session. With [SignOutScope.global] the session is
+  /// removed from this device once the server has revoked it, unless another
+  /// sign-in or sign-out happened in the meantime.
   ///
   /// If using [SignOutScope.others] scope, no [AuthChangeEvent.signedOut] event
   /// is fired, unless the refresh token was rejected.
@@ -1622,8 +1624,9 @@ class AuthClient {
   /// sessions [scope] covers, emitting no event when the refresh fails.
   ///
   /// A rejected refresh token leaves nothing to revoke the sessions with, so
-  /// this device is signed out as the user asked, and this throws an
-  /// [AuthSessionsNotRevokedException].
+  /// this device is signed out, as the user asked with [SignOutScope.global]
+  /// and because its session expired with [SignOutScope.others], and this
+  /// throws an [AuthSessionsNotRevokedException].
   Future<Session> _refreshForSignOut(
     Session session,
     SignOutScope scope,
@@ -1647,7 +1650,11 @@ class AuthClient {
         return session;
       }
       if (_sessionVersion != versionBeforeRefresh) rethrow;
-      await _signOutLocally(SignOutReason.userInitiated);
+      await _signOutLocally(
+        scope == SignOutScope.others
+            ? SignOutReason.sessionExpired
+            : SignOutReason.userInitiated,
+      );
       throw AuthSessionsNotRevokedException(scope: scope, cause: error);
     }
     // The previous refresh token stops working once the reuse interval has
