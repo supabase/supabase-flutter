@@ -431,7 +431,9 @@ class RealtimeChannel {
   }
 
   void _failPresencePushes() {
-    for (final push in _presencePushes.toList()) {
+    final pushes = _presencePushes.toList();
+    _presencePushes.clear();
+    for (final push in pushes) {
       push.trigger(PushStatus.error, {});
     }
   }
@@ -1303,14 +1305,19 @@ class RealtimeChannel {
       return Future.error(error, stackTrace);
     }
 
+    void complete(ChannelResponse response) {
+      _presencePushes.remove(push);
+      if (!completer.isCompleted) {
+        completer.complete(response);
+      }
+    }
+
     if (isUnacknowledgedBroadcast) {
       // No reply will arrive, so the reply binding and the timeout are only
       // kept while the message waits in the buffer.
       void completeSent() {
         push.destroy();
-        if (!completer.isCompleted) {
-          completer.complete(ChannelResponse.ok);
-        }
+        complete(ChannelResponse.ok);
       }
 
       if (sendsImmediately) {
@@ -1320,31 +1327,20 @@ class RealtimeChannel {
       push.onSent = completeSent;
     }
 
-    push.receive(PushStatus.ok, (_) {
-      if (!completer.isCompleted) {
-        completer.complete(ChannelResponse.ok);
-      }
-    });
-    push.receive(PushStatus.error, (response) {
-      if (!completer.isCompleted) {
-        completer.complete(
+    push
+      ..receive(PushStatus.ok, (_) => complete(ChannelResponse.ok))
+      ..receive(
+        PushStatus.error,
+        (response) => complete(
           persist == null
               ? ChannelResponse.error
               : _persistenceResponse(response),
-        );
-      }
-    });
-    push.receive(PushStatus.timeout, (_) {
-      if (!completer.isCompleted) {
-        completer.complete(ChannelResponse.timedOut);
-      }
-    });
+        ),
+      )
+      ..receive(PushStatus.timeout, (_) => complete(ChannelResponse.timedOut));
 
     if (type == RealtimeListenType.presence) {
       _presencePushes.add(push);
-      unawaited(
-        completer.future.whenComplete(() => _presencePushes.remove(push)),
-      );
     }
 
     return completer.future;
