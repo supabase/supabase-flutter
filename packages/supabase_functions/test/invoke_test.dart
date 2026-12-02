@@ -549,6 +549,27 @@ void main() {
       );
     });
 
+    test('fall back to the default with an empty reason phrase', () async {
+      // HTTP/2, which a browser uses, has an empty reason phrase
+      httpClient.stubText(
+        'Bad gateway',
+        path: '/functions/v1/hello',
+        statusCode: 502,
+        reasonPhrase: '',
+      );
+
+      await expectLater(
+        functions.invoke('hello'),
+        throwsA(
+          isA<FunctionsApiException>().having(
+            (exception) => exception.message,
+            'message',
+            'Edge Function returned a non-2xx status code',
+          ),
+        ),
+      );
+    });
+
     test('fall back to the default without a reason phrase', () async {
       httpClient.stubEdgeFunction(
         'hello',
