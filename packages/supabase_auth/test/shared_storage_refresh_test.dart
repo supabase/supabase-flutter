@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:supabase_auth/supabase_auth.dart';
@@ -13,7 +14,7 @@ void main() {
   const authUrl = 'http://localhost:9999';
   const initialRefreshToken = 'tDoDnvj5MKLuZOQ65KyVfQ';
 
-  late TestAsyncStorage storage;
+  late _GatedStorage storage;
   late MockSupabaseHttpClient httpA;
   late MockSupabaseHttpClient httpB;
   late AuthClient a;
@@ -48,7 +49,7 @@ void main() {
   }
 
   setUp(() async {
-    storage = TestAsyncStorage();
+    storage = _GatedStorage();
     httpA = MockSupabaseHttpClient();
     httpB = MockSupabaseHttpClient();
     a = createClient(httpA);
@@ -117,4 +118,29 @@ void main() {
     final requests = httpB.requestsTo('/token', method: HttpMethod.post);
     expect(requests.single.jsonBody, {'refresh_token': initialRefreshToken});
   });
+
+  test('keeps a sign-in made while the storage is read', () async {
+    const otherUserId = '11111111-1111-1111-1111-111111111111';
+    final readGate = storage.readGate = Completer<void>();
+    httpB.stub(refreshed('r1'), method: HttpMethod.post, path: '/token');
+
+    final refresh = b.getSession();
+    await pumpEventQueue();
+    await signInTestUser(b, userId: otherUserId);
+    readGate.complete();
+    await refresh;
+
+    expect(b.currentSession?.user.id, otherUserId);
+  });
+}
+
+/// Holds reads back until [readGate] completes.
+class _GatedStorage extends TestAsyncStorage {
+  Completer<void>? readGate;
+
+  @override
+  Future<String?> getItem(String key) async {
+    await readGate?.future;
+    return super.getItem(key);
+  }
 }

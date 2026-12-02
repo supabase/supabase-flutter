@@ -2614,17 +2614,16 @@ class AuthClient {
     _emit(state, broadcast: false);
   }
 
-  /// Makes the session another client sharing the storage key persisted the
-  /// current one, and returns it, when that client refreshed the current
-  /// session, whose refresh token is [refreshToken], since this one stored it.
+  /// Returns the session another client sharing the storage key persisted,
+  /// when that client refreshed the current session, whose refresh token is
+  /// [refreshToken], since this one stored it.
   ///
   /// Another client, such as one in a background isolate, rotates the refresh
   /// token the two share. The server treats a refresh with a token more than
   /// one rotation behind as reuse and revokes the session. The persisted
-  /// session replaces the current one only when it belongs to the same user,
-  /// has a refresh token and expires later, so an older copy is never brought
-  /// back.
-  Future<Session?> _adoptNewerPersistedSession(String refreshToken) async {
+  /// session is returned only when it belongs to the same user, has a refresh
+  /// token and expires later, so an older copy is never brought back.
+  Future<Session?> _readNewerPersistedSession(String refreshToken) async {
     final current = _currentSession;
     final storage = _asyncStorage;
     if (!_persistSession ||
@@ -2634,7 +2633,6 @@ class AuthClient {
       return null;
     }
     await _storageWrites;
-    final versionBeforeRead = _sessionVersion;
     final String? persisted;
     try {
       persisted = await storage.getItem(_storageKey);
@@ -2646,11 +2644,7 @@ class AuthClient {
       );
       return null;
     }
-    if (_isDisposed ||
-        _sessionVersion != versionBeforeRead ||
-        persisted == null) {
-      return null;
-    }
+    if (persisted == null) return null;
     final session = _decodePersistedSession(persisted);
     final expiresAt = session?.expiresAt;
     final currentExpiresAt = current.expiresAt;
@@ -2662,10 +2656,6 @@ class AuthClient {
         (currentExpiresAt != null && !expiresAt.isAfter(currentExpiresAt))) {
       return null;
     }
-    authLogger.fine('Using the newer session another client persisted');
-    _currentSession = session;
-    _autoRefreshPausedUntil = null;
-    notifyAllSubscribers(AuthChangeEvent.tokenRefreshed);
     return session;
   }
 
@@ -2765,10 +2755,22 @@ class AuthClient {
   /// the refreshed session is still stored, with the updated user: the server
   /// has already rotated the refresh token.
   Future<Session> _doRefresh(String requestedToken) async {
-    final adopted = await _adoptNewerPersistedSession(requestedToken);
-    final refreshToken = adopted?.refreshToken ?? requestedToken;
-    final versionBeforeRefresh = _sessionVersion;
-    final sessionBeforeRefresh = _currentSession;
+    var versionBeforeRefresh = _sessionVersion;
+    var sessionBeforeRefresh = _currentSession;
+    var refreshToken = requestedToken;
+    final newer = await _readNewerPersistedSession(requestedToken);
+    // A sign-in or sign-out while the storage was read is newer than both.
+    if (newer case Session(
+      refreshToken: final String newerToken,
+    ) when !_isDisposed && _sessionVersion == versionBeforeRefresh) {
+      authLogger.fine('Using the newer session another client persisted');
+      _currentSession = newer;
+      _autoRefreshPausedUntil = null;
+      versionBeforeRefresh = _sessionVersion;
+      sessionBeforeRefresh = newer;
+      refreshToken = newerToken;
+      notifyAllSubscribers(AuthChangeEvent.tokenRefreshed);
+    }
     authLogger.fine('Refresh access token');
 
     try {
