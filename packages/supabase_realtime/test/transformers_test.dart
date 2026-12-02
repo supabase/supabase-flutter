@@ -436,6 +436,10 @@ void main() {
       );
     });
     test('Keeps a relative endpoint relative', () {
+      expect(
+        httpEndpointUrl('/realtime/v1/websocket?log_level=info'),
+        equals('/realtime/v1'),
+      );
       expect(httpEndpointUrl('/socket/websocket'), equals(''));
     });
     test('Removes the socket path and keeps the port', () {
