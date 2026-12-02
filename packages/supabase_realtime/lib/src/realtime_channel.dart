@@ -72,13 +72,20 @@ class RealtimeChannel {
       scheduleMicrotask(_closeStreamControllers);
     });
 
-    _onError((reason) {
+    _onError((reason, ref) {
       if (isLeaving || isClosed || _isJoinRejected) {
         return;
       }
       realtimeLogger.warning('Channel error: $topic (${reason.runtimeType})');
       _state = ChannelState.errored;
       if (socket.isConnected) {
+        // A phx_error from the server, which carries the join ref, fails a
+        // join in flight that the rejoin sends again, so its reply is not
+        // worth waiting for. An error the client raises itself has no ref and
+        // keeps the join timeout, which reports an outage.
+        if (ref != null) {
+          _joinPush.destroy();
+        }
         _rejoinTimer.scheduleTimeout();
       }
     });
@@ -334,7 +341,7 @@ class RealtimeChannel {
       );
     }
 
-    _onError((e) {
+    _onError((e, _) {
       if (!_isJoinRejected) {
         _addStatus(RealtimeSubscribeStatus.channelError, e);
       }
@@ -562,13 +569,10 @@ class RealtimeChannel {
   }
 
   /// Registers a callback that will be executed when the channel encounters an
-  /// error.
-  void _onError(void Function(Object? reason) callback) {
-    onEvents(
-      ChannelEvent.error.eventName(),
-      const ChannelFilter(),
-      (reason, _) => callback(reason),
-    );
+  /// error, with the ref of the server's `phx_error`, or `null` for an error
+  /// the client raises itself when its connection fails or closes.
+  void _onError(BindingCallback callback) {
+    onEvents(ChannelEvent.error.eventName(), const ChannelFilter(), callback);
   }
 
   /// Sets up a listener on your Supabase database.

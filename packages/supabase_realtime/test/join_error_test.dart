@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:fake_async/fake_async.dart';
@@ -520,6 +521,92 @@ void main() {
 
         expect(connects, 2);
         expect(channel.isJoined, isTrue);
+
+        unawaited(client.disconnect());
+        async.flushMicrotasks();
+      });
+    });
+  });
+
+  group('a channel error on a join in flight', () {
+    late StreamController<dynamic> incoming;
+    late List<List<dynamic>> joins;
+    late RealtimeClient client;
+    late RealtimeChannel channel;
+    late List<RealtimeSubscribeStatus> statuses;
+
+    void receive(String ref, String event, Map<String, dynamic> payload) =>
+        incoming.add(jsonEncode([ref, ref, 'realtime:room', event, payload]));
+
+    /// Subscribes over a connection whose server never answers a join, so the
+    /// join stays in flight, with a join timeout shorter than the first
+    /// rejoin delay of 1 second.
+    void subscribe(FakeAsync async) {
+      incoming = StreamController<dynamic>();
+      joins = [];
+      final connection = MockIOWebSocketChannel();
+      final sink = MockWebSocketSink();
+      when(() => connection.ready).thenAnswer((_) => Future.value());
+      when(() => connection.stream).thenAnswer((_) => incoming.stream);
+      when(() => connection.sink).thenReturn(sink);
+      when(() => sink.add(any())).thenAnswer((invocation) {
+        final frame = jsonDecode(invocation.positionalArguments.first);
+        if (frame is List && frame[3] == 'phx_join') joins.add(frame);
+      });
+      when(sink.close).thenAnswer((_) => Future.value());
+      when(() => sink.close(any(), any())).thenAnswer((_) => Future.value());
+
+      client = RealtimeClient(
+        'ws://localhost:0',
+        timeout: const Duration(milliseconds: 500),
+        transport: (_, _) => connection,
+      );
+      channel = client.channel('room');
+      statuses = [];
+      channel.onStatusChange.listen((change) => statuses.add(change.status));
+      channel.subscribe();
+      async.flushMicrotasks();
+      expect(joins, hasLength(1));
+    }
+
+    test('from the server stops waiting for the reply of that join', () {
+      fakeAsync((async) {
+        subscribe(async);
+
+        receive(channel.joinRef, 'phx_error', {});
+        async.elapse(const Duration(milliseconds: 900));
+
+        expect(statuses, [RealtimeSubscribeStatus.channelError]);
+
+        async.elapse(const Duration(milliseconds: 200));
+        expect(joins, hasLength(2));
+        receive(joins.last[1] as String, 'phx_reply', {
+          'status': 'ok',
+          'response': <String, dynamic>{},
+        });
+        async.flushMicrotasks();
+
+        expect(statuses, [
+          RealtimeSubscribeStatus.channelError,
+          RealtimeSubscribeStatus.subscribed,
+        ]);
+
+        unawaited(client.disconnect());
+        async.flushMicrotasks();
+      });
+    });
+
+    test('raised by the client keeps the join timeout', () {
+      fakeAsync((async) {
+        subscribe(async);
+
+        incoming.addError(const SocketException('Connection reset by peer'));
+        async.elapse(const Duration(milliseconds: 900));
+
+        expect(statuses, [
+          RealtimeSubscribeStatus.channelError,
+          RealtimeSubscribeStatus.timedOut,
+        ]);
 
         unawaited(client.disconnect());
         async.flushMicrotasks();
