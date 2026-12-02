@@ -419,6 +419,19 @@ void main() {
       },
     );
 
+    test('waits after a refetch that fails to download', () async {
+      mockClient.stub(null, path: '/.well-known/jwks.json', statusCode: 503);
+
+      await expectLater(
+        getClaimsAfter(Duration.zero),
+        throwsA(isA<AuthException>()),
+      );
+      await getClaimsAfter(const Duration(milliseconds: 500));
+
+      expect(mockClient.requestsTo('/.well-known/jwks.json'), hasLength(2));
+      expect(mockClient.requestsTo('/user'), hasLength(1));
+    });
+
     test('keeps the wait at 16 seconds after many failed refetches', () async {
       for (var i = 0; i < 70; i++) {
         await getClaimsAfter(const Duration(seconds: 16));

@@ -2905,9 +2905,19 @@ class AuthClient {
       }
     }
 
-    final jwks = await (_pendingJwksFetch ??= _fetchJwks().whenComplete(
-      () => _pendingJwksFetch = null,
-    ));
+    final JWKSet jwks;
+    try {
+      jwks = await (_pendingJwksFetch ??= _fetchJwks().whenComplete(
+        () => _pendingJwksFetch = null,
+      ));
+    } catch (_) {
+      // A refetch that fails waits like one that misses the kid, so an
+      // unreachable endpoint does not turn a kid storm into a fetch per call.
+      if (cachedAt != null) {
+        _backOffJwksRefetch();
+      }
+      rethrow;
+    }
     final jwk = jwks.keys.firstWhereOrNull((key) => key.keyId == kid);
     if (jwk != null) {
       _jwksRefetchFailures = 0;
