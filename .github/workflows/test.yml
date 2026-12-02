@@ -28,18 +28,20 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Setup Flutter
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
-        with:
-          channel: 'stable'
-          cache: true
+      # Only Dart is installed here. Melos runs without Flutter as long as the
+      # global installation is the locked version and pubspec.lock looks up
+      # to date, so it does not hand over to the workspace installation.
+      - name: Setup Dart
+        uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
 
       - name: Detect affected packages
         id: detect
         run: |
           set -euo pipefail
 
-          dart pub global activate melos
+          MELOS_VERSION=$(yq '.packages.melos.version' pubspec.lock)
+          dart pub global activate melos "$MELOS_VERSION"
+          touch pubspec.lock
 
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             BASE="${{ github.event.pull_request.base.sha }}"
@@ -353,8 +355,32 @@ jobs:
           path-to-lcov: packages/supabase_flutter/coverage/lcov.info
           fail-on-error: false
 
-      - name: Test web (JS)
-        if: ${{ matrix.os == 'ubuntu-latest' && matrix.flutter-version == 'latest'}}
+  test-flutter-web:
+    name: Flutter Latest on web
+    needs: changes
+    if: ${{ needs.changes.outputs.flutter == 'true' }}
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: packages/supabase_flutter
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Resolve workspace dependencies
+        working-directory: .
+        run: flutter pub get
+
+      - name: Run web tests
         run: flutter test --platform chrome
 
   test-examples:
@@ -437,7 +463,7 @@ jobs:
 
   test-result:
     name: Test result
-    needs: [changes, test-dart, test-flutter, test-examples, dcm]
+    needs: [changes, test-dart, test-flutter, test-flutter-web, test-examples, dcm]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
