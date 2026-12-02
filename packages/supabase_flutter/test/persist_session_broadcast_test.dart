@@ -13,6 +13,10 @@ void main() {
   const supabaseUrl = 'https://project.supabase.co';
   const supabaseKey = 'publishable-key';
 
+  // The tabs of a browser share their storage.
+  late MockAsyncStorage storage;
+
+  setUp(() => storage = MockAsyncStorage());
   tearDown(() => Supabase.instance.dispose());
 
   Future<AuthClient> initializeApp({bool persistSession = true}) async {
@@ -20,7 +24,7 @@ void main() {
       url: supabaseUrl,
       publishableKey: supabaseKey,
       authOptions: FlutterAuthClientOptions(
-        asyncStorage: MockAsyncStorage(),
+        asyncStorage: storage,
         persistSession: persistSession,
         detectSessionInUri: false,
       ),
@@ -33,7 +37,7 @@ void main() {
       supabaseUrl,
       key,
       authOptions: AuthClientOptions(
-        asyncStorage: MockAsyncStorage(),
+        asyncStorage: storage,
         persistSession: persistSession,
       ),
     );
