@@ -35,4 +35,5 @@ export 'src/snake_case.dart';
 export 'src/sort_direction.dart';
 export 'src/supabase_exception.dart';
 export 'src/timestamp.dart';
+export 'src/trace_scope.dart';
 export 'src/uuid.dart';

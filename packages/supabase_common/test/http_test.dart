@@ -5,6 +5,9 @@ import 'package:supabase_common/supabase_common.dart';
 import 'package:test/test.dart';
 
 class _RecordingClient extends BaseClient {
+  _RecordingClient({this.returnsRequest = true});
+
+  final bool returnsRequest;
   BaseRequest? sentRequest;
 
   @override
@@ -13,7 +16,7 @@ class _RecordingClient extends BaseClient {
     return StreamedResponse(
       Stream.value(utf8.encode('sent by the custom client')),
       200,
-      request: request,
+      request: returnsRequest ? request : null,
     );
   }
 }
@@ -27,6 +30,20 @@ void main() {
       final response = await request.sendWith(httpClient);
 
       expect(httpClient.sentRequest, same(request));
+      expect(
+        await response.stream.bytesToString(),
+        'sent by the custom client',
+      );
+    });
+
+    test('attaches the request to a response that lacks it', () async {
+      final request = Request('GET', Uri.parse('http://localhost/things'));
+
+      final response = await request.sendWith(
+        _RecordingClient(returnsRequest: false),
+      );
+
+      expect(response.request, same(request));
       expect(
         await response.stream.bytesToString(),
         'sent by the custom client',
@@ -167,6 +184,38 @@ void main() {
     test('leaves text without a URL as it is', () {
       expect(loggableErrorText('Connection reset'), 'Connection reset');
       expect(loggableErrorText(null), 'null');
+    });
+  });
+
+  group('traceId', () {
+    test('reads the trace id of the traceparent', () {
+      const headers = {
+        'traceparent':
+            '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00',
+      };
+
+      expect(headers.traceId, '4bf92f3577b34da6a3ce929d0e0e4736');
+    });
+
+    test('matches the header name case insensitively', () {
+      const headers = {
+        'Traceparent':
+            '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01',
+      };
+
+      expect(headers.traceId, '4bf92f3577b34da6a3ce929d0e0e4736');
+    });
+
+    test('returns null without a traceparent', () {
+      expect(const <String, String>{}.traceId, isNull);
+    });
+
+    test('returns null when the traceparent is not well-formed', () {
+      expect(const {'traceparent': 'garbage'}.traceId, isNull);
+      expect(
+        const {'traceparent': '00-abc-00f067aa0ba902b7-01'}.traceId,
+        isNull,
+      );
     });
   });
 

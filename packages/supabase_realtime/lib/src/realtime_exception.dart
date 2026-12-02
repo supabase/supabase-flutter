@@ -8,7 +8,12 @@ import 'package:supabase_common/supabase_common.dart';
 /// [RealtimeApiException], and a request to it that never received a
 /// response is a [RealtimeTransportException].
 class RealtimeException extends SupabaseException {
-  const RealtimeException(super.message, {super.errorCode, super.requestId});
+  const RealtimeException(
+    super.message, {
+    super.errorCode,
+    super.requestId,
+    super.traceId,
+  });
 
   @override
   String get exceptionName => 'RealtimeException';
@@ -22,7 +27,7 @@ class RealtimeException extends SupabaseException {
 /// channel.
 class RealtimeTransportException extends RealtimeException
     with SupabaseTransportException {
-  const RealtimeTransportException(super.message, {this.cause});
+  const RealtimeTransportException(super.message, {super.traceId, this.cause});
 
   @override
   final Object? cause;
@@ -38,6 +43,7 @@ class RealtimeApiException extends RealtimeException with SupabaseApiException {
     required this.statusCode,
     super.errorCode,
     super.requestId,
+    super.traceId,
     this.headers = const {},
     this.body,
   });

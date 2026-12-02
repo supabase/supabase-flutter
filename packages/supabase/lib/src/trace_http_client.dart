@@ -1,5 +1,6 @@
 import 'package:http/http.dart';
 import 'package:meta/meta.dart';
+import 'package:supabase_common/supabase_common.dart';
 
 import 'logger.dart';
 import 'redirect_http_client.dart';
@@ -8,11 +9,16 @@ import 'trace_propagation.dart';
 
 @internal
 class TracePropagationClient extends BaseClient {
-  TracePropagationClient(this._inner, this._options, String supabaseUrl)
-    : _exactHosts = _defaultExactHosts(supabaseUrl);
+  TracePropagationClient(
+    this._inner,
+    this._options,
+    String supabaseUrl,
+    this._functionsUrl,
+  ) : _exactHosts = _defaultExactHosts(supabaseUrl);
   final Client _inner;
   final TracePropagationOptions _options;
   final Set<String> _exactHosts;
+  final Uri _functionsUrl;
   bool _warnedOnMalformedTraceparent = false;
 
   static const _wildcardDomains = ['supabase.co', 'supabase.in'];
@@ -28,12 +34,18 @@ class TracePropagationClient extends BaseClient {
 
   @override
   Future<StreamedResponse> send(BaseRequest request) async {
-    if (!_shouldPropagateTo(request.url)) {
+    if (!_shouldPropagateTo(request.url) ||
+        request.headers.containsKey('traceparent')) {
       return _inner.send(request);
     }
-    final context = await _options.traceContextProvider();
+    var context = await _options.traceContextProvider?.call();
+    if (context?.traceparent?.isEmpty ?? true) {
+      context = _shouldOriginateFor(request.url)
+          ? _originateTraceContext()
+          : null;
+    }
     final traceparent = context?.traceparent;
-    if (context == null || traceparent == null || traceparent.isEmpty) {
+    if (context == null || traceparent == null) {
       return _inner.send(request);
     }
     final addedHeaders = _applyHeaders(request.headers, context, traceparent);
@@ -59,6 +71,35 @@ class TracePropagationClient extends BaseClient {
       }
     }
     return false;
+  }
+
+  bool _shouldOriginateFor(Uri url) {
+    if (!_options.originateTraces) {
+      return false;
+    }
+    final isFunction =
+        url.host == _functionsUrl.host &&
+        url.port == _functionsUrl.port &&
+        url.path.startsWith(_functionsUrl.path);
+    return !isFunction || _options.originateFunctionTraces;
+  }
+
+  /// A new unsampled trace context for a request without an active trace.
+  ///
+  /// The requests of one SDK call share the trace id of its [TraceScope],
+  /// each with a parent id of its own.
+  static TraceContext _originateTraceContext() {
+    final scope = TraceScope.current;
+    final traceId = scope == null
+        ? generateTraceId()
+        : scope.traceId ??= generateTraceId();
+    return TraceContext(
+      traceparent: formatTraceparent(
+        traceId: traceId,
+        spanId: generateParentId(),
+        sampled: false,
+      ),
+    );
   }
 
   /// Writes the headers of [context] onto [headers] and returns the names of

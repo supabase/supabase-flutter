@@ -108,6 +108,7 @@ sealed class FunctionsException extends SupabaseException {
     this.details,
     super.errorCode,
     super.requestId,
+    super.traceId,
   }) : super(message);
 
   /// The response body, or the originating error when no response or no body
@@ -117,7 +118,7 @@ sealed class FunctionsException extends SupabaseException {
   @override
   String toString() =>
       '$exceptionName(message: $message, requestId: $requestId, '
-      'details: ${_loggableDetails(details)})';
+      'traceId: $traceId, details: ${_loggableDetails(details)})';
 }
 
 /// The [details] of a [FunctionsException] as `toString` prints them.
@@ -137,6 +138,7 @@ class FunctionsFetchException extends FunctionsException
     with SupabaseTransportException {
   const FunctionsFetchException({
     this.cause,
+    super.traceId,
     String? message,
   }) : super(
          message: message ?? 'Failed to send a request to the Edge Function',
@@ -152,7 +154,7 @@ class FunctionsFetchException extends FunctionsException
   @override
   String toString() =>
       '$exceptionName(message: $message, requestId: $requestId, '
-      'details: ${loggableErrorText(details)})';
+      'traceId: $traceId, details: ${loggableErrorText(details)})';
 }
 
 /// Thrown when the Edge Function responded with a non-2xx status code.
@@ -171,6 +173,7 @@ class FunctionsApiException extends FunctionsException
     super.details,
     super.errorCode,
     super.requestId,
+    super.traceId,
     this.headers = const {},
     this.body,
     String? message,
@@ -193,7 +196,7 @@ class FunctionsApiException extends FunctionsException
   @override
   String toString() =>
       '$exceptionName(message: $message, statusCode: $statusCode, '
-      'errorCode: $errorCode, requestId: $requestId, '
+      'errorCode: $errorCode, requestId: $requestId, traceId: $traceId, '
       'details: ${_loggableDetails(details)})';
 }
 
@@ -207,6 +210,7 @@ class FunctionsRelayException extends FunctionsApiException {
     super.details,
     super.errorCode,
     super.requestId,
+    super.traceId,
     super.headers,
     super.body,
     String? message,

@@ -11,11 +11,18 @@ import 'package:iceberg/src/logger.dart';
 import 'package:supabase_common/supabase_common.dart';
 
 class _IcebergResponse {
-  const _IcebergResponse(this.statusCode, this.headers, this.body, this.text);
+  const _IcebergResponse(
+    this.statusCode,
+    this.headers,
+    this.body,
+    this.text,
+    this.traceId,
+  );
   final int statusCode;
   final Map<String, String> headers;
   final Object? body;
   final String text;
+  final String? traceId;
 
   /// The body as a JSON object, which every successful catalog response
   /// except `304 Not Modified` is.
@@ -31,6 +38,7 @@ class _IcebergResponse {
       headers: headers,
       body: text,
       requestId: headers.requestId,
+      traceId: traceId,
     );
   }
 }
@@ -327,10 +335,15 @@ class IcebergRestCatalog {
     } on SupabaseException {
       rethrow;
     } on TimeoutException catch (error) {
-      throw IcebergNetworkException('Request timed out', cause: error);
+      throw IcebergNetworkException(
+        'Request timed out',
+        traceId: request.headers.traceId,
+        cause: error,
+      );
     } catch (error) {
       throw IcebergNetworkException(
         'Network request failed: ${loggableErrorText(error)}',
+        traceId: request.headers.traceId,
         cause: error,
       );
     }
@@ -348,6 +361,7 @@ class IcebergRestCatalog {
           error is TimeoutException) {
         throw IcebergNetworkException(
           'Failed to read the response: ${loggableErrorText(error)}',
+          traceId: request.headers.traceId,
           cause: error,
         );
       }
@@ -355,6 +369,7 @@ class IcebergRestCatalog {
         streamedResponse.statusCode,
         error,
         headers: streamedResponse.headers,
+        traceId: request.headers.traceId,
       );
     }
   }
@@ -366,8 +381,9 @@ class IcebergRestCatalog {
   /// status, where it still explains the failure, and fails a success status
   /// with an [IcebergUnknownException].
   _IcebergResponse _parse(http.Response response) {
+    final traceId = response.request?.headers.traceId;
     if (response.statusCode == 304) {
-      return _IcebergResponse(304, response.headers, null, '');
+      return _IcebergResponse(304, response.headers, null, '', traceId);
     }
 
     final isSuccess = isSuccessStatusCode(response.statusCode);
@@ -386,6 +402,7 @@ class IcebergRestCatalog {
             headers: response.headers,
             body: text,
             requestId: response.headers.requestId,
+            traceId: traceId,
           );
         }
       }
@@ -397,6 +414,7 @@ class IcebergRestCatalog {
         decoded,
         headers: response.headers,
         body: text,
+        traceId: traceId,
       );
     }
 
@@ -405,6 +423,7 @@ class IcebergRestCatalog {
       response.headers,
       decoded,
       text,
+      traceId,
     );
   }
 
@@ -782,6 +801,7 @@ class IcebergRestCatalog {
         '`metadata-location` field',
         statusCode: response.statusCode,
         details: body,
+        traceId: response.traceId,
       );
     }
     return CommitTableResult(

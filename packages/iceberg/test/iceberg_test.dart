@@ -1781,6 +1781,56 @@ void main() {
       },
     );
 
+    group('trace id', () {
+      const traceId = '4bf92f3577b34da6a3ce929d0e0e4736';
+      late IcebergRestCatalog tracedCatalog;
+
+      setUp(() {
+        tracedCatalog = createCatalog(
+          headers: {
+            'Authorization': 'Bearer $supabaseKey',
+            'traceparent': '00-$traceId-00f067aa0ba902b7-00',
+          },
+        );
+      });
+
+      test('is carried on an error response', () async {
+        stubOperation({
+          'error': {'message': 'gone', 'type': 'NoSuchTableException'},
+        }, statusCode: 404);
+
+        await expectLater(
+          tracedCatalog.listNamespaces(),
+          throwsA(
+            isA<IcebergNotFoundException>().having(
+              (error) => error.traceId,
+              'traceId',
+              traceId,
+            ),
+          ),
+        );
+      });
+
+      test('is carried on a request that gets no response', () async {
+        stubOperation(null);
+        httpClient.stubError(
+          const SocketException('Offline'),
+          path: '/v1/warehouse/namespaces',
+        );
+
+        await expectLater(
+          tracedCatalog.listNamespaces(),
+          throwsA(
+            isA<IcebergNetworkException>().having(
+              (error) => error.traceId,
+              'traceId',
+              traceId,
+            ),
+          ),
+        );
+      });
+    });
+
     test('TableUpdate raw escape hatch serializes the action', () {
       const update = TableUpdate.raw('add-snapshot', {
         'snapshot': {'snapshot-id': 1},

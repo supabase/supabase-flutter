@@ -610,6 +610,8 @@ explicitly:
   where unmatched requests fail the test and listeners waiting for `tokenRefreshed` never fire
 - [Edge Function responses decode every JSON type](#edge-function-responses-decode-every-json-type),
   so an empty JSON body is `null` and a check for `""` no longer matches
+- [Requests carry a `traceparent` by default](#requests-carry-a-traceparent-by-default),
+  so a proxy or gateway that inspects request headers sees a new one
 - [Realtime throws exceptions instead of strings](#realtime-throws-exceptions-instead-of-strings),
   so a catch of `String` or a `toString()` comparison around `subscribe()` or `httpSend()` no
   longer matches
@@ -3246,11 +3248,29 @@ call. On web, `YAJsonIsolate` is no longer `const`, and using it after `dispose(
 Implement `AsyncJsonCodec` to encode and decode JSON your own way. `YAJsonIsolate` is exported by
 `supabase` and `supabase_flutter`.
 
-#### `TracePropagationOptions` requires a `traceContextProvider`
+#### Requests carry a `traceparent` by default
 
-`TracePropagationOptions.enabled` is gone and `traceContextProvider` is required. Passing options
-turns propagation on, so drop `enabled: true`. To keep propagation off, drop the
-`tracePropagationOptions` argument, which defaults to `null`.
+`TracePropagationOptions.enabled` is gone, so drop `enabled: true`. Every request to a Supabase host
+now carries a `traceparent`: the one your `traceContextProvider` returns, or, when there is no
+provider or it returns no `traceparent`, one the client originates with a new random trace id,
+shared by the retries of the call. An originated trace is flagged as not sampled, and its id is on
+`SupabaseException.traceId` when the request fails.
+
+On the web, requests to Edge Functions get no originated trace by default, since an Edge Function
+whose CORS allow-list does not include `traceparent` would reject the browser's preflight. Pass
+`originateFunctionTraces: true` once your functions allow it.
+
+To send no trace headers at all, as v2 did by default, turn origination off and pass no provider:
+
+```dart
+await Supabase.initialize(
+  url: 'SUPABASE_URL',
+  publishableKey: 'SUPABASE_PUBLISHABLE_KEY',
+  tracePropagationOptions: const TracePropagationOptions(
+    originateTraces: false,
+  ),
+);
+```
 
 ### Shared types
 

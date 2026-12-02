@@ -105,7 +105,8 @@ class SupabaseClient {
     StorageClientOptions storageOptions = const StorageClientOptions(),
     FunctionsClientOptions functionsOptions = const FunctionsClientOptions(),
     RealtimeClientOptions realtimeOptions = const RealtimeClientOptions(),
-    TracePropagationOptions? tracePropagationOptions,
+    TracePropagationOptions tracePropagationOptions =
+        const TracePropagationOptions(),
     this.accessToken,
     Map<String, String>? headers,
     Client? httpClient,
@@ -139,12 +140,15 @@ class SupabaseClient {
     final baseHttpClient = CrossOriginRedirectClient(
       httpClient ?? createDefaultHttpClient(),
     );
-    final tracedHttpClient = tracePropagationOptions == null
+    final tracedHttpClient =
+        tracePropagationOptions.traceContextProvider == null &&
+            !tracePropagationOptions.originateTraces
         ? baseHttpClient
         : TracePropagationClient(
             baseHttpClient,
             tracePropagationOptions,
             supabaseUrl,
+            Uri.parse(_functionsUrl),
           );
     _authApiHttpClient = tracedHttpClient;
     if (accessToken == null) {

@@ -10,8 +10,25 @@ extension SendWith on BaseRequest {
   ///
   /// Every Supabase client takes an optional [Client] so callers can plug in
   /// their own transport, and falls back to the default one otherwise.
-  Future<StreamedResponse> sendWith(Client? httpClient) =>
-      httpClient?.send(this) ?? send();
+  ///
+  /// A response that a custom [Client] returns without its request gets this
+  /// request, so its headers, such as the `traceparent`, can still be read.
+  Future<StreamedResponse> sendWith(Client? httpClient) async {
+    final response = await (httpClient?.send(this) ?? send());
+    if (response.request != null) {
+      return response;
+    }
+    return StreamedResponse(
+      response.stream,
+      response.statusCode,
+      contentLength: response.contentLength,
+      request: this,
+      headers: response.headers,
+      isRedirect: response.isRedirect,
+      persistentConnection: response.persistentConnection,
+      reasonPhrase: response.reasonPhrase,
+    );
+  }
 }
 
 /// Reading and logging a map of HTTP headers.
@@ -53,7 +70,23 @@ extension HeaderMap on Map<String, String> {
   /// fallback for a self-hosted stack behind a reverse proxy that assigns its
   /// own. Returns `null` when the response carries neither.
   String? get requestId => header('sb-request-id') ?? header('x-request-id');
+
+  /// The trace id of the `traceparent` header, the W3C trace context a
+  /// request was sent with.
+  ///
+  /// Returns `null` when there is no `traceparent` or its trace id field is
+  /// not 32 hexadecimal digits.
+  String? get traceId {
+    final parts = header('traceparent')?.split('-');
+    if (parts == null || parts.length < 4) {
+      return null;
+    }
+    final id = parts[1];
+    return _traceIdPattern.hasMatch(id) ? id : null;
+  }
 }
+
+final _traceIdPattern = RegExp(r'^[0-9a-f]{32}$');
 
 /// Decodes [body] as a JSON object, or returns `null` when it is empty, is not
 /// valid JSON, or is valid JSON that is not an object.

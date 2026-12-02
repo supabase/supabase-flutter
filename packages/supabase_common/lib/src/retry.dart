@@ -5,6 +5,7 @@ import 'package:http/http.dart' show RequestAbortedException;
 import 'package:http_parser/http_parser.dart' show parseHttpDate;
 import 'package:supabase_common/src/http_header.dart';
 import 'package:supabase_common/src/retry_options.dart';
+import 'package:supabase_common/src/trace_scope.dart';
 
 /// Calls [action], retrying it so long as [retryIf] returns `true` for the
 /// thrown [Exception], up to [SupabaseRetryOptions.count] times.
@@ -29,6 +30,9 @@ import 'package:supabase_common/src/retry_options.dart';
 /// with a value or an error, while the delay before the next attempt is
 /// running ends the loop with a [RequestAbortedException] instead of making
 /// that attempt.
+///
+/// Every attempt runs in one [TraceScope], so a trace the client originates
+/// for the first attempt is shared by the ones that follow.
 Future<T> retry<T extends Object>(
   FutureOr<T> Function() action, {
   SupabaseRetryOptions options = const SupabaseRetryOptions(),
@@ -37,6 +41,26 @@ Future<T> retry<T extends Object>(
   FutureOr<void> Function(Exception)? onRetry,
   Duration? Function(Object outcome)? retryAfter,
   Future<void>? abortSignal,
+}) => TraceScope.run(
+  () => _retry(
+    action,
+    options: options,
+    retryIf: retryIf,
+    retryIfResult: retryIfResult,
+    onRetry: onRetry,
+    retryAfter: retryAfter,
+    abortSignal: abortSignal,
+  ),
+);
+
+Future<T> _retry<T extends Object>(
+  FutureOr<T> Function() action, {
+  required SupabaseRetryOptions options,
+  required FutureOr<bool> Function(Exception)? retryIf,
+  required FutureOr<bool> Function(T)? retryIfResult,
+  required FutureOr<void> Function(Exception)? onRetry,
+  required Duration? Function(Object outcome)? retryAfter,
+  required Future<void>? abortSignal,
 }) async {
   var retries = 0;
   Duration? delayBefore(Object outcome) {
@@ -88,9 +112,7 @@ Future<T> retry<T extends Object>(
 /// zero seconds or a date that is not after the current time is ignored,
 /// since waiting zero would make every client that saw it repeat its request
 /// at the same instant.
-Duration? parseRetryAfter(
-  Map<String, String> headers,
-) {
+Duration? parseRetryAfter(Map<String, String> headers) {
   final name = HttpHeader.retryAfter.toLowerCase();
   final value = headers.entries
       .where((header) => header.key.toLowerCase() == name)
