@@ -567,12 +567,9 @@ class AuthClient {
 
     final Map<String, dynamic> response;
     final sentAt = clock.now();
-    String? pkceFlowId;
+    final pkceFlow = email != null ? await _startPKCEFlow() : null;
 
     if (email != null) {
-      final pkceFlow = await _startPKCEFlow();
-      pkceFlowId = pkceFlow?.flowId;
-
       final body = await _sendPKCEFlowRequest(
         pkceFlow?.flowId,
         () => _fetch.request(
@@ -620,11 +617,11 @@ class AuthClient {
 
     final session = authResponse.session;
     if (session != null) {
-      if (pkceFlowId != null) {
-        await _discardPKCEFlow(pkceFlowId);
-      }
       _saveSession(session);
       notifyAllSubscribers(AuthChangeEvent.signedIn);
+      if (pkceFlow != null) {
+        await _discardPKCEFlow(pkceFlow.flowId);
+      }
     }
 
     return authResponse;
