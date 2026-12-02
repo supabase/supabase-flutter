@@ -160,6 +160,18 @@ class RealtimePresence {
   }
   Map<String, List<Presence>> _state = <String, List<Presence>>{};
 
+  /// Ends the state when the app unsubscribes: every key it held leaves with
+  /// all its metas, then `sync` reports the empty state.
+  void clear() {
+    final onJoin = _caller['onJoin'];
+    final onLeave = _caller['onLeave'];
+    final onSync = _caller['onSync'];
+
+    _pendingDiffs = [];
+    _state = RealtimePresence.syncState(_state, const {}, onJoin, onLeave);
+    onSync();
+  }
+
   /// The current presence state, keyed by presence key.
   Map<String, List<Presence>> get state => UnmodifiableMapView(
     _state.map((key, value) => MapEntry(key, List.unmodifiable(value))),
