@@ -242,6 +242,10 @@ name is imported.
   which parse what Postgres emits, including `infinity` dates and every
   `IntervalStyle`, and write themselves back as the literal Postgres
   accepts.
+- `PostgresTimestamp.now`, `PostgresDate.now` and `PostgresTime.now` write
+  `now`, so the database server's clock sets the column instead of the
+  client's: `BooksUpdate(updatedAt: PostgresTimestamp.now)`. They only mean
+  something in a value sent to the server.
 - `bytea` columns map to `Uint8List` and are written back as hex literals,
   the format Postgres emits by default; the escape output format is decoded
   as well.

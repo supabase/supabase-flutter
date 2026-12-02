@@ -7,6 +7,7 @@ part of 'postgres_values.dart';
 /// PostgresTime(hour: 9, minute: 30).literal                  // 09:30:00
 /// PostgresTime(hour: 9, offset: Duration(hours: 2)).literal  // 09:00:00+02
 /// PostgresTime.parse('04:05:06.789').microsecond             // 789000
+/// PostgresTime.now.literal                                   // now
 /// ```
 ///
 /// Postgres allows `24:00:00`, the end of the day, so [hour] goes up to 24
@@ -18,6 +19,10 @@ part of 'postgres_values.dart';
 /// those coincide, east of UTC first, so `09:00:00+01` sorts right before
 /// `08:00:00+00` without being equal to it. A plain `time` sorts before a
 /// `timetz` at the same instant.
+///
+/// [now] stands for the current time of the database server. It is only
+/// meaningful in a value sent to the server, and its components and
+/// [compareTo] throw a [StateError].
 @experimental
 final class PostgresTime implements PostgresValue, Comparable<PostgresTime> {
   /// The time [hour]:[minute]:[second].[microsecond], at the UTC [offset]
@@ -26,12 +31,17 @@ final class PostgresTime implements PostgresValue, Comparable<PostgresTime> {
   /// Throws an [ArgumentError] when a component is out of range or [offset]
   /// is not a whole number of seconds within the 15:59:59 Postgres accepts.
   PostgresTime({
-    required this.hour,
-    this.minute = 0,
-    this.second = 0,
-    this.microsecond = 0,
-    this.offset,
-  }) {
+    required int hour,
+    int minute = 0,
+    int second = 0,
+    int microsecond = 0,
+    Duration? offset,
+  }) : _hour = hour,
+       _minute = minute,
+       _second = second,
+       _microsecond = microsecond,
+       _offset = offset,
+       _isNow = false {
     _checkRange(hour, 'hour', 0, 24);
     _checkRange(minute, 'minute', 0, 59);
     _checkRange(second, 'second', 0, 59);
@@ -39,7 +49,6 @@ final class PostgresTime implements PostgresValue, Comparable<PostgresTime> {
     if (hour == 24 && (minute != 0 || second != 0 || microsecond != 0)) {
       throw ArgumentError.value(hour, 'hour', '24:00:00 is the end of the day');
     }
-    final offset = this.offset;
     if (offset != null) {
       if (offset.inMicroseconds % Duration.microsecondsPerSecond != 0) {
         throw ArgumentError.value(
@@ -109,6 +118,18 @@ final class PostgresTime implements PostgresValue, Comparable<PostgresTime> {
     }
   }
 
+  const PostgresTime._now()
+    : _hour = 0,
+      _minute = 0,
+      _second = 0,
+      _microsecond = 0,
+      _offset = null,
+      _isNow = true;
+
+  /// The current time of the database server, written as `now`, so the
+  /// server's clock sets the value instead of the client's.
+  static const now = PostgresTime._now();
+
   static final _timePattern = RegExp(
     r'^(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,6}))?)?'
     r'([+-]\d{2}(?::\d{2}(?::\d{2})?)?)?$',
@@ -116,25 +137,33 @@ final class PostgresTime implements PostgresValue, Comparable<PostgresTime> {
 
   static const _maxOffset = Duration(hours: 15, minutes: 59, seconds: 59);
 
+  final int _hour;
+  final int _minute;
+  final int _second;
+  final int _microsecond;
+  final Duration? _offset;
+  final bool _isNow;
+
   /// The hour, 0 to 24.
-  final int hour;
+  int get hour => _known(_hour);
 
   /// The minute, 0 to 59.
-  final int minute;
+  int get minute => _known(_minute);
 
   /// The second, 0 to 59.
-  final int second;
+  int get second => _known(_second);
 
   /// The microsecond within the second, 0 to 999999.
-  final int microsecond;
+  int get microsecond => _known(_microsecond);
 
   /// The offset from UTC of a `timetz` value, `null` for a plain `time`.
-  final Duration? offset;
+  Duration? get offset => _known(_offset);
 
   /// The literal Postgres accepts and emits: `09:30:00`, `04:05:06.789` or
-  /// `09:30:00+02`.
+  /// `09:30:00+02`, and `now` for [now], which Postgres only accepts.
   @override
   String get literal {
+    if (_isNow) return 'now';
     final fraction = microsecond == 0
         ? ''
         : '.${_trimZeros(microsecond.toString().padLeft(6, '0'))}';
@@ -191,14 +220,21 @@ final class PostgresTime implements PostgresValue, Comparable<PostgresTime> {
   @override
   bool operator ==(Object other) =>
       other is PostgresTime &&
-      other.hour == hour &&
-      other.minute == minute &&
-      other.second == second &&
-      other.microsecond == microsecond &&
-      other.offset == offset;
+      other._isNow == _isNow &&
+      other._hour == _hour &&
+      other._minute == _minute &&
+      other._second == _second &&
+      other._microsecond == _microsecond &&
+      other._offset == _offset;
 
   @override
-  int get hashCode => Object.hash(hour, minute, second, microsecond, offset);
+  int get hashCode =>
+      Object.hash(_isNow, _hour, _minute, _second, _microsecond, _offset);
+
+  T _known<T>(T component) {
+    if (_isNow) throw StateError('now is only known to the server');
+    return component;
+  }
 
   static void _checkRange(int value, String name, int min, int max) {
     if (value < min || value > max) {

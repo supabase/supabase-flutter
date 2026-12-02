@@ -1,3 +1,5 @@
+import 'postgres/postgres_values.dart';
+
 /// Parses the ISO 8601 timestamp stored under [key] in [json] as a UTC
 /// [DateTime].
 ///
@@ -157,7 +159,8 @@ final postgresTimestampNegativeInfinity = DateTime.fromMillisecondsSinceEpoch(
 /// timestamp sent in a filter or a range.
 ///
 /// [postgresTimestampInfinity] and [postgresTimestampNegativeInfinity] are
-/// written as `infinity` and `-infinity`.
+/// written as `infinity` and `-infinity`, and [PostgresTimestamp.now] as
+/// `now`.
 ///
 /// A UTC value ends in `Z`, `2026-01-01T12:00:00.000Z`, and a local one in
 /// the local offset at that instant, `2026-01-01T12:00:00.000-05:00`. Either
@@ -165,6 +168,7 @@ final postgresTimestampNegativeInfinity = DateTime.fromMillisecondsSinceEpoch(
 /// it shows to a `timestamp` column, which ignores the offset. A year past
 /// 9999 is written without the sign ISO 8601 requires, which Postgres rejects.
 String postgresTimestampLiteral(DateTime dateTime) {
+  if (identical(dateTime, PostgresTimestamp.now)) return 'now';
   if (dateTime.isAtSameMomentAs(postgresTimestampInfinity)) return 'infinity';
   if (dateTime.isAtSameMomentAs(postgresTimestampNegativeInfinity)) {
     return '-infinity';
