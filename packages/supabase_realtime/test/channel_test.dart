@@ -1977,6 +1977,68 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(requestCount, 0);
     });
+
+    test('counts resolving the access token against the timeout', () async {
+      socket = RealtimeClient(
+        'ws://${mockServer.address.host}:${mockServer.port}/realtime/v1',
+        parameters: {'apikey': 'abc123'},
+        customAccessToken: () async {
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+          return 'token';
+        },
+      );
+      channel = socket.channel('topic');
+      unawaited(
+        mockServer.first.then((request) async {
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+          request.response.statusCode = 202;
+          await request.response.close();
+        }),
+      );
+
+      await expectLater(
+        channel.httpSend(
+          event: 'test',
+          payload: {'data': 'test'},
+          timeout: const Duration(milliseconds: 450),
+        ),
+        throwsA(
+          isA<RealtimeTransportException>().having(
+            (error) => error.cause,
+            'cause',
+            isA<TimeoutException>().having(
+              (error) => error.duration,
+              'duration',
+              const Duration(milliseconds: 450),
+            ),
+          ),
+        ),
+      );
+    });
+
+    test(
+      'throws an AccessTokenException for a hung callback by default',
+      () async {
+        socket = RealtimeClient(
+          'ws://${mockServer.address.host}:${mockServer.port}/realtime/v1',
+          parameters: {'apikey': 'abc123'},
+          timeout: const Duration(milliseconds: 100),
+          customAccessToken: () => Completer<String?>().future,
+        );
+        channel = socket.channel('topic');
+
+        await expectLater(
+          channel.httpSend(event: 'test', payload: {'data': 'test'}),
+          throwsA(
+            isA<AccessTokenException>().having(
+              (error) => error.cause,
+              'cause',
+              isA<TimeoutException>(),
+            ),
+          ),
+        );
+      },
+    );
   });
 }
 

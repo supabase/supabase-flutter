@@ -1058,19 +1058,30 @@ class RealtimeChannel {
     }
 
     final callTimeout = timeout ?? _timeout;
-    final stopwatch = Stopwatch()..start();
-    final Response response;
-    try {
-      final accessToken = await resolveAccessToken(
-        socket.resolveAccessToken,
-      ).timeout(callTimeout);
+    var timedOut = false;
+    Future<Response> authorizeAndSend() async {
+      final accessToken = await resolveAccessToken(socket.resolveAccessToken);
+      if (timedOut) {
+        throw TimeoutException(null, callTimeout);
+      }
       if (accessToken != null) {
         request.headers[HttpHeader.authorization] = 'Bearer $accessToken';
       }
-      response = await request
-          .sendWith(socket.httpClient)
-          .then(Response.fromStream)
-          .timeout(callTimeout - stopwatch.elapsed);
+      return Response.fromStream(await request.sendWith(socket.httpClient));
+    }
+
+    final Response response;
+    try {
+      response = await authorizeAndSend().timeout(
+        callTimeout,
+        onTimeout: () {
+          timedOut = true;
+          throw TimeoutException(
+            'httpSend() did not complete within $callTimeout',
+            callTimeout,
+          );
+        },
+      );
     } on SupabaseException {
       rethrow;
     } on Exception catch (error) {
