@@ -1941,6 +1941,42 @@ void main() {
         ),
       );
     });
+
+    test('times out while resolving the access token', () async {
+      final tokenCompleter = Completer<String?>();
+      socket = RealtimeClient(
+        'ws://${mockServer.address.host}:${mockServer.port}/realtime/v1',
+        parameters: {'apikey': 'abc123'},
+        customAccessToken: () => tokenCompleter.future,
+      );
+      channel = socket.channel('topic');
+      var requestCount = 0;
+      final subscription = mockServer.listen((request) {
+        requestCount++;
+        request.response.statusCode = 202;
+        unawaited(request.response.close());
+      });
+      addTearDown(subscription.cancel);
+
+      await expectLater(
+        channel.httpSend(
+          event: 'test',
+          payload: {'data': 'test'},
+          timeout: const Duration(milliseconds: 100),
+        ),
+        throwsA(
+          isA<RealtimeTransportException>().having(
+            (error) => error.cause,
+            'cause',
+            isA<TimeoutException>(),
+          ),
+        ),
+      );
+
+      tokenCompleter.complete('late-token');
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(requestCount, 0);
+    });
   });
 }
 
