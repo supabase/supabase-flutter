@@ -127,37 +127,49 @@ void main() {
     expect(fakeWebAuth.authenticatedUrl, isNull);
   });
 
-  test('a callback that does not match redirectTo is not exchanged', () async {
-    fakeWebAuth = FakeFlutterWebAuth2(
+  for (final (description, callbackUrl, redirectTo) in [
+    (
+      'a different host',
       'io.supabase.flutter://other-host/?code=my-code-verifier',
-    );
-    FlutterWebAuth2Platform.instance = fakeWebAuth;
-
-    await expectLater(
-      () => Supabase.instance.client.auth.signInWithOAuth(
-        OAuthProvider.github,
-        redirectTo: 'io.supabase.flutter://callback',
-      ),
-      throwsA(isA<AuthException>()),
-    );
-    expect(pkceHttpClient.requestsTo('/token'), isEmpty);
-    expect(Supabase.instance.client.auth.currentSession, isNull);
-  });
-
-  test('a callback with a different https path is not exchanged', () async {
-    fakeWebAuth = FakeFlutterWebAuth2(
+      'io.supabase.flutter://callback',
+    ),
+    (
+      'a different https path',
       'https://myapp.com/other/callback?code=my-code-verifier',
-    );
-    FlutterWebAuth2Platform.instance = fakeWebAuth;
+      'https://myapp.com/auth/callback',
+    ),
+  ]) {
+    test('a callback with $description is not exchanged', () async {
+      FlutterWebAuth2Platform.instance = FakeFlutterWebAuth2(callbackUrl);
+      final error = expectLater(
+        Supabase.instance.client.auth.onAuthStateChange,
+        emitsThrough(emitsError(isA<AuthException>())),
+      );
 
-    await expectLater(
-      () => Supabase.instance.client.auth.signInWithOAuth(
+      final launched = await Supabase.instance.client.auth.signInWithOAuth(
         OAuthProvider.github,
-        redirectTo: 'https://myapp.com/auth/callback',
-      ),
-      throwsA(isA<AuthException>()),
+        redirectTo: redirectTo,
+      );
+
+      expect(launched, isTrue);
+      await error;
+      expect(pkceHttpClient.requestsTo('/token'), isEmpty);
+      expect(Supabase.instance.client.auth.currentSession, isNull);
+    });
+  }
+
+  test('a trailing slash on redirectTo still matches the callback', () async {
+    FlutterWebAuth2Platform.instance = FakeFlutterWebAuth2(
+      'io.supabase.flutter://callback?code=my-code-verifier',
     );
-    expect(pkceHttpClient.requestsTo('/token'), isEmpty);
+
+    await Supabase.instance.client.auth.signInWithOAuth(
+      OAuthProvider.github,
+      redirectTo: 'io.supabase.flutter://callback/',
+    );
+
+    expect(pkceHttpClient.requestsTo('/token'), hasLength(1));
+    expect(Supabase.instance.client.auth.currentSession, isNotNull);
   });
 
   group('when the user cancels the web auth session', () {

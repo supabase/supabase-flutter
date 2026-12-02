@@ -157,6 +157,22 @@ void main() {
     expect(fakeLauncher.lastLaunchMode, LaunchMode.inAppBrowserView);
   });
 
+  test(
+    'an authorization URL that is not http or https is not launched',
+    () async {
+      httpClient.stub({'url': 'javascript:alert(1)'}, path: '/auth/v1/sso');
+
+      await expectLater(
+        () => Supabase.instance.client.auth.signInWithSSO(
+          domain: 'company.com',
+          redirectTo: 'io.supabase.flutter://callback',
+        ),
+        throwsA(isA<AuthException>()),
+      );
+      expect(fakeLauncher.lastUrl, isNull);
+    },
+  );
+
   group('UrlLauncherOAuthLauncher', () {
     late _FakeUrlLauncher urlLauncher;
 
@@ -196,20 +212,6 @@ void main() {
       await launch(OAuthProvider.github);
 
       expect(urlLauncher.lastOptions?.mode, PreferredLaunchMode.inAppWebView);
-    });
-
-    test('does not open a URL that is not http or https', () async {
-      await expectLater(
-        () => const UrlLauncherOAuthLauncher().launch(
-          Supabase.instance.client.auth,
-          Uri.parse('javascript:alert(1)'),
-          provider: OAuthProvider.github,
-          redirectTo: null,
-          launchMode: LaunchMode.platformDefault,
-        ),
-        throwsA(isA<AuthException>()),
-      );
-      expect(urlLauncher.lastOptions, isNull);
     });
 
     test('keeps the launch mode of Google sign-in on iOS', () async {

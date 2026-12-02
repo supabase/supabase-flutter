@@ -380,8 +380,7 @@ extension AuthClientSignInProvider on AuthClient {
       scopes: scopes,
       queryParameters: queryParameters,
     );
-    return Supabase.instance.oauthLauncher.launch(
-      this,
+    return _launch(
       response.url,
       provider: provider,
       redirectTo: redirectTo == null ? null : Uri.parse(redirectTo),
@@ -430,8 +429,7 @@ extension AuthClientSignInProvider on AuthClient {
       redirectTo: redirectTo,
       captchaToken: captchaToken,
     );
-    return Supabase.instance.oauthLauncher.launch(
-      this,
+    return _launch(
       ssoUrl,
       provider: null,
       redirectTo: redirectTo == null ? null : Uri.parse(redirectTo),
@@ -465,12 +463,34 @@ extension AuthClientSignInProvider on AuthClient {
       scopes: scopes,
       queryParameters: queryParameters,
     );
-    return Supabase.instance.oauthLauncher.launch(
-      this,
+    return _launch(
       response.url,
       provider: provider,
       redirectTo: redirectTo == null ? null : Uri.parse(redirectTo),
       launchMode: authScreenLaunchMode,
+      preferEphemeral: preferEphemeral,
+    );
+  }
+
+  Future<bool> _launch(
+    Uri url, {
+    required OAuthProvider? provider,
+    required Uri? redirectTo,
+    required LaunchMode launchMode,
+    required bool preferEphemeral,
+  }) {
+    if (url.scheme != 'http' && url.scheme != 'https') {
+      throw AuthException(
+        'Refusing to open an authorization URL with the scheme '
+        '"${url.scheme}". Only http and https URLs are opened.',
+      );
+    }
+    return Supabase.instance.oauthLauncher.launch(
+      this,
+      url,
+      provider: provider,
+      redirectTo: redirectTo,
+      launchMode: launchMode,
       preferEphemeral: preferEphemeral,
     );
   }

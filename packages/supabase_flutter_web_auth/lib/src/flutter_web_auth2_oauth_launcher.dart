@@ -17,16 +17,13 @@ import 'oauth_redirect_stub.dart'
 /// unlike [UrlLauncherOAuthLauncher], this does not rely on `app_links` to
 /// observe the callback.
 ///
-/// Only `http` and `https` URLs are opened, and the callback URL is exchanged
-/// only when its scheme, host and path match [redirectTo]. Either check
-/// failing throws an [AuthException].
-///
 /// [launch] returns `false` when the user dismisses the session without
-/// finishing sign-in. A failed exchange of the callback URL is reported as an
-/// [AuthException] error on [AuthClient.onAuthStateChange], the same as a
-/// failed deep link callback with the default launcher, and [launch] still
-/// returns `true`. After a successful exchange, the session is set by the
-/// time [launch] completes.
+/// finishing sign-in. The callback URL is exchanged only when its scheme, host
+/// and path match [redirectTo]. A callback that does not match, or a failed
+/// exchange, is reported as an [AuthException] error on
+/// [AuthClient.onAuthStateChange], the same as a failed deep link callback
+/// with the default launcher, and [launch] still returns `true`. After a
+/// successful exchange, the session is set by the time [launch] completes.
 ///
 /// Unlike [UrlLauncherOAuthLauncher], this never forces an external browser
 /// for Google sign-in on Android: Custom Tabs runs as Chrome's own sandboxed
@@ -47,13 +44,6 @@ class FlutterWebAuth2OAuthLauncher extends OAuthLauncher {
     required LaunchMode launchMode,
     bool preferEphemeral = false,
   }) async {
-    if (url.scheme != 'http' && url.scheme != 'https') {
-      throw AuthException(
-        'Refusing to open an authorization URL with the scheme '
-        '"${url.scheme}". Only http and https URLs are opened.',
-      );
-    }
-
     if (kIsWeb) {
       redirectToUrl(url.toString());
       return true;
@@ -83,14 +73,13 @@ class FlutterWebAuth2OAuthLauncher extends OAuthLauncher {
       rethrow;
     }
 
-    final callback = Uri.parse(result);
-    if (!_matches(callback, redirectTo)) {
-      throw const AuthException(
-        'The authentication callback does not match redirectTo.',
-      );
-    }
-
     try {
+      final callback = Uri.parse(result);
+      if (!_matches(callback, redirectTo)) {
+        throw const AuthException(
+          'The authentication callback does not match redirectTo.',
+        );
+      }
       await client.getSessionFromUrl(callback);
     } on AuthException catch (error, stackTrace) {
       // ignore: invalid_use_of_internal_member
