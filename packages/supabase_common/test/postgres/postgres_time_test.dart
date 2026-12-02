@@ -53,7 +53,7 @@ void main() {
     });
 
     test('the server time is written as now', () {
-      expect(PostgresTime.now.literal, 'now');
+      expect(PostgresTime.serverTime.literal, 'now');
     });
 
     test('toString is the literal', () {
@@ -63,17 +63,17 @@ void main() {
 
   group('server time', () {
     test('has no components and does not compare', () {
-      expect(() => PostgresTime.now.hour, throwsStateError);
-      expect(() => PostgresTime.now.offset, throwsStateError);
+      expect(() => PostgresTime.serverTime.hour, throwsStateError);
+      expect(() => PostgresTime.serverTime.offset, throwsStateError);
       expect(
-        () => PostgresTime.now.compareTo(PostgresTime(hour: 0)),
+        () => PostgresTime.serverTime.compareTo(PostgresTime(hour: 0)),
         throwsStateError,
       );
     });
 
     test('is only equal to itself', () {
-      expect(PostgresTime.now, PostgresTime.now);
-      expect(PostgresTime.now, isNot(PostgresTime(hour: 0)));
+      expect(PostgresTime.serverTime, PostgresTime.serverTime);
+      expect(PostgresTime.serverTime, isNot(PostgresTime(hour: 0)));
     });
   });
 

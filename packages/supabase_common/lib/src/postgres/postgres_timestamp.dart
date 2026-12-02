@@ -40,12 +40,12 @@ const postgresTimestamp = PostgresTimestampCodec();
 /// A [DateTime] that stands for the current time of the database server, for
 /// a `timestamp` or `timestamptz` column.
 ///
-/// [now] goes wherever a [DateTime] is written, such as a parameter of a
-/// generated insert or update type, and is sent as `now`, so the server's
+/// [serverTime] goes wherever a [DateTime] is written, such as a parameter of
+/// a generated insert or update type, and is sent as `now`, so the server's
 /// clock sets the value instead of the client's.
 ///
 /// ```dart
-/// BooksUpdate(updatedAt: PostgresTimestamp.now)
+/// BooksUpdate(updatedAt: PostgresTimestamp.serverTime)
 /// ```
 ///
 /// It is only meaningful in a value sent to the server. Read or compared on
@@ -56,7 +56,7 @@ const postgresTimestamp = PostgresTimestampCodec();
 @experimental
 extension type const PostgresTimestamp._(DateTime _value) implements DateTime {
   /// The current time of the database server, written as `now`.
-  static final now = PostgresTimestamp._(
+  static final serverTime = PostgresTimestamp._(
     DateTime.fromMicrosecondsSinceEpoch(0, isUtc: true),
   );
 }
