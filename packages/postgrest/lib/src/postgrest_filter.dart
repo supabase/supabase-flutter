@@ -513,13 +513,13 @@ final _filterSyntax = RegExp(
 );
 
 /// `{a,b}`, the array literal the array operators and an array-typed
-/// comparison take. A nested list is a nested literal, and `null` is SQL
-/// `NULL`.
+/// comparison take. A nested list is a nested literal, a [Uint8List] is one
+/// `bytea` element, and `null` is SQL `NULL`.
 String _renderArrayLiteral(List<Object?> values) {
   final elements = values.map(
     (element) => switch (element) {
       null => 'NULL',
-      List() => _renderArrayLiteral(element),
+      List() when element is! Uint8List => _renderArrayLiteral(element),
       _ => _escapeArrayElement(_renderFilterValue(element)),
     },
   );

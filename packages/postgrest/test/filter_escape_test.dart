@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:postgrest/postgrest.dart';
 import 'package:supabase_test/supabase_test.dart';
 import 'package:test/test.dart';
@@ -93,6 +95,76 @@ void main() {
       expect(negated, 'not.$direct');
     },
   );
+
+  group('list values as array literals', () {
+    String sent(String column) =>
+        httpClient.requests.last.queryParameters[column]!;
+
+    test('sends a null element as NULL', () async {
+      await client.from('t').select().eq('tags', ['a', null]);
+      expect(sent('tags'), 'eq.{a,NULL}');
+
+      await client.from('t').select().neq('tags', ['a', null]);
+      expect(sent('tags'), 'neq.{a,NULL}');
+
+      await client.from('t').select().contains('tags', ['a', null]);
+      expect(sent('tags'), 'cs.{a,NULL}');
+
+      await client.from('t').select().containedBy('tags', ['a', null]);
+      expect(sent('tags'), 'cd.{a,NULL}');
+
+      await client.from('t').select().overlaps('tags', ['a', null]);
+      expect(sent('tags'), 'ov.{a,NULL}');
+
+      await client.from('t').select().not('tags', 'cs', ['a', null]);
+      expect(sent('tags'), 'not.cs.{a,NULL}');
+
+      await client.from('t').select().filter('tags', 'cs', ['a', null]);
+      expect(sent('tags'), 'cs.{a,NULL}');
+    });
+
+    test('sends a nested list as a nested array literal', () async {
+      await client.from('t').select().eq('matrix', [
+        [1, 2],
+        [3, 4],
+      ]);
+      expect(sent('matrix'), 'eq.{{1,2},{3,4}}');
+    });
+
+    test('sends a Uint8List value as bytea, not as an array', () async {
+      await client.from('t').select().eq('payload', Uint8List.fromList([1, 2]));
+      expect(sent('payload'), r'eq.\x0102');
+    });
+
+    test('sends a Uint8List element as one bytea element', () async {
+      await client.from('t').select().eq('payloads', [
+        Uint8List.fromList([1, 2]),
+      ]);
+      expect(sent('payloads'), r'eq.{"\\x0102"}');
+
+      await client.from('t').select().match({
+        'payloads': [
+          Uint8List.fromList([1, 2]),
+        ],
+      });
+      expect(sent('payloads'), r'eq.{"\\x0102"}');
+    });
+
+    test('quotes the text NULL and reserved characters', () async {
+      await client.from('t').select().contains('tags', ['NULL', 'a,b', 'c']);
+      expect(sent('tags'), 'cs.{"NULL","a,b",c}');
+    });
+
+    test('renders the same literal as match()', () async {
+      await client.from('t').select().match({
+        'tags': ['a', null],
+      });
+      final matched = sent('tags');
+
+      await client.from('t').select().eq('tags', ['a', null]);
+      expect(sent('tags'), matched);
+    });
+  });
 
   group('rpc with get', () {
     setUp(() => httpClient.stub(null, path: '/rpc/f'));
