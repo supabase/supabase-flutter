@@ -16,7 +16,7 @@ Future<void> writeStreamAtomically(
   try {
     (temporary, file) = await _openTemporaryFile(destination);
   } catch (_) {
-    await bytes.listen(null).cancel();
+    _cancel(bytes);
     rethrow;
   }
 
@@ -58,7 +58,15 @@ Future<(File, RandomAccessFile)> _openTemporaryFile(String destination) async {
 Future<void> _deleteIfPresent(File file) async {
   try {
     await file.delete();
-  } on FileSystemException {
+  } on PathNotFoundException {
     // The file is already gone.
+  }
+}
+
+void _cancel(Stream<Uint8List> bytes) {
+  try {
+    bytes.listen(null).cancel().ignore();
+  } on StateError {
+    // The stream already has a listener, which owns its cancellation.
   }
 }

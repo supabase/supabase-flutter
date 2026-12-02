@@ -36,6 +36,9 @@ extension StorageByteStream on Stream<Uint8List> {
   /// failure or cancellation the temporary file is deleted and [path] is left
   /// untouched. The directory of [path] must exist and is not created.
   ///
+  /// On any failure the stream is cancelled, which closes the connection, so
+  /// it cannot be read again.
+  ///
   /// Throws an [UnsupportedError] on the web.
   Future<void> writeToFile(String path) => writeStreamAtomically(this, path);
 }

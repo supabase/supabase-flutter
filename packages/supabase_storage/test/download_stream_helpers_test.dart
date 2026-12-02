@@ -184,5 +184,16 @@ void main() {
         expect(directory.listSync(), isEmpty);
       },
     );
+
+    test('reports the file error for a stream already listened to', () async {
+      final controller = StreamController<Uint8List>();
+      final subscription = controller.stream.listen(null);
+      addTearDown(subscription.cancel);
+
+      await expectLater(
+        controller.stream.writeToFile('${directory.path}/missing/file.bin'),
+        throwsA(isA<FileSystemException>()),
+      );
+    });
   });
 }
