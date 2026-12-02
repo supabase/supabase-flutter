@@ -2452,21 +2452,7 @@ class AuthClient {
     }
     Session? session;
     if (persisted != null) {
-      try {
-        final sessionJson = jsonObject(
-          json.decode(persisted),
-          description: 'the persisted session',
-        );
-        if (sessionJson['access_token'] != null) {
-          session = Session.fromJson(sessionJson);
-        }
-      } catch (error, stackTrace) {
-        authLogger.warning(
-          'Could not restore the persisted session',
-          error,
-          stackTrace,
-        );
-      }
+      session = _decodePersistedSession(persisted);
       if (session == null) {
         if (fromLegacyKey) {
           _removeLegacySession();
@@ -2486,6 +2472,26 @@ class AuthClient {
     );
   }
 
+  /// The session held by [persisted], `null` when it holds none.
+  Session? _decodePersistedSession(String persisted) {
+    try {
+      final sessionJson = jsonObject(
+        json.decode(persisted),
+        description: 'the persisted session',
+      );
+      if (sessionJson['access_token'] != null) {
+        return Session.fromJson(sessionJson);
+      }
+    } catch (error, stackTrace) {
+      authLogger.warning(
+        'Could not decode the persisted session',
+        error,
+        stackTrace,
+      );
+    }
+    return null;
+  }
+
   void _mayStartBroadcastChannel() {
     if (_persistSession &&
         const bool.fromEnvironment('dart.library.js_interop')) {
@@ -2497,33 +2503,9 @@ class AuthClient {
       );
       try {
         _broadcastChannel = web.getBroadcastChannel(broadcastKey);
-        _broadcastChannelSubscription = _broadcastChannel?.onMessage.listen((
-          messageEvent,
-        ) {
-          final rawEvent = messageEvent['event'];
-          authLogger.fine('Received broadcast event: $rawEvent');
-          final event = AuthChangeEvent.fromValue(rawEvent);
-
-          if (event != null) {
-            final sessionJson = messageEvent['session'];
-            final session =
-                sessionJson == null || sessionJson['access_token'] == null
-                ? null
-                : Session.fromJson(sessionJson);
-            final state = _authStateFor(event, session, fromBroadcast: true);
-            if (state == null) {
-              authLogger.warning(
-                'Ignoring a broadcast ${event.name} event that carries no '
-                'session',
-              );
-              return;
-            }
-            // The tab that sent the event has already written the session
-            // to the storage both tabs share.
-            _currentSession = session;
-            _emit(state, broadcast: false);
-          }
-        });
+        _broadcastChannelSubscription = _broadcastChannel?.onMessage
+            .asyncMap(_receiveBroadcast)
+            .listen(null);
       } catch (error, stackTrace) {
         authLogger.warning(
           'Failed to start broadcast channel',
@@ -2533,6 +2515,62 @@ class AuthClient {
         // Ignoring
       }
     }
+  }
+
+  /// Applies an auth event that another tab posted on the broadcast channel.
+  ///
+  /// Any script on the same origin can post on the channel, so the event is
+  /// only applied when the session it carries is the one persisted in the
+  /// storage that the tabs share.
+  Future<void> _receiveBroadcast(Map<String, dynamic> message) async {
+    final rawEvent = message['event'];
+    authLogger.fine('Received broadcast event: $rawEvent');
+    final event = AuthChangeEvent.fromValue(rawEvent);
+    if (event == null) {
+      return;
+    }
+    final sessionJson = message['session'];
+    final Session? broadcastSession;
+    String? persisted;
+    try {
+      broadcastSession =
+          sessionJson == null || sessionJson['access_token'] == null
+          ? null
+          : Session.fromJson(sessionJson);
+      persisted = await _asyncStorage?.getItem(_storageKey);
+    } catch (error, stackTrace) {
+      authLogger.warning(
+        'Ignoring a broadcast ${event.name} event that could not be checked',
+        error,
+        stackTrace,
+      );
+      return;
+    }
+    if (_isDisposed) {
+      return;
+    }
+    final session = persisted == null
+        ? null
+        : _decodePersistedSession(persisted);
+    final matches = broadcastSession == null
+        ? session == null
+        : _holdSameTokens(broadcastSession, session);
+    if (!matches) {
+      authLogger.warning(
+        'Ignoring a broadcast ${event.name} event whose session is not the '
+        'persisted one',
+      );
+      return;
+    }
+    final state = _authStateFor(event, session, fromBroadcast: true);
+    if (state == null) {
+      authLogger.warning(
+        'Ignoring a broadcast ${event.name} event that carries no session',
+      );
+      return;
+    }
+    _currentSession = session;
+    _emit(state, broadcast: false);
   }
 
   /// Closes the auth state streams, stops auto refresh, and fails every
@@ -2741,11 +2779,21 @@ class AuthClient {
       );
       return;
     }
-    if (broadcast && state is! AuthInitialSession) {
-      _broadcastChannel?.postMessage({
+    final channel = _broadcastChannel;
+    if (broadcast && channel != null && state is! AuthInitialSession) {
+      final message = {
         'event': state.event.value,
         'session': state.session?.toJson(),
-      });
+      };
+      // The other tabs check the session against the storage, so it is
+      // posted once the session has been written there.
+      unawaited(
+        _storageWrites.then((_) {
+          if (!_isDisposed) {
+            channel.postMessage(message);
+          }
+        }),
+      );
     }
     authLogger.finest(
       'onAuthStateChange: ${state.event.name} '
