@@ -161,6 +161,62 @@ void main() {
       expect(pkce.redirectType, implicit.redirectType);
     });
 
+    for (final (redirectType, startFlow) in [
+      (
+        AuthRedirectType.signIn,
+        (AuthClient auth) =>
+            auth.getOAuthSignInUrl(provider: OAuthProvider.google),
+      ),
+      (
+        AuthRedirectType.passwordRecovery,
+        (AuthClient auth) => auth.resetPasswordForEmail('fake1@email.com'),
+      ),
+    ]) {
+      test(
+        'returns a PKCE ${redirectType.name} session without storing it',
+        () async {
+          final httpClient = MockSupabaseHttpClient()
+            ..stub({}, path: '/recover')
+            ..stubSignIn();
+          final pkceClient = AuthClient(
+            url: 'https://example.supabase.co/auth/v1',
+            httpClient: httpClient,
+            asyncStorage: TestAsyncStorage(),
+            autoRefreshToken: false,
+          );
+          addTearDown(pkceClient.dispose);
+          final events = <AuthChangeEvent>[];
+          final subscription = pkceClient.onAuthStateChange.listen(
+            (state) => events.add(state.event),
+          );
+          addTearDown(subscription.cancel);
+          await startFlow(pkceClient);
+          final url = Uri.parse('http://localhost/callback?code=auth-code');
+
+          final response = await pkceClient.getSessionFromUrl(
+            url,
+            storeSession: false,
+          );
+          await pumpEventQueue();
+
+          expect(response.redirectType, redirectType);
+          expect(response.session.user.id, testUserJson()['id']);
+          expect(pkceClient.currentSession, isNull);
+          expect(events, [AuthChangeEvent.initialSession]);
+          await expectLater(
+            pkceClient.getSessionFromUrl(url),
+            throwsA(
+              isA<AuthException>().having(
+                (e) => e.message,
+                'message',
+                'Code verifier could not be found in local storage.',
+              ),
+            ),
+          );
+        },
+      );
+    }
+
     for (final url in [
       'http://localhost/callback?code=%FF',
       'http://localhost/callback#access_token=my_access_token&state=%FF',
