@@ -219,11 +219,7 @@ supabase stop
 
 ## Contributing
 
-- Fork the repo on [GitHub](https://github.com/supabase/supabase-flutter)
-- Clone the project to your own machine
-- Commit changes to your own branch
-- Push your work back up to your fork
-- Submit a Pull request so that we can review your changes and merge
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
