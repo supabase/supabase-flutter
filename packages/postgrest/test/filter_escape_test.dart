@@ -13,6 +13,19 @@ void main() {
     client = PostgrestClient('http://localhost:3000', httpClient: httpClient);
   });
 
+  // PostgREST reads `in.("")` as `in.()`: no row is in it, every row is not
+  test('repeats a lone empty string in a list filter', () async {
+    await client.from('t').select().inFilter('a', ['']);
+    await client.from('t').select().notInFilter('a', ['']);
+    await client.from('t').select().not('a', 'in', ['']);
+    await client.from('t').select().inFilter('a', ['', 'x']);
+
+    expect(
+      [for (final request in httpClient.requests) request.queryParameters['a']],
+      ['in.("","")', 'not.in.("","")', 'not.in.("","")', 'in.("","x")'],
+    );
+  });
+
   test('escapes double quotes and backslashes in list filter values', () async {
     await client.from('t').select().inFilter('name', [r'a"b\c']);
 

@@ -250,14 +250,16 @@ String _cleanFilterList(List<dynamic> filter) {
   // Escape `\` and `"` inside each element before quoting, otherwise a value
   // containing a double quote (e.g. `a"b`) produces a malformed PostgREST
   // filter like `in.("a"b")`. This matches PostgREST/PostgreSQL array quoting.
-  return filter
-      .map((s) {
-        final escaped = renderPostgrestQueryValue(
-          s,
-        ).replaceAll(r'\', r'\\').replaceAll('"', r'\"');
-        return '"$escaped"';
-      })
-      .join(',');
+  final elements = filter.map((s) {
+    final escaped = renderPostgrestQueryValue(
+      s,
+    ).replaceAll(r'\', r'\\').replaceAll('"', r'\"');
+    return '"$escaped"';
+  }).toList();
+  // PostgREST reads `("")` as the empty list `()`, so a list of only an
+  // empty string repeats it to match the rows that hold one.
+  if (elements case ['""']) return '"",""';
+  return elements.join(',');
 }
 
 /// An executable PostgREST request that resolves to [T] when awaited.

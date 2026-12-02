@@ -59,6 +59,16 @@ void main() {
       );
     });
 
+    test('repeats a lone empty string, which ("") would drop', () {
+      // PostgREST reads `in.("")` as `in.()`, which matches no row.
+      expect(rendered(Posts.content.inFilter([''])), 'content=in.("","")');
+      expect(
+        rendered(Posts.content.inFilter(['']).not()),
+        'content=not.in.("","")',
+      );
+      expect(rendered(Posts.content.inFilter(['', 'a'])), 'content=in.("",a)');
+    });
+
     test('negates as not.in', () {
       // There is no notIn; negation is the tree's job.
       expect(rendered(Posts.id.inFilter([1, 2]).not()), 'id=not.in.(1,2)');

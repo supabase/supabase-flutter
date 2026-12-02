@@ -285,9 +285,13 @@ base class _Comparison<Row> extends _FilterNode<Row> {
   /// The operand as sent at top level.
   String get operand {
     if (operator == PostgrestFilterOperator.inFilter) {
-      final members = (value! as List<Object?>).map(
-        (member) => _escapeFilterValue(_render(member)),
-      );
+      final members = [
+        for (final member in value! as List<Object?>)
+          _escapeFilterValue(_render(member)),
+      ];
+      // PostgREST reads `("")` as the empty list `()`, so a list of only an
+      // empty string repeats it to match the rows that hold one.
+      if (members case ['""']) return '("","")';
       return '(${members.join(',')})';
     }
     return _render(value);
