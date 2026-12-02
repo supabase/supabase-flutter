@@ -34,8 +34,8 @@ extension SendWith on BaseRequest {
 /// Reading and logging a map of HTTP headers.
 ///
 /// [BaseRequest.headers] already compares its keys case insensitively, so
-/// [header] and [mediaType] are only needed for [BaseResponse.headers], which
-/// is a plain map.
+/// [header] and [mediaType] are only needed for plain maps, such as
+/// [BaseResponse.headers] and the headers a caller passes to a client.
 extension HeaderMap on Map<String, String> {
   /// The value of the [name] header, matched case insensitively.
   ///

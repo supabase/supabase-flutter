@@ -545,7 +545,7 @@ class SupabaseClient {
       reconnectAfter: options.reconnectAfter,
       customAccessToken: () async =>
           await _getAccessToken() ??
-          _headers[HttpHeader.authorization]?.split(' ').last,
+          _headers.header(HttpHeader.authorization)?.split(' ').last,
       transport: options.transport,
       disconnectOnEmptyChannelsAfter: options.disconnectOnEmptyChannelsAfter,
       encode: options.encode,

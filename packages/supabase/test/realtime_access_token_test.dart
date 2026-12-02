@@ -273,17 +273,16 @@ void main() {
       expect(httpClient.requestsTo('/auth/v1/token'), isEmpty);
     });
 
-    test(
-      'keeps the JWT of an Authorization header without a session',
-      () async {
-        createClient(headers: {'Authorization': 'Bearer header-jwt'});
+    for (final name in ['Authorization', 'authorization']) {
+      test('keeps the JWT of an $name header without a session', () async {
+        createClient(headers: {name: 'Bearer header-jwt'});
         await subscribe();
 
         await nextHeartbeat();
 
         expect(await realtimeToken(), 'header-jwt');
         expect(joinTokens().last, 'header-jwt');
-      },
-    );
+      });
+    }
   });
 }
