@@ -1,0 +1,100 @@
+import 'package:supabase_auth/supabase_auth.dart';
+import 'package:test/test.dart';
+
+import 'utils.dart';
+
+/// Two clients that persist to the same storage, such as one in a background
+/// isolate, share the refresh token. A client whose session another one has
+/// refreshed since refreshes with the persisted refresh token, not its old
+/// one, which the server treats as reuse once it is two rotations behind.
+void main() {
+  const authUrl = 'http://localhost:9999';
+  const initialRefreshToken = 'tDoDnvj5MKLuZOQ65KyVfQ';
+
+  late TestAsyncStorage storage;
+  late MockSupabaseHttpClient httpA;
+  late MockSupabaseHttpClient httpB;
+  late AuthClient a;
+  late AuthClient b;
+  late List<AuthChangeEvent> events;
+
+  AuthClient createClient(MockSupabaseHttpClient httpClient) {
+    final client = AuthClient(
+      url: authUrl,
+      httpClient: httpClient,
+      asyncStorage: storage,
+      persistSession: true,
+      autoRefreshToken: false,
+    );
+    addTearDown(client.dispose);
+    return client;
+  }
+
+  Map<String, dynamic> refreshed(String refreshToken) {
+    final expiresAt = DateTime.now().add(const Duration(hours: 1));
+    return testSessionResponseJson(
+      accessToken: unsignedTestJwt({
+        'exp': expiresAt.millisecondsSinceEpoch ~/ 1000,
+        'sub': testUserId,
+      }),
+      refreshToken: refreshToken,
+    );
+  }
+
+  setUp(() async {
+    storage = TestAsyncStorage();
+    httpA = MockSupabaseHttpClient();
+    httpB = MockSupabaseHttpClient();
+    a = createClient(httpA);
+    await a.initialized;
+    await signInTestUser(
+      a,
+      expiresAt: DateTime.now().add(const Duration(seconds: 20)),
+    );
+    await pumpEventQueue();
+
+    b = createClient(httpB);
+    await b.initialized;
+    events = [];
+    b.onAuthStateChange.listen((state) => events.add(state.event));
+    await pumpEventQueue();
+    events.clear();
+  });
+
+  test('refreshes with the token another client persisted', () async {
+    for (final token in ['r1', 'r2']) {
+      httpA.stub(
+        refreshed(token),
+        method: HttpMethod.post,
+        path: '/token',
+        times: 1,
+      );
+      await a.refreshSession();
+    }
+    await pumpEventQueue();
+    httpB.stub(refreshed('r3'), method: HttpMethod.post, path: '/token');
+
+    final session = await b.getSession();
+    await pumpEventQueue();
+
+    final requests = httpB.requestsTo('/token', method: HttpMethod.post);
+    expect(requests.single.jsonBody, {'refresh_token': 'r2'});
+    expect(session?.refreshToken, 'r3');
+    expect(events, isNot(contains(AuthChangeEvent.signedOut)));
+    expect(
+      await storage.getItem(defaultPersistSessionKey(authUrl)),
+      contains('"refresh_token":"r3"'),
+    );
+  });
+
+  test('keeps its own token when another user is persisted', () async {
+    await signInTestUser(a, userId: '11111111-1111-1111-1111-111111111111');
+    await pumpEventQueue();
+    httpB.stub(refreshed('r1'), method: HttpMethod.post, path: '/token');
+
+    await b.getSession();
+
+    final requests = httpB.requestsTo('/token', method: HttpMethod.post);
+    expect(requests.single.jsonBody, {'refresh_token': initialRefreshToken});
+  });
+}
