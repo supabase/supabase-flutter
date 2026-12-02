@@ -788,7 +788,7 @@ void main() {
     );
 
     test(
-      'signs out as asked and throws when the refresh token was rejected',
+      'signs out as expired and throws when the refresh token was rejected',
       () async {
         await restoreExpiredSession();
         stubRejectedRefresh();
@@ -801,7 +801,7 @@ void main() {
 
         expect(client.currentSession, isNull);
         expect(events, [AuthChangeEvent.signedOut]);
-        expect(signOutReasons, [SignOutReason.userInitiated]);
+        expect(signOutReasons, [SignOutReason.sessionExpired]);
         expect(httpClient.requestsTo('/auth/v1/logout'), isEmpty);
       },
     );

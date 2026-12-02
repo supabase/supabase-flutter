@@ -1386,8 +1386,9 @@ devices stayed signed in, and the token needed to retry was gone.
   an expired access token. When that fails, including when the access token has expired and cannot
   be refreshed, `signOut()` throws and the session is kept, so you can retry. When the server rejects
   the refresh token, nothing is left to revoke the other sessions with, so the device is signed out
-  with `SignOutReason.userInitiated` and `signOut()` throws an `AuthSessionsNotRevokedException`.
-  Sign in again to revoke them.
+  and `signOut()` throws an `AuthSessionsNotRevokedException`. Sign in again to revoke them. The
+  reason is `SignOutReason.userInitiated` with `SignOutScope.global`, and
+  `SignOutReason.sessionExpired` with `SignOutScope.others`, which did not ask to end this session.
   `SignOutScope.global` signs out on the device once the server has revoked the sessions.
 
 Since the session is gone from the device as soon as `signOut()` is called, you can navigate away
