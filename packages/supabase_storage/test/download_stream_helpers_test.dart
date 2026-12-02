@@ -167,15 +167,22 @@ void main() {
       expect(directory.listSync().length, 1);
     });
 
-    test('does not create a missing directory', () async {
-      await expectLater(
-        chunks([
-          [1],
-        ]).writeToFile('${directory.path}/missing/file.bin'),
-        throwsA(isA<FileSystemException>()),
-      );
+    test(
+      'does not create a missing directory and cancels the stream',
+      () async {
+        var cancelled = false;
+        final controller = StreamController<Uint8List>(
+          onCancel: () => cancelled = true,
+        );
 
-      expect(directory.listSync(), isEmpty);
-    });
+        await expectLater(
+          controller.stream.writeToFile('${directory.path}/missing/file.bin'),
+          throwsA(isA<FileSystemException>()),
+        );
+
+        expect(cancelled, isTrue);
+        expect(directory.listSync(), isEmpty);
+      },
+    );
   });
 }

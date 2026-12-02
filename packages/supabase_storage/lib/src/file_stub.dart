@@ -10,6 +10,7 @@ typedef File = dynamic;
 Future<void> writeStreamAtomically(
   Stream<Uint8List> bytes,
   String destination,
-) {
+) async {
+  await bytes.listen(null).cancel();
   throw UnsupportedError('Writing a download to a file needs dart:io.');
 }
