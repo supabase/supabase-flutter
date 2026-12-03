@@ -1,6 +1,8 @@
 // The typed table access API under test is annotated @experimental.
 // ignore_for_file: experimental_member_use
 
+import 'dart:async';
+
 import 'package:supabase/supabase.dart';
 import 'package:supabase_test/supabase_test.dart';
 import 'package:test/test.dart';
@@ -92,6 +94,48 @@ void main() {
       {'id': 1, 'priority': 5},
       {'id': 2, 'priority': 1},
     ]);
+  });
+
+  test('an ordered stream refills its limit when a row is deleted', () async {
+    httpClient.stubTable(
+      'todos',
+      rows: [
+        {'id': 1, 'priority': 1},
+      ],
+    );
+    final snapshots = <SupabaseStreamEvent>[];
+    final refilled = Completer<SupabaseStreamEvent>();
+    final subscription = supabase
+        .from('todos')
+        .stream(primaryKey: ['id'])
+        .order('priority', ascending: true)
+        .limit(1)
+        .listen((rows) {
+          snapshots.add(rows);
+          if (snapshots.length == 3) refilled.complete(rows);
+        });
+    addTearDown(subscription.cancel);
+    await waitFor(
+      () => realtime.joinedTopics.isNotEmpty && snapshots.isNotEmpty,
+    );
+    expect(snapshots.last.single['id'], 1);
+
+    httpClient.stubTable(
+      'todos',
+      rows: [
+        {'id': 2, 'priority': 2},
+      ],
+    );
+    realtime.emitPostgresChange(
+      table: 'todos',
+      event: PostgresChangeEvent.delete,
+      oldRecord: {'id': 1},
+    );
+
+    expect(await refilled.future.timeout(Duration(seconds: 5)), [
+      {'id': 2, 'priority': 2},
+    ]);
+    expect(snapshots[1], isEmpty);
   });
 
   test('booleans sort false before true', () async {

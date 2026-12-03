@@ -604,6 +604,28 @@ void main() {
         ]),
       );
     });
+
+    test('a deletion refills the ordered result limit', () async {
+      await _insertUsers([
+        (username: 'refill_first', status: 'ONLINE'),
+        (username: 'refill_second', status: 'ONLINE'),
+      ]);
+      await _expectSnapshots(
+        stream: _supabase
+            .from('users')
+            .stream(primaryKey: ['username'])
+            .like('username', 'refill_%')
+            .order('username', ascending: true)
+            .limit(1),
+        expectedSnapshots: [
+          {'refill_first'},
+          <String>{},
+          {'refill_second'},
+        ],
+        mutate: () =>
+            _supabase.from('users').delete().eq('username', 'refill_first'),
+      );
+    });
   });
 }
 

@@ -363,8 +363,12 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
       pendingChanges.add(payload);
       return;
     }
+    final previousLength = _streamData.length;
     if (_hasSnapshot && _applyChange(payload)) {
       _addStream();
+      if (previousLength == _limit && _streamData.length < previousLength) {
+        _requestRefetch();
+      }
     }
   }
 
@@ -480,11 +484,13 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
     _failedFetches = 0;
     _hasSnapshot = true;
     _streamData = SupabaseStreamEvent.of(data);
+    final snapshotLength = _streamData.length;
     final pendingChanges = _pendingChanges ?? const [];
     _pendingChanges = null;
     pendingChanges.forEach(_applyChange);
     _addStream();
-    if (_refetchRequested) {
+    if (_refetchRequested ||
+        (snapshotLength == _limit && _streamData.length < snapshotLength)) {
       unawaited(_fetchSnapshot());
     }
   }
