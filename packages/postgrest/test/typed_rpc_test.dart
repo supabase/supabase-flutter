@@ -204,10 +204,7 @@ void main() {
       await client.rpc
           .rows(
             'search_books',
-            arguments: {
-              'query': 'dart',
-              'tags': ['a', 'b,c'],
-            },
+            arguments: {'query': 'dart'},
             rowFromJson: Book.new,
             get: true,
           )
@@ -216,7 +213,6 @@ void main() {
       expect(lastRequest().method, HttpMethod.get.value);
       expect(lastRequest().url.queryParameters, {
         'query': 'dart',
-        'tags': '{a,"b,c"}',
         'id': 'gt.1',
       });
     });
@@ -254,6 +250,22 @@ void main() {
       );
       expect(lastRequest().method, HttpMethod.post.value);
       expect(lastRequest().jsonBody, {'query': null});
+
+      await client.rpc
+          .rows(
+            'search_books',
+            arguments: {
+              'tags': ['a', 'b,c'],
+            },
+            rowFromJson: Book.new,
+            get: true,
+          )
+          .where(Books.id.gt(1));
+      expect(lastRequest().method, HttpMethod.post.value);
+      expect(lastRequest().jsonBody, {
+        'tags': ['a', 'b,c'],
+      });
+      expect(lastRequest().url.queryParameters, {'id': 'gt.1'});
 
       await client.rpc.rows(
         'search_books',

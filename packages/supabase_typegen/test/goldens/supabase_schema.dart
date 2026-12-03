@@ -2007,19 +2007,14 @@ extension DatabaseFunctions on PostgrestRpc {
   );
 
   /// Calls the `books_with_tags` function, which returns rows of `books`
-  /// filterable through `Books`. When [get] is set, it is called with a `GET`
-  /// request in read-only access mode, so that it is retried like a select. An
-  /// argument that starts like a filter, such as `eq.foo` keeps it a `POST`,
-  /// which is not retried.
+  /// filterable through `Books`.
   PostgrestTypedFilterBuilder<BooksRow, List<BooksRow>> booksWithTags({
     required List<String> tags,
-    bool get = false,
   }) => rows(
     'books_with_tags',
     arguments: {'tags': tags},
     rowFromJson: BooksRow.new,
     schema: 'public',
-    get: get,
   );
 
   /// Calls the `count_books` function. When [get] is set, it is called with a

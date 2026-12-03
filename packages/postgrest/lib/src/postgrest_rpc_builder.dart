@@ -32,14 +32,16 @@ class PostgrestRpcBuilder {
   /// When [get] is set to `true`, [params] must be a [Map] or `null`, and the
   /// function is called with a `GET` request in read-only access mode, with
   /// [params] as query parameters. A call with an argument PostgREST would
-  /// read as an option of the request, such as `limit`, a `null` value, or a
-  /// value it would read as a filter, such as `eq.foo`, is sent as a `POST`
-  /// instead, which is neither read-only nor retried.
+  /// read as an option of the request, such as `limit`, a `null` value, a
+  /// list or map value, or a value it would read as a filter, such as
+  /// `eq.foo` or `not.available`, is sent as a `POST` instead, which is
+  /// neither read-only nor retried.
   PostgrestFilterBuilder<T> rpc<T>([
     Object? params,
     bool get = false,
   ]) {
-    final query = get && postgrestArgumentsFitQuery(params);
+    final query =
+        get && postgrestArgumentsFitQuery(params) && !_hasJsonValue(params);
     return _filterBuilder(
       _config.copyWith(
         method: query ? HttpMethod.get : HttpMethod.post,
@@ -51,6 +53,15 @@ class PostgrestRpcBuilder {
   }
 }
 
+/// Whether one of [params] is a JSON array or object. A query parameter
+/// carries it as text whose form depends on the parameter's type, `{1,2}` for
+/// an `int[]` and `[1,2]` for a `jsonb`, while a `POST` body suits both.
+bool _hasJsonValue(Object? params) =>
+    params is Map &&
+    params.values.any(
+      (value) => value is Map || (value is List && value is! Uint8List),
+    );
+
 /// [arguments] with each value that JSON cannot carry, such as a [DateTime],
 /// rendered the way [_appendArguments] renders it, for a read-only call sent
 /// as a `POST`.
@@ -58,6 +69,7 @@ Map<Object?, Object?> _jsonArguments(Map<Object?, Object?> arguments) =>
     arguments.map((name, value) => MapEntry(name, _jsonArgument(value)));
 
 Object? _jsonArgument(Object? value) => switch (value) {
+  double(isFinite: false) => renderPostgrestQueryValue(value),
   null || String() || num() || bool() || Map() => value,
   Uint8List() => renderPostgrestQueryValue(value),
   List() => value.map(_jsonArgument).toList(),
