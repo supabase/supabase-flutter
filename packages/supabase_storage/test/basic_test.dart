@@ -537,6 +537,49 @@ void main() {
       expect(request.headers['x-upsert'], 'true');
     });
 
+    test(
+      'createSignedUploadUrl reads the token for a key with # or ?',
+      () async {
+        // The server puts the raw key into the URL it returns.
+        customHttpClient.stub({
+          'url': '/object/upload/sign/public/Invoice #12?.pdf?token=xyz',
+        });
+
+        final response = await client
+            .from('public')
+            .createSignedUploadUrl('Invoice #12?.pdf');
+
+        expect(response.token, 'xyz');
+        expect(
+          response.signedUrl,
+          endsWith(
+            '/object/upload/sign/public/Invoice%20%2312%3F.pdf?token=xyz',
+          ),
+        );
+      },
+    );
+
+    test('createSignedUrls encodes # and ? in the returned URLs', () async {
+      // The server puts the raw key into the URLs it returns.
+      customHttpClient.stub([
+        {
+          'path': 'Invoice #12?.pdf',
+          'signedURL': '/object/sign/public/Invoice #12?.pdf?token=abc',
+        },
+      ]);
+
+      final results = await client.from('public').createSignedUrls([
+        'Invoice #12?.pdf',
+      ], 60);
+
+      final success = results.single as SignedUrlSuccess;
+      expect(
+        success.signedUrl,
+        endsWith('/object/sign/public/Invoice %2312%3F.pdf?token=abc'),
+      );
+      expect(Uri.parse(success.signedUrl).queryParameters['token'], 'abc');
+    });
+
     test('list posts options and parses the result', () async {
       customHttpClient.stub({
         'hasNext': true,

@@ -75,6 +75,19 @@ class StorageFileApi {
     return '$_encodedBucketId/$encodedPath';
   }
 
+  /// The server puts the object key into the signed URLs it returns without
+  /// encoding it, so a `#` or `?` in the key would end the path and cut off
+  /// the `token` query parameter.
+  String _encodeSignedUrlPath(String signedUrl) {
+    final queryStart = signedUrl.lastIndexOf('?token=');
+    if (queryStart == -1) return signedUrl;
+    final path = signedUrl
+        .substring(0, queryStart)
+        .replaceAll('#', '%23')
+        .replaceAll('?', '%3F');
+    return '$path${signedUrl.substring(queryStart)}';
+  }
+
   late final String _encodedBucketId = encodePathSegment(
     '$bucketId',
     name: 'bucketId',
@@ -541,7 +554,9 @@ class StorageFileApi {
       }),
     );
 
-    final signedUrl = Uri.parse('$url${data['url']}');
+    final signedUrl = Uri.parse(
+      '$url${_encodeSignedUrlPath('${data['url']}')}',
+    );
 
     final token = signedUrl.queryParameters['token'];
 
@@ -856,7 +871,7 @@ class StorageFileApi {
         return SignedUrlSuccess(
           path: path,
           signedUrl: _withUrlOptions(
-            '$url$signedUrlPath',
+            '$url${_encodeSignedUrlPath(signedUrlPath)}',
             download: download,
             cacheNonce: cacheNonce,
           ),
