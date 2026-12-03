@@ -390,6 +390,19 @@ void main() {
       ('a null value', {'name_param': null}),
       ('a value that reads as a filter', {'name_param': 'eq.supabot'}),
       ('a value that reads as a negated filter', {'ids': 'not.in.(1)'}),
+      ('a value that starts with not.', {'status': 'not.available'}),
+      (
+        'a list value',
+        {
+          'ids': [1, 2],
+        },
+      ),
+      (
+        'a map value',
+        {
+          'filter': {'tag': 'dart'},
+        },
+      ),
     ]) {
       test('sends $description as a POST body', () async {
         await client.rpc('search', params: params, get: true);
@@ -401,6 +414,20 @@ void main() {
         expect(request.jsonBody, params);
       });
     }
+
+    test('sends a bytes value as a query parameter', () async {
+      await client.rpc(
+        'search',
+        params: {
+          'cover': Uint8List.fromList([1, 2]),
+        },
+        get: true,
+      );
+
+      final request = httpClient.requests.single;
+      expect(request.method, 'GET');
+      expect(request.queryParameters, {'cover': r'\x0102'});
+    });
 
     test('renders values JSON cannot carry the way a GET does', () async {
       await client.rpc(
@@ -436,6 +463,22 @@ void main() {
       expect(request.method, 'POST');
       expect(request.queryParameters, {'select': 'id', 'id': 'eq.1'});
       expect(request.jsonBody, {'limit': 5});
+    });
+
+    test('head() sends a list argument as an array literal', () async {
+      await client
+          .rpc(
+            'search',
+            params: {
+              'ids': [1, 2],
+            },
+            get: true,
+          )
+          .head();
+
+      final request = httpClient.requests.single;
+      expect(request.method, 'HEAD');
+      expect(request.queryParameters, {'ids': '{1,2}'});
     });
 
     test('head() still rejects arguments that do not fit a query', () {

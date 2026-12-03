@@ -468,7 +468,7 @@ String renderPostgrestQueryValue(Object? value) => _renderFilterValue(value);
 /// they are sent as query parameters. It does not when a name is an option
 /// of the request, `limit`, or an embed path, when a value is `null`, which
 /// a query parameter can only carry as the text `null`, or when a value
-/// starts like a filter, `eq.foo` or `not.in.(1)`, which it applies to the
+/// starts with `not.` or like a filter, `eq.foo`, which it applies to the
 /// result instead.
 @internal
 bool postgrestArgumentsFitQuery(Object? arguments) =>
@@ -508,8 +508,8 @@ const _reservedQueryParameters = {
 };
 
 final _filterSyntax = RegExp(
-  r'^(not\.)?(eq|gte?|lte?|neq|i?like|i?match|cs|cd|ov|sl|sr|nx[lr]|adj|'
-  r'in|is|isdistinct|(pl|ph|w)?fts)(\([^)]*\))?\.',
+  r'^(not|(eq|gte?|lte?|neq|i?like|i?match|cs|cd|ov|sl|sr|nx[lr]|adj|in|is|'
+  r'isdistinct|(pl|ph|w)?fts)(\([^)]*\))?)\.',
 );
 
 /// `{a,b}`, the array literal the array operators and an array-typed

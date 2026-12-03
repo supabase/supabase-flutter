@@ -204,10 +204,7 @@ void main() {
       await client.rpc
           .rows(
             'search_books',
-            arguments: {
-              'query': 'dart',
-              'tags': ['a', 'b,c'],
-            },
+            arguments: {'query': 'dart'},
             rowFromJson: Book.new,
             get: true,
           )
@@ -216,7 +213,6 @@ void main() {
       expect(lastRequest().method, HttpMethod.get.value);
       expect(lastRequest().url.queryParameters, {
         'query': 'dart',
-        'tags': '{a,"b,c"}',
         'id': 'gt.1',
       });
     });

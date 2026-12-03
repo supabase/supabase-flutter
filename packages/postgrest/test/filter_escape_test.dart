@@ -176,22 +176,26 @@ void main() {
       expect(httpClient.requests.last.url.query, 'q=&limit=1');
     });
 
+    // A list or map argument makes rpc(get: true) a POST, while head() still
+    // sends it as a query parameter.
     test('encodes array elements as a Postgres array literal', () async {
-      await client.rpc<void>(
-        'f',
-        params: {
-          'tags': [
-            'Paris, France',
-            'Oslo',
-            'NULL',
-            '',
-            'a"b',
-            null,
-            ['x', 'y'],
-          ],
-        },
-        get: true,
-      );
+      await client
+          .rpc<void>(
+            'f',
+            params: {
+              'tags': [
+                'Paris, France',
+                'Oslo',
+                'NULL',
+                '',
+                'a"b',
+                null,
+                ['x', 'y'],
+              ],
+            },
+            get: true,
+          )
+          .head();
 
       expect(
         httpClient.requests.last.queryParameters['tags'],
@@ -200,25 +204,29 @@ void main() {
     });
 
     test('encodes a map as JSON', () async {
-      await client.rpc<void>(
-        'f',
-        params: {
-          'object': {'a': 1},
-        },
-        get: true,
-      );
+      await client
+          .rpc<void>(
+            'f',
+            params: {
+              'object': {'a': 1},
+            },
+            get: true,
+          )
+          .head();
 
       expect(httpClient.requests.last.queryParameters['object'], '{"a":1}');
     });
 
     test('sends numeric arrays unquoted', () async {
-      await client.rpc<void>(
-        'f',
-        params: {
-          'numbers': [37, 420, 64],
-        },
-        get: true,
-      );
+      await client
+          .rpc<void>(
+            'f',
+            params: {
+              'numbers': [37, 420, 64],
+            },
+            get: true,
+          )
+          .head();
 
       expect(
         httpClient.requests.last.queryParameters['numbers'],
