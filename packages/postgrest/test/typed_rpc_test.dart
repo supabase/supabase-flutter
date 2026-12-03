@@ -221,7 +221,12 @@ void main() {
         'carry as a post request', () async {
       httpClient.stub(bookRows);
 
-      for (final query in ['eq.dart', 'not.in.(a)', 'fts(english).dart']) {
+      for (final query in [
+        'eq.dart',
+        'not.in.(a)',
+        'not.available',
+        'fts(english).dart',
+      ]) {
         await client.rpc.rows(
           'search_books',
           arguments: {'query': query},
@@ -274,6 +279,16 @@ void main() {
         get: true,
       );
       expect(lastRequest().method, HttpMethod.get.value);
+
+      for (final query in ['wfts(english', 'fts(x)y', 'nothing.new']) {
+        await client.rpc.rows(
+          'search_books',
+          arguments: {'query': query},
+          rowFromJson: Book.new,
+          get: true,
+        );
+        expect(lastRequest().method, HttpMethod.get.value);
+      }
     });
 
     test('retries a read-only call', () async {
