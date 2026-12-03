@@ -36,6 +36,11 @@ class PostgrestRpcBuilder {
   /// list or map value, or a value it would read as a filter, such as
   /// `eq.foo` or `not.available`, is sent as a `POST` instead, which is
   /// neither read-only nor retried.
+  ///
+  /// JSON has no `NaN` or infinity, so a non-finite [double] in [params] is
+  /// sent as the text `NaN`, `Infinity` or `-Infinity`. A numeric argument
+  /// reads it back as the number, while a `json` or `jsonb` argument holds it
+  /// as a string.
   PostgrestFilterBuilder<T> rpc<T>([
     Object? params,
     bool get = false,
@@ -67,13 +72,22 @@ bool _hasJsonValue(Object? params) =>
 
 /// [value] with each `NaN` or infinite [double] in it, at any depth, replaced
 /// by the text Postgres reads it from, `NaN`, `Infinity` or `-Infinity`,
-/// since JSON cannot carry them.
-Object? _nonFiniteNumbersAsText(Object? value) => switch (value) {
+/// since JSON cannot carry them. [value] itself when it holds none.
+Object? _nonFiniteNumbersAsText(Object? value) =>
+    _hasNonFiniteNumber(value) ? _withNonFiniteNumbersAsText(value) : value;
+
+bool _hasNonFiniteNumber(Object? value) => switch (value) {
+  double(isFinite: false) => true,
+  Map() => value.values.any(_hasNonFiniteNumber),
+  List() when value is! Uint8List => value.any(_hasNonFiniteNumber),
+  _ => false,
+};
+
+Object? _withNonFiniteNumbersAsText(Object? value) => switch (value) {
   double(isFinite: false) => value.toString(),
   Map() => value.map(
     (key, item) => MapEntry(key, _nonFiniteNumbersAsText(item)),
   ),
-  Uint8List() => value,
   List() => value.map(_nonFiniteNumbersAsText).toList(),
   _ => value,
 };
