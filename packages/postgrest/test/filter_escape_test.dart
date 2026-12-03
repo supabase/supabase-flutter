@@ -169,6 +169,13 @@ void main() {
   group('rpc with get', () {
     setUp(() => httpClient.stub(null, path: '/rpc/f'));
 
+    // PostgREST drops a bare `q`, so the function would never get the argument
+    test('sends an empty string argument as key=', () async {
+      await client.rpc<void>('f', params: {'q': ''}, get: true).limit(1);
+
+      expect(httpClient.requests.last.url.query, 'q=&limit=1');
+    });
+
     test('encodes array elements as a Postgres array literal', () async {
       await client.rpc<void>(
         'f',

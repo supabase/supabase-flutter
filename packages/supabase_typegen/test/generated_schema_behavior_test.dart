@@ -396,20 +396,20 @@ void main() {
         .insert(
           hostile.MapInsert(
             list: 1,
-            dateTime: PostgresTimestamp.now,
+            dateTime: PostgresTimestamp.serverTime,
             pages: const PostgresRange.closedOpen(1, 10),
             shift: PostgresRange.closedOpen(
               DateTime(2026, 7, 23, 9),
               DateTime(2026, 7, 23, 17),
             ),
-            since: PostgresDate.now,
-            opensAt: PostgresTime.now,
-            closesAt: PostgresTime.now,
+            since: PostgresDate.serverTime,
+            opensAt: PostgresTime.serverTime,
+            closesAt: PostgresTime.serverTime,
           ),
         );
     await client
         .table(Books.table)
-        .update(BooksUpdate(createdAt: PostgresTimestamp.now))
+        .update(BooksUpdate(createdAt: PostgresTimestamp.serverTime))
         .where(Books.id.eq(1));
 
     final inserted = httpClient.requests.first.jsonBody as Map<String, dynamic>;

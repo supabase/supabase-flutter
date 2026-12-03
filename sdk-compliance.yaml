@@ -1816,9 +1816,9 @@ features:
   database.generated_types.server_time:
     status: implemented
     symbols:
-      - PostgresTimestamp.now
-      - PostgresDate.now
-      - PostgresTime.now
+      - PostgresTimestamp.serverTime
+      - PostgresDate.serverTime
+      - PostgresTime.serverTime
     supporting_symbols:
       - PostgresTimestamp
 

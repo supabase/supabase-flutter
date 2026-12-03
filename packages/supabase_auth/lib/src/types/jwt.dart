@@ -169,10 +169,13 @@ class GetClaimsOptions {
 class JWKSet {
   const JWKSet({required this.keys});
 
+  /// Throws a [FormatException] when [json] has no `keys` array, which a JWK
+  /// Set requires.
   factory JWKSet.fromJson(Map<String, dynamic> json) {
-    final keys =
-        json.listOf<Map<String, dynamic>>('keys')?.map(JWK.fromJson).toList() ??
-        [];
+    final keys = json
+        .requiredListOf<Map<String, dynamic>>('keys')
+        .map(JWK.fromJson)
+        .toList();
     return JWKSet(keys: keys);
   }
 

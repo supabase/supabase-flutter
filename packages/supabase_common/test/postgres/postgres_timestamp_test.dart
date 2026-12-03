@@ -37,8 +37,11 @@ void main() {
     });
 
     test('writes the server time as now', () {
-      expect(postgresTimestamp.encode(PostgresTimestamp.now), 'now');
-      expect(postgresTimestamp.encode(PostgresTimestamp.now.toUtc()), 'now');
+      expect(postgresTimestamp.encode(PostgresTimestamp.serverTime), 'now');
+      expect(
+        postgresTimestamp.encode(PostgresTimestamp.serverTime.toUtc()),
+        'now',
+      );
     });
 
     test('writes an epoch that is not the server time in ISO 8601', () {
