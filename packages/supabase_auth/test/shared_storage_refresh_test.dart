@@ -231,7 +231,7 @@ void main() {
     expect(sentRefreshToken(), initialRefreshToken);
   });
 
-  test('keeps its own token when disposed during the read', () async {
+  test('sends no request when disposed during the read', () async {
     await rotateOnA(['r1', 'r2']);
     final readGate = storage.readGate = Completer<void>();
     httpB.stub(sessionJson('r3'), method: HttpMethod.post, path: '/token');
@@ -243,7 +243,7 @@ void main() {
     await expectLater(refresh, throwsA(isA<AuthException>()));
     await pumpEventQueue();
 
-    expect(sentRefreshToken(), initialRefreshToken);
+    expect(sentRefreshTokens(), isEmpty);
   });
 
   test('uses a persisted session that expires at the same time', () async {

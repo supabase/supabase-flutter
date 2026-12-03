@@ -2538,15 +2538,19 @@ class AuthClient {
   ///
   /// When the server rejects the persisted token, [refreshToken] is tried
   /// once, so the outcome is decided by the token this client holds.
+  ///
+  /// Sends no request once the client is disposed, since another client may
+  /// own the stored session by then.
   Future<Session> _refreshStoredSession(String refreshToken) async {
     final persistedToken = await _persistedRefreshToken(refreshToken);
+    if (_isDisposed) throw AuthException('Disposed');
     if (persistedToken == refreshToken) {
       return _refreshAccessToken(refreshToken);
     }
     try {
       return await _refreshAccessToken(persistedToken);
     } on AuthException catch (error) {
-      if (_isTransientRefreshFailure(error)) rethrow;
+      if (_isTransientRefreshFailure(error) || _isDisposed) rethrow;
       authLogger.fine(
         'The persisted refresh token was rejected, refreshing with the one '
         'this client holds',
