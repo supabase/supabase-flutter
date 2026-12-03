@@ -615,18 +615,12 @@ extension type const BookPricesRow(Map<String, dynamic> _json)
     implements Object {
   num? get discountedPrice => switch (_json['discounted_price']) {
     null => null,
-    final Object value => switch (value) {
-      final num number => number,
-      final other => num.parse(other as String),
-    },
+    final Object value => _numFromJson(value),
   };
   int get id => _json['id'] as int;
   num? get price => switch (_json['price']) {
     null => null,
-    final Object value => switch (value) {
-      final num number => number,
-      final other => num.parse(other as String),
-    },
+    final Object value => _numFromJson(value),
   };
   String get title => _json['title'] as String;
 
@@ -906,10 +900,7 @@ extension type const BooksRow(Map<String, dynamic> _json) implements Object {
   List<int>? get pageCounts => (_json['page_counts'] as List<dynamic>?)?.cast();
   num? get price => switch (_json['price']) {
     null => null,
-    final Object value => switch (value) {
-      final num number => number,
-      final other => num.parse(other as String),
-    },
+    final Object value => _numFromJson(value),
   };
   PostgresDate? get publishedOn => switch (_json['published_on']) {
     null => null,
@@ -917,10 +908,7 @@ extension type const BooksRow(Map<String, dynamic> _json) implements Object {
   };
   double? get rating => switch (_json['rating']) {
     null => null,
-    final Object value => switch (value) {
-      final num number => number.toDouble(),
-      final other => double.parse(other as String),
-    },
+    final Object value => _doubleFromJson(value),
   };
   List<String>? get tags => (_json['tags'] as List<dynamic>?)?.cast();
   String get title => _json['title'] as String;

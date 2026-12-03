@@ -271,12 +271,7 @@ extension type const PostgrestTableRow(Map<String, dynamic> _json)
     final Object value => String$.fromWire(value as String),
   };
   List<double> get samples => (_json['samples'] as List<dynamic>)
-      .map(
-        (element) => switch (element) {
-          final num number => number.toDouble(),
-          final other => double.parse(other as String),
-        },
-      )
+      .map((element) => _doubleFromJson(element))
       .toList();
   List<PostgresDate>? get days => (_json['days'] as List<dynamic>?)
       ?.map((element) => PostgresDate.parse(element as String))
@@ -1839,10 +1834,7 @@ class Map$ {
 extension type const CoreTypeNamesRow(Map<String, dynamic> _json)
     implements Object {
   int get num$ => _json['num'] as int;
-  num get int$ => switch (_json['int']) {
-    final num number => number,
-    final other => num.parse(other as String),
-  };
+  num get int$ => _numFromJson(_json['int']);
   bool get active => _json['active'] as bool;
 
   /// The row as decoded from the response.
@@ -3189,12 +3181,7 @@ class Class {
 /// A row returned by the `map` function.
 extension type const MapRow$(Map<String, dynamic> _json) implements Object {
   List<double>? get list => (_json['list'] as List<dynamic>?)
-      ?.map(
-        (element) => switch (element) {
-          final num number => number.toDouble(),
-          final other => double.parse(other as String),
-        },
-      )
+      ?.map((element) => _doubleFromJson(element))
       .toList();
 
   /// The row as decoded from the response.
@@ -3570,14 +3557,8 @@ double _doubleFromJson(Object json) => switch (json) {
   final other => double.parse(other as String),
 };
 
-List<double> _doubleListFromJson(Object json) => (json as List<dynamic>)
-    .map(
-      (element) => switch (element) {
-        final num number => number.toDouble(),
-        final other => double.parse(other as String),
-      },
-    )
-    .toList();
+List<double> _doubleListFromJson(Object json) =>
+    (json as List<dynamic>).map((element) => _doubleFromJson(element)).toList();
 
 List<double> _doubleListFromJson$(Object json) =>
     postgresVector.decode(json as String);

@@ -814,6 +814,7 @@ _PartialRowWriter _writeTable(
     names.rowType,
     memberNames,
     bindings,
+    decoders,
     docLine:
         'A row of the `${names.displayName}` table, as `select()` reads it '
         'with every column.',
@@ -952,7 +953,8 @@ void _writeRow(
   TableDescription table,
   String rowType,
   Map<String, String> memberNames,
-  Map<String, _Binding> bindings, {
+  Map<String, _Binding> bindings,
+  _DecoderRegistry decoders, {
   required String docLine,
 }) {
   _writeDocComment(buffer, docLine);
@@ -965,7 +967,7 @@ void _writeRow(
     _writeDocComment(buffer, column.comment, indent: '  ');
     buffer.writeln(
       '  ${_getterType(column, binding)} get ${memberNames[column.name]} => '
-      '${_readExpression(column, binding)};',
+      '${_readExpression(column, binding, decoders)};',
     );
   }
   buffer
@@ -1397,7 +1399,7 @@ class _DecoderRegistry {
   /// The name of the decoder for [binding], or `null` when the decoded JSON
   /// is the value and the column token needs none.
   String? claim(_Binding binding) {
-    final body = _decoderBody(binding, 'json');
+    final body = _decoderBody(binding, 'json', this);
     if (body == null) return null;
     return _names.putIfAbsent(
       (binding.dartType, body),
@@ -1468,15 +1470,28 @@ String _capitalized(String word) =>
 /// The expression converting [json], one decoded present JSON value bound to
 /// [binding], into its Dart type, or `null` when the decoded value is used
 /// as it is and the column token needs no decoder.
-String? _decoderBody(_Binding binding, String json) {
+String? _decoderBody(
+  _Binding binding,
+  String json,
+  _DecoderRegistry decoders,
+) {
+  // Postgres sends `NaN` and `Infinity` as JSON strings.
+  if (binding.kind == ColumnTypeKind.floating) {
+    return 'switch ($json) { final num number => number.toDouble(), '
+        'final other => double.parse(other as String) }';
+  }
+  if (binding.kind == ColumnTypeKind.numeric) {
+    return 'switch ($json) { final num number => number, '
+        'final other => num.parse(other as String) }';
+  }
   if (binding.kind == ColumnTypeKind.array) {
-    final conversion = _readConversion(binding.element!, 'element');
+    final conversion = _readConversion(binding.element!, 'element', decoders);
     final list = '($json as List<dynamic>)';
     return conversion == null
         ? '$list.cast()'
         : '$list.map((element) => $conversion).toList()';
   }
-  return _readConversion(binding, json);
+  return _readConversion(binding, json, decoders);
 }
 
 /// What decides the Dart type of a value: the type kinds and enum of a
@@ -1737,7 +1752,11 @@ String _getterType(ColumnDescription column, _Binding binding) {
   return column.isNullable ? '${binding.dartType}?' : binding.dartType;
 }
 
-String _readExpression(ColumnDescription column, _Binding binding) {
+String _readExpression(
+  ColumnDescription column,
+  _Binding binding,
+  _DecoderRegistry decoders,
+) {
   final access = "_json[${_stringLiteral(column.name)}]";
   final suffix = column.isNullable ? '?' : '';
   if (binding.kind == ColumnTypeKind.json && !binding.isJsonObject) {
@@ -1747,7 +1766,11 @@ String _readExpression(ColumnDescription column, _Binding binding) {
     // PostgREST encodes integral elements of floating point arrays as JSON
     // integers, so converted elements go through the same conversion as the
     // scalars instead of a lazy cast that would throw on access.
-    final conversion = _readConversion(binding.element!, 'element');
+    final conversion = _readConversion(
+      binding.element!,
+      'element',
+      decoders,
+    );
     final list = '($access as List<dynamic>$suffix)$suffix';
     return conversion == null
         ? '$list.cast()'
@@ -1756,6 +1779,7 @@ String _readExpression(ColumnDescription column, _Binding binding) {
   final conversion = _readConversion(
     binding,
     column.isNullable ? 'value' : access,
+    decoders,
   );
   if (conversion == null) return '$access as ${binding.dartType}$suffix';
   if (!column.isNullable) return conversion;
@@ -1769,16 +1793,12 @@ String _readExpression(ColumnDescription column, _Binding binding) {
 String? _readConversion(
   _Binding binding,
   String value,
+  _DecoderRegistry decoders,
 ) => switch (binding.kind) {
   ColumnTypeKind.json when binding.isJsonObject =>
     '${binding.dartType}.fromJson($value as Map<String, dynamic>)',
-  // Postgres sends `NaN` and `Infinity` as JSON strings.
-  ColumnTypeKind.floating =>
-    'switch ($value) { final num number => number.toDouble(), '
-        'final other => double.parse(other as String) }',
-  ColumnTypeKind.numeric =>
-    'switch ($value) { final num number => number, '
-        'final other => num.parse(other as String) }',
+  ColumnTypeKind.floating ||
+  ColumnTypeKind.numeric => '${decoders.claim(binding)}($value)',
   ColumnTypeKind.integerString => 'int.parse($value as String)',
   ColumnTypeKind.bigInteger => 'BigInt.parse($value as String)',
   ColumnTypeKind.timestamp || ColumnTypeKind.timestampWithTimeZone =>
@@ -2303,6 +2323,7 @@ void _writeResultRows(
     names.rowType,
     names.rowMembers,
     bindings,
+    decoders,
     docLine: 'A row returned by the `$displayName` function.',
   );
   _writeDocComment(

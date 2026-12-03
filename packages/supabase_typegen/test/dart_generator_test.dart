@@ -383,8 +383,7 @@ void main() {
       compact,
       contains(
         "List<double>_doubleListFromJson(Objectjson)=>(jsonasList<dynamic>)"
-        ".map((element)=>switch(element){finalnumnumber=>number.toDouble(),"
-        "finalother=>double.parse(otherasString),},).toList();",
+        ".map((element)=>_doubleFromJson(element)).toList();",
       ),
     );
     // A `List<String$>` enum array cannot take the `List<String>` helper.
@@ -1304,7 +1303,7 @@ void main() {
     final code = generateDartCode(hostileSchema);
 
     expect(code, contains("int get num\$ => _json['num'] as int;"));
-    expect(code, contains("num get int\$ => switch (_json['int'])"));
+    expect(code, contains("num get int\$ => _numFromJson(_json['int']);"));
     expect(code, contains('static const num\$ = PostgrestColumn<'));
     expect(code, contains('static const int\$ = PostgrestColumn<'));
     expect(code, contains('static const bool\$ = PostgrestComputedField<'));
@@ -1348,7 +1347,7 @@ void main() {
     );
 
     expect(code, contains('List<double> get samples'));
-    expect(code, contains('final num number => number.toDouble()'));
+    expect(code, contains('(element) => _doubleFromJson(element)'));
   });
 
   test('database comments cannot escape generated doc comments', () {
