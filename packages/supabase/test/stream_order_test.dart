@@ -237,6 +237,77 @@ void main() {
     },
   );
 
+  test('a failed refill keeps buffered deletions visible', () async {
+    httpClient.stubTable(
+      'todos',
+      rows: [
+        {'id': 1, 'priority': 1},
+      ],
+    );
+    final snapshots = <SupabaseStreamEvent>[];
+    final failed = Completer<Object>();
+    final subscription = supabase
+        .from('todos')
+        .stream(primaryKey: ['id'])
+        .order('priority', ascending: true)
+        .limit(1)
+        .listen(snapshots.add, onError: failed.complete);
+    addTearDown(subscription.cancel);
+    await waitFor(
+      () => realtime.joinedTopics.isNotEmpty && snapshots.isNotEmpty,
+    );
+
+    realtime.emitPostgresChange(
+      table: 'todos',
+      event: PostgresChangeEvent.insert,
+      newRecord: {'id': 4, 'priority': 4},
+    );
+    await waitFor(() => snapshots.length == 2);
+
+    final fetching = Completer<void>();
+    final failRefill = Completer<void>();
+    httpClient
+      ..stubTable(
+        'todos',
+        rows: [
+          {'id': 2, 'priority': 2},
+        ],
+      )
+      ..stubHandler(
+        (_) async {
+          fetching.complete();
+          await failRefill.future;
+          return jsonResponse({
+            'message': 'Temporary failure',
+          }, statusCode: 503);
+        },
+        path: '/rest/v1/todos',
+        times: 1,
+      );
+    realtime.emitPostgresChange(
+      table: 'todos',
+      event: PostgresChangeEvent.delete,
+      oldRecord: {'id': 1},
+    );
+    await fetching.future.timeout(const Duration(seconds: 5));
+    await waitFor(() => snapshots.last.single['id'] == 4);
+    realtime.emitPostgresChange(
+      table: 'todos',
+      event: PostgresChangeEvent.delete,
+      oldRecord: {'id': 4},
+    );
+    await Future<void>.delayed(Duration.zero);
+    failRefill.complete();
+
+    expect(
+      await failed.future.timeout(const Duration(seconds: 5)),
+      isA<PostgrestException>(),
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(snapshots.last, isEmpty);
+    await waitFor(() => snapshots.last.firstOrNull?['id'] == 2);
+  });
+
   test('booleans sort false before true', () async {
     httpClient.stubTable(
       'todos',
