@@ -1513,8 +1513,8 @@ class RealtimeChannel {
   /// Dispatches an incoming [type] event with [payload] to every matching
   /// binding registered through [onEvents].
   ///
-  /// A `system` event whose [messageJoinRef] belongs to an earlier join of
-  /// this topic is dropped.
+  /// A `system`, `presence_state` or `presence_diff` event whose
+  /// [messageJoinRef] belongs to an earlier join of this topic is dropped.
   @internal
   void trigger(
     String type, [
@@ -1524,7 +1524,11 @@ class RealtimeChannel {
   ]) {
     final typeLower = type.toLowerCase();
 
-    if (typeLower == 'system' &&
+    if (const {
+          'system',
+          'presence_state',
+          'presence_diff',
+        }.contains(typeLower) &&
         messageJoinRef != null &&
         messageJoinRef != joinRef) {
       return;

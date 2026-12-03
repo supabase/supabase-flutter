@@ -15,9 +15,15 @@ void main() {
     'metas': metas,
   };
 
-  void emit(String event, Map<String, dynamic> payload) => realtime.emit(
-    RealtimeMessage(topic: 'realtime:room', event: event, payload: payload),
-  );
+  void emit(String event, Map<String, dynamic> payload, {String? joinRef}) =>
+      realtime.emit(
+        RealtimeMessage(
+          topic: 'realtime:room',
+          event: event,
+          payload: payload,
+          joinRef: joinRef,
+        ),
+      );
 
   setUp(() async {
     realtime = MockRealtimeTransport();
@@ -119,6 +125,58 @@ void main() {
 
       expect(leaves, ['u1 a']);
       expect(channel.presenceState().single.presences, hasLength(1));
+    });
+  });
+
+  group('a message from an earlier join', () {
+    test('a state is not applied or reported', () async {
+      emit('presence_state', {
+        'u1': metas([
+          {'phx_ref': '1', 'name': 'a'},
+        ]),
+      }, joinRef: 'abandoned');
+      await pumpEventQueue();
+
+      expect(joins, isEmpty);
+      expect(channel.presenceState(), isEmpty);
+
+      emit('presence_state', {
+        'u2': metas([
+          {'phx_ref': '2', 'name': 'b'},
+        ]),
+      }, joinRef: channel.joinRef);
+      await pumpEventQueue();
+
+      expect(joins, ['u2 b']);
+      expect(leaves, isEmpty);
+    });
+
+    test('a diff is not applied or reported', () async {
+      emit('presence_state', {
+        'u1': metas([
+          {'phx_ref': '1', 'name': 'a'},
+        ]),
+      }, joinRef: channel.joinRef);
+      await pumpEventQueue();
+      joins.clear();
+
+      emit('presence_diff', {
+        'joins': {
+          'u2': metas([
+            {'phx_ref': '2', 'name': 'b'},
+          ]),
+        },
+        'leaves': {
+          'u1': metas([
+            {'phx_ref': '1'},
+          ]),
+        },
+      }, joinRef: 'abandoned');
+      await pumpEventQueue();
+
+      expect(joins, isEmpty);
+      expect(leaves, isEmpty);
+      expect(channel.presenceState().single.key, 'u1');
     });
   });
 }
