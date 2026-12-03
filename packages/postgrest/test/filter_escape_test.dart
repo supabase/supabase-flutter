@@ -176,8 +176,6 @@ void main() {
       expect(httpClient.requests.last.url.query, 'q=&limit=1');
     });
 
-    // A list or map argument makes rpc(get: true) a POST, while head() still
-    // sends it as a query parameter.
     test('encodes array elements as a Postgres array literal', () async {
       await client
           .rpc<void>(
