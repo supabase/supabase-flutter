@@ -91,21 +91,16 @@ class RealtimePresence {
 
       _joinRef = channel.joinRef;
 
-      _state = RealtimePresence.syncState(
+      // The state and its buffered diffs are one change, reported once.
+      var nextState = RealtimePresence.syncState(
         _state,
         jsonObject(newState, description: 'the presence state'),
-        onJoin,
-        onLeave,
       );
-
       for (final diff in _pendingDiffs) {
-        _state = RealtimePresence.syncDiff(
-          _state,
-          diff,
-          onJoin,
-          onLeave,
-        );
+        nextState = RealtimePresence.syncDiff(nextState, diff);
       }
+      _report(_state, nextState, onJoin, onLeave);
+      _state = nextState;
 
       _pendingDiffs = [];
 
@@ -262,10 +257,9 @@ class RealtimePresence {
   ]) {
     final joins = _transformState(diff.field<Map<String, dynamic>>('joins'));
     final leaves = _transformState(diff.field<Map<String, dynamic>>('leaves'));
-
-    onJoin ??= (_, _, _) => {};
-
-    onLeave ??= (_, _, _) => {};
+    final changedKeys = {...joins.keys, ...leaves.keys};
+    // The merge replaces the lists of these keys, it never edits them.
+    final before = {for (final key in changedKeys) key: ?state[key]};
 
     _map(joins, (key, newPresences) {
       final currentPresences = state[key] ?? [];
@@ -285,8 +279,6 @@ class RealtimePresence {
 
         state[key]!.insertAll(0, remainingPresences);
       }
-
-      onJoin!(key, currentPresences, newPresences);
     });
 
     _map(leaves, (key, leftPresences) {
@@ -306,16 +298,54 @@ class RealtimePresence {
           )
           .toList();
 
-      state[key] = currentPresences;
-
-      onLeave!(key, currentPresences, leftPresences);
-
       if (currentPresences.isEmpty) {
         state.remove(key);
+      } else {
+        state[key] = currentPresences;
       }
     });
 
+    _report(before, state, onJoin, onLeave, changedKeys);
     return state;
+  }
+
+  /// Reports the change from [before] to [after] by entry, a key and a
+  /// presence ref: every join, then every leave, carrying the payload that
+  /// [before] held. Only [keys] are compared, every key when it is null.
+  static void _report(
+    Map<String, List<Presence>> before,
+    Map<String, List<Presence>> after,
+    PresenceOnJoinCallback? onJoin,
+    PresenceOnLeaveCallback? onLeave, [
+    Set<String>? keys,
+  ]) {
+    keys ??= {...before.keys, ...after.keys};
+    for (final key in keys) {
+      final held = before[key];
+      final joined = _missing(after[key], held);
+      if (joined.isNotEmpty) {
+        onJoin?.call(key, held ?? <Presence>[], joined);
+      }
+    }
+    for (final key in keys) {
+      final remaining = after[key];
+      final left = _missing(before[key], remaining);
+      if (left.isNotEmpty) {
+        onLeave?.call(key, remaining ?? <Presence>[], left);
+      }
+    }
+  }
+
+  /// The [presences] whose presence ref is not in [from].
+  static List<Presence> _missing(
+    List<Presence>? presences,
+    List<Presence>? from,
+  ) {
+    if (presences == null) return [];
+    final refs = {...?from?.map((presence) => presence.presenceReference)};
+    return presences
+        .where((presence) => !refs.contains(presence.presenceReference))
+        .toList();
   }
 
   /// Returns the array of presences, with selected metadata.
