@@ -2981,7 +2981,9 @@ class AuthClient {
   /// and a token that arrives earlier is verified through the Auth server like
   /// [getUser]. A refetch that resolves the `kid` clears the wait. A token
   /// without an `alg`, or with one this client cannot verify, is verified
-  /// through the Auth server as well.
+  /// through the Auth server as well. A JWKS download that fails, or whose
+  /// body is not a JWK Set with a `keys` array, throws and leaves the cache
+  /// as it was.
   ///
   /// [jwt] An optional specific JWT you wish to verify, not the one you
   ///       can obtain from [currentSession].
@@ -2989,7 +2991,8 @@ class AuthClient {
   ///           behavior of this method.
   ///
   /// Returns a [GetClaimsResponse] containing the JWT claims, or throws an
-  /// [AuthException] on error.
+  /// [AuthException] on error, and a [FormatException] when the JWKS download
+  /// answers with a body that is not a JWK Set.
   Future<GetClaimsResponse> getClaims([
     String? jwt,
     GetClaimsOptions? options,
