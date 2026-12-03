@@ -467,9 +467,10 @@ String renderPostgrestQueryValue(Object? value) => _renderFilterValue(value);
 /// Whether PostgREST passes every one of [arguments] to the function when
 /// they are sent as query parameters. It does not when a name is an option
 /// of the request, `limit`, or an embed path, when a value is `null`, which
-/// a query parameter can only carry as the text `null`, or when a value
-/// starts with `not.` or like a filter, `eq.foo`, which it applies to the
-/// result instead.
+/// a query parameter can only carry as the text `null`, when a value is a
+/// list or a map, whose text depends on the parameter's type, `{1,2}` for an
+/// `int[]` and `[1,2]` for a `jsonb`, or when a value starts with `not.` or
+/// like a filter, `eq.foo`, which it applies to the result instead.
 @internal
 bool postgrestArgumentsFitQuery(Object? arguments) =>
     arguments is! Map ||
@@ -477,8 +478,13 @@ bool postgrestArgumentsFitQuery(Object? arguments) =>
       (argument) =>
           !_reservedQueryParameters.contains(argument.key) &&
           !'${argument.key}'.contains('.') &&
-          argument.value != null &&
-          !_filterSyntax.hasMatch(renderPostgrestQueryValue(argument.value)),
+          switch (argument.value) {
+            Uint8List() => true,
+            null || Map() || List() => false,
+            final value => !_filterSyntax.hasMatch(
+              renderPostgrestQueryValue(value),
+            ),
+          },
     );
 
 /// Throws an [ArgumentError] when the [arguments] of a function call read
@@ -491,7 +497,8 @@ void checkPostgrestHeadArguments(Object? arguments) {
       arguments,
       'params',
       'head() sends the arguments as query parameters, where PostgREST '
-          'would read some of them as options or filters, or a null as text',
+          'would read some of them as options or filters, a null as text, or '
+          'a list or map in a form that depends on the parameter type',
     );
   }
 }

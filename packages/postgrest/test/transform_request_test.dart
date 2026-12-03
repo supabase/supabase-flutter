@@ -143,6 +143,21 @@ void main() {
       });
     });
 
+    test('sends a bytes argument as a bytea literal', () async {
+      await client
+          .rpc(
+            'search',
+            params: {
+              'cover': Uint8List.fromList([1, 2]),
+            },
+          )
+          .head();
+
+      final request = httpClient.requests.single;
+      expect(request.method, 'HEAD');
+      expect(request.queryParameters, {'cover': r'\x0102'});
+    });
+
     test('sends an untyped call without arguments as a bare HEAD', () async {
       await client.rpc('ping').head();
 
@@ -157,6 +172,12 @@ void main() {
         {'query': 'eq.dart'},
         {'query': null},
         {'books.title': 'a'},
+        {
+          'ids': [1, 2],
+        },
+        {
+          'filter': {'tag': 'dart'},
+        },
       ];
 
       for (final arguments in unreadable) {
@@ -479,22 +500,6 @@ void main() {
       expect(request.method, 'POST');
       expect(request.queryParameters, {'select': 'id', 'id': 'eq.1'});
       expect(request.jsonBody, {'limit': 5});
-    });
-
-    test('head() sends a list argument as an array literal', () async {
-      await client
-          .rpc(
-            'search',
-            params: {
-              'ids': [1, 2],
-            },
-            get: true,
-          )
-          .head();
-
-      final request = httpClient.requests.single;
-      expect(request.method, 'HEAD');
-      expect(request.queryParameters, {'ids': '{1,2}'});
     });
 
     test('head() still rejects arguments that do not fit a query', () {

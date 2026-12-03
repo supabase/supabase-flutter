@@ -46,10 +46,7 @@ class PostgrestRpcBuilder {
     bool get = false,
   ]) {
     final arguments = _nonFiniteNumbersAsText(params);
-    final query =
-        get &&
-        postgrestArgumentsFitQuery(arguments) &&
-        !_hasJsonValue(arguments);
+    final query = get && postgrestArgumentsFitQuery(arguments);
     return _filterBuilder(
       _config.copyWith(
         method: query ? HttpMethod.get : HttpMethod.post,
@@ -60,15 +57,6 @@ class PostgrestRpcBuilder {
     );
   }
 }
-
-/// Whether one of [params] is a JSON array or object. A query parameter
-/// carries it as text whose form depends on the parameter's type, `{1,2}` for
-/// an `int[]` and `[1,2]` for a `jsonb`, while a `POST` body suits both.
-bool _hasJsonValue(Object? params) =>
-    params is Map &&
-    params.values.any(
-      (value) => value is Map || (value is List && value is! Uint8List),
-    );
 
 /// [value] with each `NaN` or infinite [double] in it, at any depth, replaced
 /// by the text Postgres reads it from, `NaN`, `Infinity` or `-Infinity`,

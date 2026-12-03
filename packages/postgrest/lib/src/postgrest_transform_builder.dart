@@ -317,9 +317,10 @@ class PostgrestTransformBuilder<T> extends PostgrestBuilder<T> {
   ///```
   ///
   /// The arguments of a function call are sent as query parameters, so they
-  /// have to be a [Map] that PostgREST passes on to the function: no `null`
-  /// values, no names such as `limit` or `order`, and no values that read
-  /// as a filter, such as `eq.1`. Anything else throws an [ArgumentError].
+  /// have to be a [Map] that PostgREST passes on to the function: no `null`,
+  /// list or map values, no names such as `limit` or `order`, and no values
+  /// that read as a filter, such as `eq.1`. Anything else throws an
+  /// [ArgumentError].
   ///
   /// Throws a [StateError] after an insert, upsert, update or delete, which a
   /// head request cannot perform.
