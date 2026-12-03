@@ -51,6 +51,28 @@ bool _holdSameTokens(Session? a, Session? b) =>
     a.accessToken == b.accessToken &&
     a.refreshToken == b.refreshToken;
 
+/// Whether [current] is the server session [revoked] came from: it holds the
+/// same tokens, or the same `session_id` claim, which a refresh keeps and a
+/// new sign-in changes.
+bool _isSameServerSession(Session revoked, Session? current) {
+  if (current == null) return false;
+  if (_holdSameTokens(revoked, current)) return true;
+  final sessionId = _sessionIdOf(revoked);
+  return sessionId != null && sessionId == _sessionIdOf(current);
+}
+
+String? _sessionIdOf(Session session) {
+  try {
+    final claims = decodeJwtPayload(session.accessToken).claims;
+    return switch (claims['session_id']) {
+      final String id => id,
+      _ => null,
+    };
+  } on AuthInvalidJwtException {
+    return null;
+  }
+}
+
 /// {@template auth_client}
 /// API client to interact with the Supabase Auth server.
 ///
@@ -1608,14 +1630,12 @@ class AuthClient {
       await _clearSignedOutState();
       return;
     }
-    // A sign-in or sign-out that happened while the session was refreshed or
-    // the request was in flight is newer than this sign-out.
-    final isCurrentSession = _holdSameTokens(session, _currentSession);
-    final versionBeforeRevoke = _sessionVersion;
     await _revokeSessions(session, scope);
+    // A sign-in or sign-out that happened while the session was refreshed or
+    // the request was in flight is newer than this sign-out, while a refresh
+    // of the revoked session is not.
     if (scope == SignOutScope.global &&
-        isCurrentSession &&
-        _sessionVersion == versionBeforeRevoke) {
+        _isSameServerSession(session, _currentSession)) {
       await _signOutLocally(SignOutReason.userInitiated);
     }
   }

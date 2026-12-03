@@ -754,6 +754,68 @@ void main() {
       expect(client.currentSession, session);
       expect(events, isNot(contains(AuthChangeEvent.signedOut)));
     });
+
+    test(
+      'signs out when the session was refreshed during the request',
+      () async {
+        await signInTestUser(client, claims: {'session_id': 'session-1'});
+        await pumpEventQueue();
+        events.clear();
+        final refresh = Completer<Response>();
+        final logout = Completer<Response>();
+        httpClient
+          ..stubHandler(
+            (_) => refresh.future,
+            path: '/auth/v1/token',
+            query: {'grant_type': 'refresh_token'},
+          )
+          ..stubHandler((_) => logout.future, path: '/auth/v1/logout');
+
+        final refreshed = client.refreshSession();
+        final signOut = client.signOut(scope: SignOutScope.global);
+        await pumpEventQueue();
+        refresh.complete(
+          jsonResponse(
+            testSessionResponseJson(
+              accessToken: unsignedTestJwt({
+                'sub': testUserId,
+                'session_id': 'session-1',
+              }),
+              refreshToken: 'rotated',
+            ),
+          ),
+        );
+        await refreshed;
+        logout.complete(Response('', 204));
+        await signOut;
+        await pumpEventQueue();
+
+        expect(client.currentSession, isNull);
+        expect(events, [
+          AuthChangeEvent.tokenRefreshed,
+          AuthChangeEvent.signedOut,
+        ]);
+        expect(signOutReasons, [SignOutReason.userInitiated]);
+      },
+    );
+
+    test('keeps another session of the same user signed in', () async {
+      await signInTestUser(client, claims: {'session_id': 'session-1'});
+      final logout = Completer<Response>();
+      httpClient.stubHandler((_) => logout.future, path: '/auth/v1/logout');
+
+      final signOut = client.signOut(scope: SignOutScope.global);
+      await pumpEventQueue();
+      final session = await signInTestUser(
+        client,
+        claims: {'session_id': 'session-2'},
+      );
+      logout.complete(Response('', 204));
+      await signOut;
+      await pumpEventQueue();
+
+      expect(client.currentSession?.accessToken, session.accessToken);
+    });
   });
 
   group('signOut with the others scope', () {
