@@ -453,6 +453,22 @@ void main() {
       });
     });
 
+    test('sends non-finite numbers of a list as text', () async {
+      await client.rpc(
+        'search',
+        params: {
+          'values': [1.5, double.nan, double.infinity, double.negativeInfinity],
+        },
+        get: true,
+      );
+
+      final request = httpClient.requests.single;
+      expect(request.method, 'POST');
+      expect(request.jsonBody, {
+        'values': [1.5, 'NaN', 'Infinity', '-Infinity'],
+      });
+    });
+
     test('keeps chained filters on a call sent as a POST', () async {
       await client
           .rpc('search', params: {'limit': 5}, get: true)

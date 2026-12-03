@@ -69,6 +69,8 @@ Map<Object?, Object?> _jsonArguments(Map<Object?, Object?> arguments) =>
     arguments.map((name, value) => MapEntry(name, _jsonArgument(value)));
 
 Object? _jsonArgument(Object? value) => switch (value) {
+  // JSON has no NaN or Infinity, PostgreSQL reads them as text.
+  double(isFinite: false) => renderPostgrestQueryValue(value),
   null || String() || num() || bool() || Map() => value,
   Uint8List() => renderPostgrestQueryValue(value),
   List() => value.map(_jsonArgument).toList(),
