@@ -188,6 +188,55 @@ void main() {
     },
   );
 
+  test(
+    'deleting a visible row refills a limit with off-screen cached rows',
+    () async {
+      httpClient.stubTable(
+        'todos',
+        rows: [
+          {'id': 1, 'priority': 1},
+        ],
+      );
+      final snapshots = <SupabaseStreamEvent>[];
+      final refilled = Completer<SupabaseStreamEvent>();
+      final subscription = supabase
+          .from('todos')
+          .stream(primaryKey: ['id'])
+          .order('priority', ascending: true)
+          .limit(1)
+          .listen((rows) {
+            snapshots.add(rows);
+            if (snapshots.length == 4) refilled.complete(rows);
+          });
+      addTearDown(subscription.cancel);
+      await waitFor(
+        () => realtime.joinedTopics.isNotEmpty && snapshots.isNotEmpty,
+      );
+      realtime.emitPostgresChange(
+        table: 'todos',
+        event: PostgresChangeEvent.insert,
+        newRecord: {'id': 4, 'priority': 4},
+      );
+      await waitFor(() => snapshots.length == 2);
+      expect(snapshots.last.single['id'], 1);
+
+      httpClient.stubTable(
+        'todos',
+        rows: [
+          {'id': 2, 'priority': 2},
+        ],
+      );
+      realtime.emitPostgresChange(
+        table: 'todos',
+        event: PostgresChangeEvent.delete,
+        oldRecord: {'id': 1},
+      );
+      expect(await refilled.future.timeout(const Duration(seconds: 5)), [
+        {'id': 2, 'priority': 2},
+      ]);
+    },
+  );
+
   test('booleans sort false before true', () async {
     httpClient.stubTable(
       'todos',

@@ -363,10 +363,17 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
       pendingChanges.add(payload);
       return;
     }
-    final previousLength = _streamData.length;
+    final limit = _limit;
+    final removesVisibleRow =
+        payload.eventType == PostgresChangeEvent.delete &&
+        limit != null &&
+        _streamData.length >= limit &&
+        _streamData
+            .take(limit)
+            .any((record) => _isTargetRecord(record: record, payload: payload));
     if (_hasSnapshot && _applyChange(payload)) {
       _addStream();
-      if (previousLength == _limit && _streamData.length < previousLength) {
+      if (removesVisibleRow) {
         _requestRefetch();
       }
     }
