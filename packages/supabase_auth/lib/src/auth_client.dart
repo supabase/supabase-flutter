@@ -2529,6 +2529,54 @@ class AuthClient {
     return null;
   }
 
+  /// The refresh token to send to refresh the stored session, whose refresh
+  /// token is [refreshToken].
+  ///
+  /// Another client persisting to the same storage, such as one in a
+  /// background isolate, may have refreshed the session since this client
+  /// loaded it. The server ends the session when it is refreshed with a token
+  /// that has been rotated more than once, so the token of a persisted session
+  /// of the same user that does not expire earlier is returned instead.
+  /// Returns [refreshToken] in every other case.
+  Future<String> _persistedRefreshToken(String refreshToken) async {
+    final current = _currentSession;
+    final storage = _asyncStorage;
+    if (!_persistSession ||
+        storage == null ||
+        current == null ||
+        current.refreshToken != refreshToken) {
+      return refreshToken;
+    }
+    await _storageWrites;
+    final versionBeforeRead = _sessionVersion;
+    final Session? persisted;
+    try {
+      final value = await storage.getItem(_storageKey);
+      persisted = value == null ? null : _decodePersistedSession(value);
+    } catch (error, stackTrace) {
+      authLogger.warning(
+        'Could not read the persisted session before refreshing',
+        error,
+        stackTrace,
+      );
+      return refreshToken;
+    }
+    final persistedToken = persisted?.refreshToken;
+    final persistedExpiresAt = persisted?.expiresAt;
+    final currentExpiresAt = current.expiresAt;
+    if (_sessionVersion != versionBeforeRead ||
+        persistedToken == null ||
+        persistedToken == refreshToken ||
+        persisted?.user.id != current.user.id ||
+        persistedExpiresAt == null ||
+        (currentExpiresAt != null &&
+            persistedExpiresAt.isBefore(currentExpiresAt))) {
+      return refreshToken;
+    }
+    authLogger.fine('Refreshing with the token another client persisted');
+    return persistedToken;
+  }
+
   void _mayStartBroadcastChannel() {
     if (_persistSession &&
         const bool.fromEnvironment('dart.library.js_interop')) {
@@ -2713,6 +2761,10 @@ class AuthClient {
   /// ([notifyException]) for any other failure, which keeps the session so the
   /// next tick tries again.
   ///
+  /// When another client sharing the storage has refreshed the stored session
+  /// since, the request sends the refresh token that client persisted, see
+  /// [_persistedRefreshToken].
+  ///
   /// A rejected [refreshToken] only affects the stored session that token
   /// belongs to. When the stored session holds a different refresh token,
   /// because [refreshSession] or [setSession] was given a token the client
@@ -2731,7 +2783,9 @@ class AuthClient {
     authLogger.fine('Refresh access token');
 
     try {
-      final session = await _refreshAccessToken(refreshToken);
+      final session = await _refreshAccessToken(
+        await _persistedRefreshToken(refreshToken),
+      );
 
       // Discard the result if the client was disposed or the session was
       // replaced, for example by a concurrent signIn or signOut, while we were
