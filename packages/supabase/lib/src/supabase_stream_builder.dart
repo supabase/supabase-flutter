@@ -484,13 +484,20 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
     _failedFetches = 0;
     _hasSnapshot = true;
     _streamData = SupabaseStreamEvent.of(data);
-    final snapshotLength = _streamData.length;
     final pendingChanges = _pendingChanges ?? const [];
     _pendingChanges = null;
+    final removedFromFullSnapshot =
+        data.length == _limit &&
+        pendingChanges.any(
+          (change) =>
+              change.eventType == PostgresChangeEvent.delete &&
+              data.any(
+                (record) => _isTargetRecord(record: record, payload: change),
+              ),
+        );
     pendingChanges.forEach(_applyChange);
     _addStream();
-    if (_refetchRequested ||
-        (snapshotLength == _limit && _streamData.length < snapshotLength)) {
+    if (_refetchRequested || removedFromFullSnapshot) {
       unawaited(_fetchSnapshot());
     }
   }

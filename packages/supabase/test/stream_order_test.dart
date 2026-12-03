@@ -138,6 +138,56 @@ void main() {
     expect(snapshots[1], isEmpty);
   });
 
+  test(
+    'a buffered insert does not hide the need to refill a deletion',
+    () async {
+      httpClient.stubTable(
+        'todos',
+        rows: [
+          {'id': 3, 'priority': 3},
+        ],
+      );
+      httpClient.stubHandler(
+        (request) async {
+          realtime
+            ..emitPostgresChange(
+              table: 'todos',
+              event: PostgresChangeEvent.delete,
+              oldRecord: {'id': 2},
+            )
+            ..emitPostgresChange(
+              table: 'todos',
+              event: PostgresChangeEvent.insert,
+              newRecord: {'id': 4, 'priority': 4},
+            );
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          return jsonResponse([
+            {'id': 2, 'priority': 2},
+          ]);
+        },
+        path: '/rest/v1/todos',
+        times: 1,
+      );
+
+      final snapshots = await supabase
+          .from('todos')
+          .stream(primaryKey: ['id'])
+          .order('priority', ascending: true)
+          .limit(1)
+          .take(2)
+          .toList()
+          .timeout(const Duration(seconds: 5));
+      expect(snapshots, [
+        [
+          {'id': 4, 'priority': 4},
+        ],
+        [
+          {'id': 3, 'priority': 3},
+        ],
+      ]);
+    },
+  );
+
   test('booleans sort false before true', () async {
     httpClient.stubTable(
       'todos',
