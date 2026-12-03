@@ -161,6 +161,11 @@ class RealtimeChannel {
   @visibleForTesting
   Push get joinPush => _joinPush;
 
+  /// The number of pushes waiting for the channel to join.
+  @internal
+  @visibleForTesting
+  int get pushBufferLength => _pushBuffer.length;
+
   late final RetryTimer _rejoinTimer;
   List<Push> _pushBuffer = [];
 
@@ -960,6 +965,11 @@ class RealtimeChannel {
       pushEvent.send();
     } else {
       pushEvent.startTimeout();
+      // A push that timed out is never sent, so it does not wait for the join.
+      pushEvent.receive(
+        PushStatus.timeout,
+        (_) => _pushBuffer.remove(pushEvent),
+      );
       _pushBuffer.add(pushEvent);
     }
 
