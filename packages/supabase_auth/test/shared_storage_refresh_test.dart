@@ -34,12 +34,14 @@ void main() {
     String refreshToken, {
     Duration lifetime = const Duration(hours: 1),
     String userId = testUserId,
+    String? sessionId,
   }) {
     final expiresAt = DateTime.now().add(lifetime);
     return testSessionResponseJson(
       accessToken: unsignedTestJwt({
         'exp': expiresAt.millisecondsSinceEpoch ~/ 1000,
         'sub': userId,
+        'session_id': ?sessionId,
       }),
       refreshToken: refreshToken,
       user: testUserJson(id: userId),
@@ -60,12 +62,12 @@ void main() {
     await pumpEventQueue();
   }
 
-  String sentRefreshToken() =>
-      httpB
-              .requestsTo('/token', method: HttpMethod.post)
-              .single
-              .jsonBody['refresh_token']
-          as String;
+  List<String> sentRefreshTokens() => [
+    for (final request in httpB.requestsTo('/token', method: HttpMethod.post))
+      request.jsonBody['refresh_token'] as String,
+  ];
+
+  String sentRefreshToken() => sentRefreshTokens().single;
 
   setUp(() async {
     storage = _FailingStorage();
@@ -82,7 +84,10 @@ void main() {
     b = createClient(httpB);
     await b.initialized;
     events = [];
-    b.onAuthStateChange.listen((state) => events.add(state.event));
+    b.onAuthStateChange.listen(
+      (state) => events.add(state.event),
+      onError: (Object _) {},
+    );
     await pumpEventQueue();
     events.clear();
   });
@@ -132,7 +137,7 @@ void main() {
     expect(sessions.map((session) => session?.refreshToken), ['r3', 'r3']);
   });
 
-  test('signs out when the persisted token is rejected', () async {
+  test('signs out when both tokens are rejected', () async {
     await rotateOnA(['r1', 'r2']);
     httpB.stub(
       {'code': 'refresh_token_not_found', 'message': 'Invalid Refresh Token'},
@@ -144,9 +149,101 @@ void main() {
     await expectLater(b.refreshSession(), throwsA(isA<AuthApiException>()));
     await pumpEventQueue();
 
-    expect(sentRefreshToken(), 'r2');
+    expect(sentRefreshTokens(), ['r2', initialRefreshToken]);
     expect(b.currentSession, isNull);
     expect(events, [AuthChangeEvent.signedOut]);
+  });
+
+  test(
+    'falls back to its own token when the persisted one is rejected',
+    () async {
+      await rotateOnA(['r1', 'r2']);
+      httpB
+        ..stub(sessionJson('r3'), method: HttpMethod.post, path: '/token')
+        ..stub(
+          {
+            'code': 'refresh_token_not_found',
+            'message': 'Invalid Refresh Token',
+          },
+          statusCode: 400,
+          method: HttpMethod.post,
+          path: '/token',
+          times: 1,
+        );
+
+      final session = await b.refreshSession();
+      await pumpEventQueue();
+
+      expect(sentRefreshTokens(), ['r2', initialRefreshToken]);
+      expect(session.refreshToken, 'r3');
+      expect(events, [AuthChangeEvent.tokenRefreshed]);
+    },
+  );
+
+  test('does not retry after a transient failure', () async {
+    await rotateOnA(['r1', 'r2']);
+    httpB.stub(
+      {'code': 'unexpected_failure', 'message': 'Unexpected failure'},
+      statusCode: 400,
+      method: HttpMethod.post,
+      path: '/token',
+    );
+
+    await expectLater(b.refreshSession(), throwsA(isA<AuthException>()));
+
+    expect(sentRefreshTokens(), ['r2']);
+    expect(b.currentSession?.refreshToken, initialRefreshToken);
+  });
+
+  test('uses the persisted token of the same server session', () async {
+    await signInTestUser(b, claims: {'session_id': 's1'});
+    await storage.setItem(
+      storageKey,
+      jsonEncode(sessionJson('same', sessionId: 's1')),
+    );
+    httpB.stub(sessionJson('r1'), method: HttpMethod.post, path: '/token');
+
+    await b.refreshSession();
+
+    expect(sentRefreshToken(), 'same');
+  });
+
+  test('keeps its own token for another session of the same user', () async {
+    await signInTestUser(b, claims: {'session_id': 's1'});
+    await storage.setItem(
+      storageKey,
+      jsonEncode(sessionJson('other', sessionId: 's2')),
+    );
+    httpB.stub(sessionJson('r1'), method: HttpMethod.post, path: '/token');
+
+    await b.refreshSession();
+
+    expect(sentRefreshToken(), initialRefreshToken);
+  });
+
+  test('keeps its own token when the storage does not answer', () async {
+    await rotateOnA(['r1', 'r2']);
+    storage.readGate = Completer<void>();
+    httpB.stub(sessionJson('r3'), method: HttpMethod.post, path: '/token');
+
+    await b.getSession();
+
+    expect(sentRefreshToken(), initialRefreshToken);
+  });
+
+  test('keeps its own token when disposed during the read', () async {
+    await rotateOnA(['r1', 'r2']);
+    final readGate = storage.readGate = Completer<void>();
+    httpB.stub(sessionJson('r3'), method: HttpMethod.post, path: '/token');
+
+    final refresh = b.refreshSession();
+    await pumpEventQueue();
+    b.dispose();
+    readGate.complete();
+    await expectLater(refresh, throwsA(isA<AuthException>()));
+    await pumpEventQueue();
+
+    expect(sentRefreshToken(), initialRefreshToken);
   });
 
   test('uses a persisted session that expires at the same time', () async {
@@ -229,9 +326,14 @@ void main() {
 class _FailingStorage extends TestAsyncStorage {
   bool failReads = false;
 
+  /// Holds back every read until it completes.
+  Completer<void>? readGate;
+
   @override
   Future<String?> getItem(String key) async {
     if (failReads) throw StateError('Storage is unavailable');
-    return super.getItem(key);
+    final value = await super.getItem(key);
+    await readGate?.future;
+    return value;
   }
 }
