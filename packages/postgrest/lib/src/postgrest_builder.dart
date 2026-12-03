@@ -228,9 +228,15 @@ T _bodyAs<T>(Object? body) {
   if (T == _Nullable<PostgrestMap>) {
     return (body == null ? null : PostgrestMap.from(body as Map)) as T;
   }
-  // JSON decodes a whole number such as `4` (Postgres' `4::float8`) as an int
+  // JSON decodes a whole number such as `4` (Postgres' `4::float8`) as an
+  // int, and Postgres sends `NaN` and `Infinity` as strings.
   if (T == double || T == _Nullable<double>) {
-    return (body as num?)?.toDouble() as T;
+    return switch (body) {
+          null => null,
+          final num number => number.toDouble(),
+          _ => double.parse(body as String),
+        }
+        as T;
   }
   return body as T;
 }

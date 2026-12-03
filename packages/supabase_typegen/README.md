@@ -269,7 +269,8 @@ name is imported.
   JSON strings PostgREST sends them as. `numeric` columns map to `num`:
   PostgREST sends them as JSON numbers, and decoding keeps only what a Dart
   `int` or `double` holds, so select the column cast to `text` when every
-  digit counts.
+  digit counts. `NaN` and `Infinity`, which come as JSON strings, read as the
+  matching `double` in `numeric`, `real` and `double precision` columns.
 - pgvector `vector` and `halfvec` columns map to `List<double>`, carried as
   the `[0.1,0.2]` literal PostgREST sends, and their column tokens compare
   against vector literals. `sparsevec` columns stay `Object?`.

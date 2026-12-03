@@ -17,6 +17,15 @@ void main() {
     expect(await client.rpc<double>('average_rating'), 4.0);
   });
 
+  // Postgres sends a `NaN` or `Infinity` float as a JSON string
+  test('rpc<double> reads a non-finite number', () async {
+    httpClient.stub('-Infinity', path: '/rpc/average_rating');
+    expect(await client.rpc<double>('average_rating'), double.negativeInfinity);
+
+    httpClient.stub('NaN', path: '/rpc/average_rating');
+    expect(await client.rpc<double?>('average_rating'), isNaN);
+  });
+
   test('rpc<double?> reads a whole number and null', () async {
     httpClient.stub(4, path: '/rpc/average_rating');
     expect(await client.rpc<double?>('average_rating'), 4.0);

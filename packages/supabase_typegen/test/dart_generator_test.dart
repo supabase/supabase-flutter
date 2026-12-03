@@ -333,13 +333,15 @@ void main() {
         "fromJson:_doubleFromJson",
       ),
     );
+    expect(
+      compact,
+      contains(
+        "PostgrestNullableColumn<BooksRow,num>('price',fromJson:_numFromJson",
+      ),
+    );
     // Types the decoded JSON already is need no decoder.
     expect(compact, contains("PostgrestColumn<BooksRow,int>('id');"));
     expect(compact, contains("PostgrestColumn<BooksRow,String>('title');"));
-    expect(
-      compact,
-      contains("PostgrestNullableColumn<BooksRow,num>('price');"),
-    );
     expect(
       compact,
       contains("PostgrestNullableJsonColumn<BooksRow>('metadata');"),
@@ -381,7 +383,7 @@ void main() {
       compact,
       contains(
         "List<double>_doubleListFromJson(Objectjson)=>(jsonasList<dynamic>)"
-        ".map((element)=>(elementasnum).toDouble()).toList();",
+        ".map((element)=>_doubleFromJson(element)).toList();",
       ),
     );
     // A `List<String$>` enum array cannot take the `List<String>` helper.
@@ -1020,7 +1022,8 @@ void main() {
     expect(
       _normalize(code),
       contains(
-        "PostgrestNullableColumn<BookPricesRow, num>( 'discounted_price', )",
+        "PostgrestNullableColumn<BookPricesRow, num>( 'discounted_price', "
+        "fromJson: _numFromJson, )",
       ),
     );
     expect(
@@ -1300,7 +1303,7 @@ void main() {
     final code = generateDartCode(hostileSchema);
 
     expect(code, contains("int get num\$ => _json['num'] as int;"));
-    expect(code, contains("num get int\$ => _json['int'] as num;"));
+    expect(code, contains("num get int\$ => _numFromJson(_json['int']);"));
     expect(code, contains('static const num\$ = PostgrestColumn<'));
     expect(code, contains('static const int\$ = PostgrestColumn<'));
     expect(code, contains('static const bool\$ = PostgrestComputedField<'));
@@ -1344,7 +1347,7 @@ void main() {
     );
 
     expect(code, contains('List<double> get samples'));
-    expect(code, contains('(element as num).toDouble()'));
+    expect(code, contains('(element) => _doubleFromJson(element)'));
   });
 
   test('database comments cannot escape generated doc comments', () {
@@ -1626,7 +1629,7 @@ void main() {
       compact,
       contains(
         "staticconstdiscount=PostgrestComputedField<BookPricesRow,num>("
-        "'discount',);",
+        "'discount',fromJson:_numFromJson,);",
       ),
     );
     expect(compact, contains('computedFields:[discount],'));

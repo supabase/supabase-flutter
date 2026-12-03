@@ -613,9 +613,15 @@ class Authors {
 /// Prices per book, with the standard discount precomputed
 extension type const BookPricesRow(Map<String, dynamic> _json)
     implements Object {
-  num? get discountedPrice => _json['discounted_price'] as num?;
+  num? get discountedPrice => switch (_json['discounted_price']) {
+    null => null,
+    final Object value => _numFromJson(value),
+  };
   int get id => _json['id'] as int;
-  num? get price => _json['price'] as num?;
+  num? get price => switch (_json['price']) {
+    null => null,
+    final Object value => _numFromJson(value),
+  };
   String get title => _json['title'] as String;
 
   /// The row as decoded from the response.
@@ -721,14 +727,19 @@ class BookPrices {
 
   static const discountedPrice = PostgrestNullableColumn<BookPricesRow, num>(
     'discounted_price',
+    fromJson: _numFromJson,
   );
   static const id = PostgrestColumn<BookPricesRow, int>('id');
-  static const price = PostgrestNullableColumn<BookPricesRow, num>('price');
+  static const price = PostgrestNullableColumn<BookPricesRow, num>(
+    'price',
+    fromJson: _numFromJson,
+  );
   static const title = PostgrestColumn<BookPricesRow, String>('title');
 
   /// The `discount` computed field, selected by name; `select()` leaves it out.
   static const discount = PostgrestComputedField<BookPricesRow, num>(
     'discount',
+    fromJson: _numFromJson,
   );
 
   /// The `loans` rows referencing this row through `book_id`.
@@ -887,12 +898,18 @@ extension type const BooksRow(Map<String, dynamic> _json) implements Object {
     final Object value => Mood.fromWire(value as String),
   };
   List<int>? get pageCounts => (_json['page_counts'] as List<dynamic>?)?.cast();
-  num? get price => _json['price'] as num?;
+  num? get price => switch (_json['price']) {
+    null => null,
+    final Object value => _numFromJson(value),
+  };
   PostgresDate? get publishedOn => switch (_json['published_on']) {
     null => null,
     final Object value => PostgresDate.parse(value as String),
   };
-  double? get rating => (_json['rating'] as num?)?.toDouble();
+  double? get rating => switch (_json['rating']) {
+    null => null,
+    final Object value => _doubleFromJson(value),
+  };
   List<String>? get tags => (_json['tags'] as List<dynamic>?)?.cast();
   String get title => _json['title'] as String;
   DateTime? get updatedAt => switch (_json['updated_at']) {
@@ -1231,7 +1248,10 @@ class Books {
     'page_counts',
     fromJson: _intListFromJson,
   );
-  static const price = PostgrestNullableColumn<BooksRow, num>('price');
+  static const price = PostgrestNullableColumn<BooksRow, num>(
+    'price',
+    fromJson: _numFromJson,
+  );
   static const publishedOn = PostgrestNullableColumn<BooksRow, PostgresDate>(
     'published_on',
     fromJson: _postgresDateFromJson,
@@ -2311,7 +2331,10 @@ extension ReviewsPartialRow on PostgrestPartialRow<ReviewsRow> {
 DateTime _dateTimeFromJson(Object json) =>
     postgresTimestamp.decode(json as String);
 
-double _doubleFromJson(Object json) => (json as num).toDouble();
+double _doubleFromJson(Object json) => switch (json) {
+  final num number => number.toDouble(),
+  final other => double.parse(other as String),
+};
 
 List<int> _intListFromJson(Object json) => (json as List<dynamic>).cast();
 
@@ -2319,6 +2342,11 @@ InventoryCondition _inventoryConditionFromJson(Object json) =>
     InventoryCondition.fromWire(json as String);
 
 Mood _moodFromJson(Object json) => Mood.fromWire(json as String);
+
+num _numFromJson(Object json) => switch (json) {
+  final num number => number,
+  final other => num.parse(other as String),
+};
 
 PostgresDate _postgresDateFromJson(Object json) =>
     PostgresDate.parse(json as String);
