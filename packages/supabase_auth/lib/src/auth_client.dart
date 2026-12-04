@@ -3098,6 +3098,10 @@ class AuthClient {
   /// body is not a JWK Set with a `keys` array, throws and leaves the cache
   /// as it was.
   ///
+  /// A token whose `nbf` claim is still in the future throws an
+  /// [AuthInvalidJwtException] before any request, also with
+  /// [GetClaimsOptions.allowExpired].
+  ///
   /// [jwt] An optional specific JWT you wish to verify, not the one you
   ///       can obtain from [currentSession].
   /// [options] Various additional options that allow you to customize the
@@ -3128,6 +3132,11 @@ class AuthClient {
 
     if (!(options?.allowExpired ?? false)) {
       validateExpiration(decoded.payload.expiresAt);
+    }
+    final notBefore = decoded.payload.notBefore;
+    if (notBefore != null &&
+        notBefore > clock.now().millisecondsSinceEpoch / 1000) {
+      throw AuthInvalidJwtException('JWT is not yet valid');
     }
 
     final algorithm = decoded.header.algorithm;

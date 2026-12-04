@@ -77,11 +77,13 @@ String _signEs256(
   Map<String, dynamic> payload, {
   String keyId = _keyId,
   Duration expiresIn = const Duration(hours: 1),
+  Duration? notBefore,
 }) {
   return JWT(payload, header: {'kid': keyId}).sign(
     ECPrivateKey(_privateKeyPem),
     algorithm: JWTAlgorithm.ES256,
     expiresIn: expiresIn,
+    notBefore: notBefore,
   );
 }
 
@@ -177,6 +179,52 @@ void main() {
         ),
         throwsA(isA<AuthInvalidJwtException>()),
       );
+    });
+  });
+
+  group('a token whose nbf is in the future', () {
+    const notYet = Duration(minutes: 10);
+    final notYetValid = isA<AuthInvalidJwtException>().having(
+      (error) => error.message,
+      'message',
+      'JWT is not yet valid',
+    );
+
+    test('is rejected before the Auth server is asked', () async {
+      mockClient.stubUser();
+      final now = clock.now().millisecondsSinceEpoch ~/ 1000;
+      final token = unsignedTestJwt({
+        'sub': 'user-id',
+        'exp': now + 3600,
+        'nbf': now + notYet.inSeconds,
+      });
+
+      await expectLater(() => client.getClaims(token), throwsA(notYetValid));
+      expect(mockClient.requestsTo('/user'), isEmpty);
+    });
+
+    test('is rejected for ES256 with allowExpired', () async {
+      final token = _signEs256({'sub': 'user-id'}, notBefore: notYet);
+
+      await expectLater(
+        () => client.getClaims(
+          token,
+          const GetClaimsOptions(allowExpired: true),
+        ),
+        throwsA(notYetValid),
+      );
+      expect(mockClient.requestsTo('/.well-known/jwks.json'), isEmpty);
+    });
+
+    test('is accepted once nbf has passed', () async {
+      final token = _signEs256(
+        {'sub': 'user-id'},
+        notBefore: const Duration(minutes: -1),
+      );
+
+      final response = await client.getClaims(token);
+
+      expect(response.claims.subject, 'user-id');
     });
   });
 
