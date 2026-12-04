@@ -6,8 +6,8 @@ const _isWeb = bool.fromEnvironment('dart.library.js_interop');
 /// Follows the redirects of [_inner] within the origin of the request, one hop
 /// at a time, and returns a redirect to another origin unfollowed.
 @internal
-class CrossOriginRedirectClient extends BaseClient {
-  CrossOriginRedirectClient(this._inner);
+class SameOriginRedirectClient extends BaseClient {
+  SameOriginRedirectClient(this._inner);
 
   final Client _inner;
 

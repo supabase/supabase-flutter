@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:http/http.dart';
 import 'package:logging/logging.dart';
+import 'package:supabase/src/redirect_http_client.dart';
 import 'package:supabase/src/trace_context_format.dart';
 import 'package:supabase/src/trace_http_client.dart';
 import 'package:supabase/supabase.dart';
@@ -39,9 +40,10 @@ void main() {
   TracePropagationClient client(
     TracePropagationOptions options, {
     String supabaseUrl = _supabaseUrl,
+    Client? inner,
   }) {
     return TracePropagationClient(
-      httpClient,
+      inner ?? httpClient,
       options,
       supabaseUrl,
       Uri.parse('$supabaseUrl/functions/v1'),
@@ -538,6 +540,11 @@ void main() {
   group('redirects', testOn: 'vm', () {
     const thirdPartyUrl = 'https://thirdparty.example';
 
+    TracePropagationClient redirectingClient() => client(
+      optionsWith(() => context),
+      inner: SameOriginRedirectClient(httpClient),
+    );
+
     void stubRedirect(String path, String location, {int statusCode = 302}) {
       httpClient.stubHandler(
         (_) => Response('', statusCode, headers: {'location': location}),
@@ -552,9 +559,10 @@ void main() {
       test('returns a redirect to $location unfollowed', () async {
         stubRedirect('/rest/v1/table', location, statusCode: 308);
 
-        final response = await client(
-          optionsWith(() => context),
-        ).patch(Uri.parse('$_supabaseUrl/rest/v1/table'), body: '{"a":1}');
+        final response = await redirectingClient().patch(
+          Uri.parse('$_supabaseUrl/rest/v1/table'),
+          body: '{"a":1}',
+        );
 
         expect(response.statusCode, 308);
         final [original] = httpClient.requests;
@@ -571,9 +579,7 @@ void main() {
         Uri.parse('$_supabaseUrl/rest/v1/table'),
       );
 
-      final BaseResponse response = await client(
-        optionsWith(() => context),
-      ).send(request);
+      final BaseResponse response = await redirectingClient().send(request);
 
       expect(response.request, same(request));
       expect(
@@ -590,7 +596,7 @@ void main() {
       httpClient.stub(null, path: '/landing');
       stubRedirect('/rest/v1/table', '/landing', statusCode: 307);
 
-      await client(optionsWith(() => context)).get(
+      await redirectingClient().get(
         Uri.parse('$_supabaseUrl/rest/v1/table'),
         headers: {'Authorization': 'Bearer token'},
       );
@@ -605,9 +611,10 @@ void main() {
       httpClient.stub(null, path: '/landing');
       stubRedirect('/rest/v1/rpc/fn', '/landing', statusCode: 303);
 
-      await client(
-        optionsWith(() => context),
-      ).post(Uri.parse('$_supabaseUrl/rest/v1/rpc/fn'), body: '{"a":1}');
+      await redirectingClient().post(
+        Uri.parse('$_supabaseUrl/rest/v1/rpc/fn'),
+        body: '{"a":1}',
+      );
 
       final redirected = httpClient.requests.last;
       expect(redirected.method, HttpMethod.get.value);
@@ -617,9 +624,9 @@ void main() {
     test('returns a redirect of a POST other than a 303 unfollowed', () async {
       stubRedirect('/rest/v1/table', '/landing');
 
-      final response = await client(
-        optionsWith(() => context),
-      ).post(Uri.parse('$_supabaseUrl/rest/v1/table'));
+      final response = await redirectingClient().post(
+        Uri.parse('$_supabaseUrl/rest/v1/table'),
+      );
 
       expect(response.statusCode, 302);
       expect(httpClient.requests, hasLength(1));
@@ -629,9 +636,10 @@ void main() {
       httpClient.stub(null, path: '/landing');
       stubRedirect('/rest/v1/rpc/fn', '/landing', statusCode: 307);
 
-      await client(
-        optionsWith(() => context),
-      ).post(Uri.parse('$_supabaseUrl/rest/v1/rpc/fn'), body: '{"a":1}');
+      await redirectingClient().post(
+        Uri.parse('$_supabaseUrl/rest/v1/rpc/fn'),
+        body: '{"a":1}',
+      );
 
       final redirected = httpClient.requests.last;
       expect(redirected.url, Uri.parse('$_supabaseUrl/landing'));
@@ -644,9 +652,10 @@ void main() {
       httpClient.stub(null, path: '/landing');
       stubRedirect('/rest/v1/table', '/landing', statusCode: 303);
 
-      await client(
-        optionsWith(() => context),
-      ).put(Uri.parse('$_supabaseUrl/rest/v1/table'), body: '{"a":1}');
+      await redirectingClient().put(
+        Uri.parse('$_supabaseUrl/rest/v1/table'),
+        body: '{"a":1}',
+      );
 
       final redirected = httpClient.requests.last;
       expect(redirected.method, HttpMethod.get.value);
@@ -665,7 +674,7 @@ void main() {
       );
       unawaited(request.sink.close());
 
-      final response = await client(optionsWith(() => context)).send(request);
+      final response = await redirectingClient().send(request);
 
       expect(response.statusCode, 307);
       expect(httpClient.requests, hasLength(1));
@@ -681,7 +690,7 @@ void main() {
       )..maxRedirects = 2;
 
       await expectLater(
-        client(optionsWith(() => context)).send(request),
+        redirectingClient().send(request),
         throwsA(
           isA<ClientException>().having(
             (error) => error.message,
@@ -698,9 +707,7 @@ void main() {
       stubRedirect('/second', '$_supabaseUrl/first');
 
       await expectLater(
-        client(
-          optionsWith(() => context),
-        ).get(Uri.parse('$_supabaseUrl/first')),
+        redirectingClient().get(Uri.parse('$_supabaseUrl/first')),
         throwsA(
           isA<ClientException>().having(
             (error) => error.message,
@@ -711,17 +718,6 @@ void main() {
       );
     });
 
-    test(
-      'leaves redirects to the inner client without trace headers',
-      () async {
-        await client(
-          optionsWith(() => null),
-        ).get(Uri.parse('$_supabaseUrl/rest/v1/table'));
-
-        expect(captured().request.followRedirects, isTrue);
-      },
-    );
-
     test('leaves redirects to the inner client when disabled', () async {
       stubRedirect('/rest/v1/table', '$thirdPartyUrl/landing');
       final request = Request(
@@ -729,7 +725,7 @@ void main() {
         Uri.parse('$_supabaseUrl/rest/v1/table'),
       )..followRedirects = false;
 
-      final response = await client(optionsWith(() => context)).send(request);
+      final response = await redirectingClient().send(request);
 
       expect(response.statusCode, 302);
       expect(httpClient.requests, hasLength(1));

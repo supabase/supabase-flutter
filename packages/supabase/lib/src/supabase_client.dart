@@ -146,7 +146,7 @@ class SupabaseClient {
         authOptions.persistSession) {
       throw ArgumentError(_missingAsyncStorageMessage);
     }
-    final baseHttpClient = CrossOriginRedirectClient(
+    final baseHttpClient = SameOriginRedirectClient(
       httpClient ?? createDefaultHttpClient(),
     );
     final tracedHttpClient =

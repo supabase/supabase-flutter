@@ -3,7 +3,6 @@ import 'package:meta/meta.dart';
 import 'package:supabase_common/supabase_common.dart';
 
 import 'logger.dart';
-import 'redirect_http_client.dart';
 import 'trace_context_format.dart';
 import 'trace_propagation.dart';
 
@@ -48,11 +47,8 @@ class TracePropagationClient extends BaseClient {
     if (context == null || traceparent == null) {
       return _inner.send(request);
     }
-    final addedHeaders = _applyHeaders(request.headers, context, traceparent);
-    if (addedHeaders.isEmpty) {
-      return _inner.send(request);
-    }
-    return sendFollowingRedirects(_inner, request);
+    _applyHeaders(request.headers, context, traceparent);
+    return _inner.send(request);
   }
 
   bool _shouldPropagateTo(Uri url) {
@@ -97,8 +93,7 @@ class TracePropagationClient extends BaseClient {
     );
   }
 
-  /// Writes the headers of [context] onto [headers] and returns the names of
-  /// the ones it added.
+  /// Writes the headers of [context] onto [headers] that are not set yet.
   ///
   /// A `traceparent` that is not well-formed is dropped rather than sent, as
   /// it correlates with nothing on the server. An unsampled trace keeps its
@@ -106,37 +101,28 @@ class TracePropagationClient extends BaseClient {
   /// on, and, when [TracePropagationOptions.respectSamplingDecision] is set,
   /// withholds `tracestate` and `baggage`, the vendor and application data
   /// channels.
-  Set<String> _applyHeaders(
+  void _applyHeaders(
     Map<String, String> headers,
     TraceContext context,
     String traceparent,
   ) {
-    final added = <String>{};
-    void add(String name, String value) {
-      if (!headers.containsKey(name)) {
-        headers[name] = value;
-        added.add(name);
-      }
-    }
-
     if (!isValidTraceparent(traceparent)) {
       _warnOnMalformedTraceparent(traceparent);
-      return added;
+      return;
     }
-    add('traceparent', traceparent);
+    headers.putIfAbsent('traceparent', () => traceparent);
     if (_options.respectSamplingDecision &&
         !isSampledTraceparent(traceparent)) {
-      return added;
+      return;
     }
     final tracestate = context.tracestate;
     if (tracestate != null) {
-      add('tracestate', tracestate);
+      headers.putIfAbsent('tracestate', () => tracestate);
     }
     final baggage = context.baggage;
     if (baggage != null) {
-      add('baggage', baggage);
+      headers.putIfAbsent('baggage', () => baggage);
     }
-    return added;
   }
 
   void _warnOnMalformedTraceparent(String traceparent) {

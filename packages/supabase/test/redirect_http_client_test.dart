@@ -25,7 +25,7 @@ void main() {
     );
   }
 
-  group('CrossOriginRedirectClient', () {
+  group('SameOriginRedirectClient', () {
     for (final location in [
       '$_thirdPartyUrl/landing',
       'https://other.supabase.co/landing',
@@ -35,7 +35,7 @@ void main() {
       test('returns a redirect to $location unfollowed', () async {
         stubRedirect('/rest/v1/rpc/fn', location, statusCode: 307);
 
-        final response = await CrossOriginRedirectClient(httpClient).post(
+        final response = await SameOriginRedirectClient(httpClient).post(
           Uri.parse('$_supabaseUrl/rest/v1/rpc/fn'),
           headers: {'apikey': 'secret-key'},
           body: '{"a":1}',
@@ -52,7 +52,7 @@ void main() {
       httpClient.stub(null, path: '/landing');
       stubRedirect('/rest/v1/table', '/landing', statusCode: 307);
 
-      await CrossOriginRedirectClient(httpClient).get(
+      await SameOriginRedirectClient(httpClient).get(
         Uri.parse('$_supabaseUrl/rest/v1/table'),
         headers: {'apikey': 'secret-key', 'Authorization': 'Bearer token'},
       );
@@ -70,7 +70,7 @@ void main() {
       test('returns a redirect to $location unfollowed as not a URI', () async {
         stubRedirect('/rest/v1/table', location);
 
-        final response = await CrossOriginRedirectClient(
+        final response = await SameOriginRedirectClient(
           httpClient,
         ).get(Uri.parse('$_supabaseUrl/rest/v1/table'));
 
@@ -88,7 +88,7 @@ void main() {
         Uri.parse('$_supabaseUrl/rest/v1/table'),
       );
 
-      final response = await CrossOriginRedirectClient(
+      final BaseResponse response = await SameOriginRedirectClient(
         httpClient,
       ).send(request);
 
@@ -109,7 +109,7 @@ void main() {
       httpClient.stub(null, path: '/landing');
       stubRedirect('/rest/v1/rpc/fn', '/landing', statusCode: 303);
 
-      await CrossOriginRedirectClient(httpClient).post(
+      await SameOriginRedirectClient(httpClient).post(
         Uri.parse('$_supabaseUrl/rest/v1/rpc/fn'),
         headers: {'Content-Type': 'application/json'},
         body: '{"a":1}',
@@ -125,7 +125,7 @@ void main() {
       stubRedirect('/second', '$_supabaseUrl/first');
 
       await expectLater(
-        CrossOriginRedirectClient(
+        SameOriginRedirectClient(
           httpClient,
         ).get(Uri.parse('$_supabaseUrl/first')),
         throwsA(
@@ -146,7 +146,7 @@ void main() {
         Uri.parse('$_supabaseUrl/rest/v1/table'),
       )..followRedirects = false;
 
-      final response = await CrossOriginRedirectClient(
+      final response = await SameOriginRedirectClient(
         httpClient,
       ).send(request);
 
@@ -165,7 +165,7 @@ void main() {
     addTearDown(supabase.dispose);
 
     await expectLater(
-      supabase.from('table').select(),
+      () => supabase.from('table').select(),
       throwsA(isA<PostgrestException>()),
     );
     expect(httpClient.requests, hasLength(1));
