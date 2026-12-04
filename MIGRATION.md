@@ -1354,8 +1354,8 @@ optional. `UserAttributes.data` and the `AdminUserAttributes` metadata fields ar
 
 #### Confirming an email or phone change emits `userUpdated`
 
-Confirming an email or phone change now emits `AuthChangeEvent.userUpdated` instead of
-`AuthChangeEvent.signedIn`:
+Confirming an email or phone change on a client that already holds a session of that user now
+emits `AuthChangeEvent.userUpdated` instead of `AuthChangeEvent.signedIn`:
 
 | Confirmation                                                      | Before     | After         |
 | ----------------------------------------------------------------- | ---------- | ------------- |
@@ -1365,11 +1365,10 @@ Confirming an email or phone change now emits `AuthChangeEvent.userUpdated` inst
 
 The session is still saved and `currentSession` still updates. Check any `onAuthStateChange`
 listener that expects the email-change confirmation to arrive as `signedIn`, and handle
-`userUpdated` there instead. A link that `getSessionFromUrl()` or `exchangeCodeForSession()`
-reads on a device that held no session, or another user's, still emits `signedIn`, since it
-signs that device in. You can also branch on the `redirectType` of the response of
-`getSessionFromUrl()` or `exchangeCodeForSession()`, which is `AuthRedirectType.emailChange` for
-these, see below.
+`userUpdated` there instead. A confirmation on a device that held no session, or another
+user's, still emits `signedIn`, since it signs that device in. You can also branch on the
+`redirectType` of the response of `getSessionFromUrl()` or `exchangeCodeForSession()`, which is
+`AuthRedirectType.emailChange` for these, see below.
 
 #### `AuthSessionUrlResponse.redirectType` is an `AuthRedirectType`
 

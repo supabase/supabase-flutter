@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:supabase_auth/supabase_auth.dart';
 import 'package:test/test.dart';
 
@@ -158,35 +160,6 @@ void main() {
       );
 
       expect(await emittedEvent, AuthChangeEvent.passwordRecovery);
-    });
-
-    // Regression test for
-    // https://github.com/supabase/supabase-flutter/issues/1398
-    //
-    // Confirming an email change is not a sign in, so it has to be
-    // distinguishable from one.
-    test('verifyOTP() emits userUpdated for an email change', () async {
-      final emittedEvent = _nextEvent(client);
-
-      await client.verifyOTP(
-        email: testEmail,
-        token: '123456',
-        type: OtpType.emailChange,
-      );
-
-      expect(await emittedEvent, AuthChangeEvent.userUpdated);
-    });
-
-    test('verifyOTP() emits userUpdated for a phone change', () async {
-      final emittedEvent = _nextEvent(client);
-
-      await client.verifyOTP(
-        phone: testPhone,
-        token: '123456',
-        type: OtpType.phoneChange,
-      );
-
-      expect(await emittedEvent, AuthChangeEvent.userUpdated);
     });
 
     test('verifyOTP() with tokenHash', () async {
@@ -879,6 +852,106 @@ void main() {
       },
     );
   });
+  // Regression test for
+  // https://github.com/supabase/supabase-flutter/issues/1398
+  //
+  // Confirming an email or phone change is not a sign in, so it has to be
+  // distinguishable from one, unless the client held no session of that user,
+  // where it does sign the user in.
+  group('verifyOTP() for a user change', () {
+    late MockSupabaseHttpClient httpClient;
+    late AuthClient client;
+
+    setUp(() {
+      httpClient = MockSupabaseHttpClient()..stubSignIn();
+      client = AuthClient(
+        url: 'https://example.com',
+        httpClient: httpClient,
+        asyncStorage: TestAsyncStorage(),
+      );
+      addTearDown(client.dispose);
+    });
+
+    for (final (type, email, phone) in [
+      (OtpType.emailChange, testEmail, null),
+      (OtpType.phoneChange, null, testPhone),
+    ]) {
+      for (final (held, expected) in [
+        ('the same user', AuthChangeEvent.userUpdated),
+        ('another user', AuthChangeEvent.signedIn),
+        ('no user', AuthChangeEvent.signedIn),
+      ]) {
+        test('${type.name} emits ${expected.name} with a held session of '
+            '$held', () async {
+          switch (held) {
+            case 'the same user':
+              await signInTestUser(client);
+            case 'another user':
+              await signInTestUser(client, userId: 'another-user-id');
+          }
+          final events = <AuthChangeEvent>[];
+          final subscription = client.onAuthStateChange.listen(
+            (state) => events.add(state.event),
+          );
+          addTearDown(subscription.cancel);
+
+          final response = await client.verifyOTP(
+            email: email,
+            phone: phone,
+            token: '123456',
+            type: type,
+          );
+          await pumpEventQueue();
+
+          expect(client.currentUser?.id, response.user?.id);
+          expect(events, [AuthChangeEvent.initialSession, expected]);
+        });
+      }
+    }
+
+    test('decides the event against the restored session', () async {
+      final storage = _GatedStorage();
+      final signedIn = AuthClient(
+        url: 'https://example.com',
+        httpClient: httpClient,
+        asyncStorage: storage,
+        persistSession: true,
+      );
+      addTearDown(signedIn.dispose);
+      await signInTestUser(signedIn);
+      await signedIn.dispose();
+      storage.gate = Completer<void>();
+      final restoring = AuthClient(
+        url: 'https://example.com',
+        httpClient: httpClient,
+        asyncStorage: storage,
+        persistSession: true,
+        autoRefreshToken: false,
+      );
+      addTearDown(restoring.dispose);
+      final events = <AuthChangeEvent>[];
+      final subscription = restoring.onAuthStateChange.listen(
+        (state) => events.add(state.event),
+      );
+      addTearDown(subscription.cancel);
+
+      final response = restoring.verifyOTP(
+        email: testEmail,
+        token: '123456',
+        type: OtpType.emailChange,
+      );
+      await pumpEventQueue();
+      expect(httpClient.requestsTo('/verify'), isEmpty);
+      storage.gate!.complete();
+      await response;
+      await pumpEventQueue();
+
+      expect(events, [
+        AuthChangeEvent.initialSession,
+        AuthChangeEvent.userUpdated,
+      ]);
+    });
+  });
 }
 
 /// The first auth event of [client] that isn't the initial session.
@@ -886,3 +959,13 @@ Future<AuthChangeEvent> _nextEvent(AuthClient client) => client
     .onAuthStateChange
     .firstWhere((state) => state.event != AuthChangeEvent.initialSession)
     .then((state) => state.event);
+
+class _GatedStorage extends MemoryAuthAsyncStorage {
+  Completer<void>? gate;
+
+  @override
+  Future<String?> getItem(String key) async {
+    await gate?.future;
+    return super.getItem(key);
+  }
+}

@@ -916,19 +916,23 @@ class AuthClient {
 
   /// The event that saving [session] from a [redirectType] link emits, read
   /// before [session] replaces the current one.
-  ///
-  /// An email change updates the user only on a client that already held a
-  /// session of that user. On a client without one, or with another user's,
-  /// the link signs [session] in.
   AuthChangeEvent _eventOf(AuthRedirectType redirectType, Session session) =>
       switch (redirectType) {
         AuthRedirectType.signIn => AuthChangeEvent.signedIn,
         AuthRedirectType.passwordRecovery => AuthChangeEvent.passwordRecovery,
-        AuthRedirectType.emailChange =>
-          _currentSession?.user.id == session.user.id
-              ? AuthChangeEvent.userUpdated
-              : AuthChangeEvent.signedIn,
+        AuthRedirectType.emailChange => _userChangeEventOf(session),
       };
+
+  /// The event that saving [session] from an email or phone change emits,
+  /// read before [session] replaces the current one.
+  ///
+  /// The change updates the user only on a client that already held a session
+  /// of that user. On a client without one, or with another user's, it signs
+  /// [session] in.
+  AuthChangeEvent _userChangeEventOf(Session session) =>
+      _currentSession?.user.id == session.user.id
+      ? AuthChangeEvent.userUpdated
+      : AuthChangeEvent.signedIn;
 
   /// Caps untrusted input echoed back in an exception message to the longest
   /// flow id the store accepts.
@@ -1128,7 +1132,8 @@ class AuthClient {
   /// Once a session is issued, [AuthChangeEvent.signedIn] is emitted, except
   /// for [OtpType.recovery], which emits [AuthChangeEvent.passwordRecovery],
   /// and [OtpType.emailChange] and [OtpType.phoneChange], which emit
-  /// [AuthChangeEvent.userUpdated].
+  /// [AuthChangeEvent.userUpdated] when this client already held a session of
+  /// that user.
   Future<AuthResponse> verifyOTP({
     String? email,
     String? phone,
@@ -1172,6 +1177,9 @@ class AuthClient {
       'gotrue_meta_security': {'captcha_token': captchaToken},
       'token_hash': ?tokenHash,
     };
+    if (type == OtpType.emailChange || type == OtpType.phoneChange) {
+      await initialized;
+    }
     final fetchOptions = AuthRequestOptions(headers: _headers, body: body);
     final sentAt = clock.now();
     final response = await _fetch.requestObject(
@@ -1188,17 +1196,18 @@ class AuthClient {
     // return the intermediate response instead of treating it as an error.
     final session = authResponse.session;
     if (session != null) {
-      _saveSession(session);
-      notifyAllSubscribers(switch (type) {
+      final event = switch (type) {
         OtpType.recovery => AuthChangeEvent.passwordRecovery,
         OtpType.emailChange ||
-        OtpType.phoneChange => AuthChangeEvent.userUpdated,
+        OtpType.phoneChange => _userChangeEventOf(session),
         OtpType.sms ||
         OtpType.signup ||
         OtpType.invite ||
         OtpType.magiclink ||
         OtpType.email => AuthChangeEvent.signedIn,
-      });
+      };
+      _saveSession(session);
+      notifyAllSubscribers(event);
     }
 
     return authResponse;
