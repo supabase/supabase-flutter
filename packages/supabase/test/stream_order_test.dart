@@ -237,6 +237,45 @@ void main() {
     },
   );
 
+  test('deleting a row outside the limit does not refetch', () async {
+    httpClient.stubTable(
+      'todos',
+      rows: [
+        {'id': 1, 'priority': 1},
+      ],
+    );
+    final snapshots = <SupabaseStreamEvent>[];
+    final subscription = supabase
+        .from('todos')
+        .stream(primaryKey: ['id'])
+        .order('priority', ascending: true)
+        .limit(1)
+        .listen(snapshots.add);
+    addTearDown(subscription.cancel);
+    await waitFor(
+      () => realtime.joinedTopics.isNotEmpty && snapshots.isNotEmpty,
+    );
+    realtime.emitPostgresChange(
+      table: 'todos',
+      event: PostgresChangeEvent.insert,
+      newRecord: {'id': 4, 'priority': 4},
+    );
+    await waitFor(() => snapshots.length == 2);
+
+    realtime.emitPostgresChange(
+      table: 'todos',
+      event: PostgresChangeEvent.delete,
+      oldRecord: {'id': 4},
+    );
+    await waitFor(() => snapshots.length == 3);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    expect(snapshots.last, [
+      {'id': 1, 'priority': 1},
+    ]);
+    expect(httpClient.requestsTo('/rest/v1/todos'), hasLength(1));
+  });
+
   test('a failed refill keeps buffered deletions visible', () async {
     httpClient.stubTable(
       'todos',
