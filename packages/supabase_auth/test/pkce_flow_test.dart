@@ -772,4 +772,88 @@ void main() {
       expect(mockClient.lastRedirectTo, isNull);
     });
   });
+
+  group('a failed exchange', () {
+    late MockSupabaseHttpClient httpClient;
+    late TestAsyncStorage storage;
+    late AuthClient client;
+
+    setUp(() {
+      httpClient = MockSupabaseHttpClient();
+      storage = TestAsyncStorage();
+      client = AuthClient(
+        url: 'https://example.com',
+        httpClient: httpClient,
+        asyncStorage: storage,
+      );
+      addTearDown(client.dispose);
+    });
+
+    Future<String?> pendingVerifier(String? flowId) => PKCEVerifierStore(
+      storage,
+      storageKey: client.storageKey,
+    ).retrieve(flowId: flowId);
+
+    for (final (description, failToken, isKept) in [
+      (
+        'discards the flow the server rejected',
+        (MockSupabaseHttpClient http) => http.stub(
+          {'error_code': 'flow_state_expired', 'msg': 'Flow state expired'},
+          path: '/token',
+          statusCode: 400,
+        ),
+        false,
+      ),
+      (
+        'keeps the flow after a request that got no answer',
+        (MockSupabaseHttpClient http) =>
+            http.stubError(ClientException('Offline'), path: '/token'),
+        true,
+      ),
+      (
+        'keeps the flow after a server error',
+        (MockSupabaseHttpClient http) => http.stub(
+          {'msg': 'Service unavailable'},
+          path: '/token',
+          statusCode: 503,
+        ),
+        true,
+      ),
+    ]) {
+      test('with a flow id $description', () async {
+        final flow = await client.getOAuthSignInUrl(
+          provider: OAuthProvider.google,
+        );
+        failToken(httpClient);
+
+        await expectLater(
+          client.exchangeCodeForSession('auth-code', flowId: flow.flowId),
+          throwsA(isA<AuthException>()),
+        );
+
+        expect(
+          await pendingVerifier(flow.flowId),
+          isKept ? isNotNull : isNull,
+        );
+      });
+    }
+
+    test('without a flow id keeps the flow the server rejected', () async {
+      final flow = await client.getOAuthSignInUrl(
+        provider: OAuthProvider.google,
+      );
+      httpClient.stub(
+        {'error_code': 'bad_code_verifier', 'msg': 'Code verifier mismatch'},
+        path: '/token',
+        statusCode: 400,
+      );
+
+      await expectLater(
+        client.exchangeCodeForSession('auth-code'),
+        throwsA(isA<AuthApiException>()),
+      );
+
+      expect(await pendingVerifier(flow.flowId), isNotNull);
+    });
+  });
 }

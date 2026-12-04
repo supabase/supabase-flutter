@@ -758,6 +758,10 @@ class AuthClient {
   /// of trying another flow's verifier: a mismatched verifier would spend the
   /// single-use [authCode]. Without a [flowId] the verifier of the most
   /// recently started flow is used, as it always was.
+  ///
+  /// When the server rejects the exchange of a [flowId], that flow's verifier
+  /// is removed. A request that got no answer, or a 5xx, keeps it so the
+  /// exchange can be retried.
   Future<AuthSessionUrlResponse> exchangeCodeForSession(
     String authCode, {
     String? flowId,
@@ -804,15 +808,23 @@ class AuthClient {
         ? AuthRedirectType.emailChange
         : AuthRedirectType.signIn;
 
-    final response = await _fetch.requestWithResponse(
-      '$_url/token',
-      HttpMethod.post,
-      options: AuthRequestOptions(
-        headers: _headers,
-        body: {'auth_code': authCode, 'code_verifier': codeVerifier},
-        query: {'grant_type': 'pkce'},
-      ),
-    );
+    final ({dynamic body, Response response, DateTime sentAt}) response;
+    try {
+      response = await _fetch.requestWithResponse(
+        '$_url/token',
+        HttpMethod.post,
+        options: AuthRequestOptions(
+          headers: _headers,
+          body: {'auth_code': authCode, 'code_verifier': codeVerifier},
+          query: {'grant_type': 'pkce'},
+        ),
+      );
+    } on AuthApiException {
+      // The server rejected the verifier of this very flow, so no redirect
+      // can complete it. Without a flow id the verifier was only a guess.
+      if (requestedFlowId != null) await _discardPKCEFlow(requestedFlowId);
+      rethrow;
+    }
 
     await pkceVerifierStore.remove(flowId: requestedFlowId);
 
