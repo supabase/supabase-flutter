@@ -296,6 +296,10 @@ class AuthClient {
   /// persisted.
   Future<void> get initialized => _initialized.future;
 
+  /// The session version right after the restore acted on what it read from
+  /// the storage, `null` when it kept a session that changed during the read.
+  int? _restoredSessionVersion;
+
   /// The storage writes that have not completed yet, run one after the other
   /// so a later state cannot be overtaken by an earlier write.
   Future<void> _storageWrites = Future.value();
@@ -743,7 +747,9 @@ class AuthClient {
   /// [resetPasswordForEmail], which emits [AuthChangeEvent.passwordRecovery],
   /// or by an email change through [updateUser], which emits
   /// [AuthChangeEvent.userUpdated] when this client already held a session
-  /// of that user, and [AuthChangeEvent.signedIn] otherwise.
+  /// of that user, and [AuthChangeEvent.signedIn] otherwise. The session is
+  /// only returned, without an event, when the client signs in or out while
+  /// it waits for [initialized] to store it.
   ///
   /// When several PKCE flows are pending at the same time, pass the [flowId] of
   /// the flow the [authCode] belongs to, so the code is exchanged with the code
@@ -903,12 +909,22 @@ class AuthClient {
   /// Stores [session] from a [redirectType] link and emits its event.
   ///
   /// Waits for [initialized] first, so the event is decided against the
-  /// session restored from storage rather than against none.
+  /// session restored from storage rather than against none. A sign-in or
+  /// sign-out during that wait is newer than [session], which is then not
+  /// stored. The restore's own change of the session does not count.
   Future<void> _storeRedirectSession(
     AuthRedirectType redirectType,
     Session session,
   ) async {
-    await initialized;
+    if (!_initialized.isCompleted) {
+      final versionBeforeRestore = _sessionVersion;
+      await initialized;
+      if (_sessionVersion !=
+          (_restoredSessionVersion ?? versionBeforeRestore)) {
+        authLogger.fine('Session changed during restore, not storing it');
+        return;
+      }
+    }
     final event = _eventOf(redirectType, session);
     _saveSession(session);
     notifyAllSubscribers(event);
@@ -1491,7 +1507,9 @@ class AuthClient {
   ///
   /// With [storeSession] set to `false` the session is only returned: it is
   /// not stored and no event is emitted. A `code` is still exchanged, so it
-  /// and its code verifier cannot be used again.
+  /// and its code verifier cannot be used again. It is only returned as well
+  /// when the client signs in or out while it waits for [initialized] to
+  /// store it.
   ///
   /// With [AuthFlowType.pkce] only a URL with a `code` is exchanged, and a
   /// URL with the `access_token` of an implicit flow throws an
@@ -2540,6 +2558,7 @@ class AuthClient {
           return nothing;
         }
         _removeSession();
+        _restoredSessionVersion = _sessionVersion;
         return (expired: null, discarded: true);
       }
       _currentSession = session;
@@ -2547,6 +2566,7 @@ class AuthClient {
         _moveLegacySession(session);
       }
     }
+    _restoredSessionVersion = _sessionVersion;
     return (
       expired: session != null && session.isExpired ? persisted : null,
       discarded: false,

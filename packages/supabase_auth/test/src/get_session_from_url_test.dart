@@ -146,6 +146,47 @@ void main() {
       },
     );
 
+    test(
+      'does not store a session after a sign-out during the restore',
+      () async {
+        final storage = _GatedStorage();
+        final signedIn = AuthClient(
+          url: 'https://example.supabase.co',
+          httpClient: MockSupabaseHttpClient(),
+          asyncStorage: storage,
+          persistSession: true,
+        );
+        await signInTestUser(signedIn);
+        await signedIn.dispose();
+        storage.gate = Completer<void>();
+        final implicitClient = AuthClient(
+          url: 'https://example.supabase.co',
+          httpClient: MockSupabaseHttpClient()..stubUser(),
+          asyncStorage: storage,
+          persistSession: true,
+          autoRefreshToken: false,
+          flowType: AuthFlowType.implicit,
+        );
+        addTearDown(implicitClient.dispose);
+        final events = <AuthChangeEvent>[];
+        final subscription = implicitClient.onAuthStateChange.listen(
+          (state) => events.add(state.event),
+        );
+        addTearDown(subscription.cancel);
+
+        final response = implicitClient.getSessionFromUrl(_callbackUrl('3600'));
+        await pumpEventQueue();
+        final signedOut = implicitClient.signOut();
+        storage.gate!.complete();
+        await signedOut;
+        await response;
+        await pumpEventQueue();
+
+        expect(implicitClient.currentSession, isNull);
+        expect(events, [AuthChangeEvent.initialSession]);
+      },
+    );
+
     for (final (heldUserId, expected) in [
       (testUserId, AuthChangeEvent.userUpdated),
       ('another-user-id', AuthChangeEvent.signedIn),
