@@ -186,7 +186,8 @@ void _mergePrefer(Map<String, String> headers, List<String> preferences) {
             preference.isNotEmpty && !replaced.contains(keyOf(preference)),
       );
 
-  headers[HttpHeader.prefer] = [...kept, ...deduplicated.values].join(',');
+  final merged = [...kept, ...deduplicated.values];
+  if (merged.isNotEmpty) headers[HttpHeader.prefer] = merged.join(',');
 }
 
 extension on Uri {

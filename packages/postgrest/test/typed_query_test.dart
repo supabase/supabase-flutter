@@ -1666,6 +1666,12 @@ void main() {
       expect(upsert.request.options.headers, {'Prefer': 'tx=rollback'});
     });
 
+    test('an empty Prefer from setHeader sets no Prefer', () {
+      final select = client.table(Books.table).select().setHeader('Prefer', '');
+
+      expect(select.request.options.headers, isEmpty);
+    });
+
     test('upsert names its conflict target with columns', () async {
       httpClient.stub(null);
 
