@@ -170,6 +170,16 @@ void main() {
       expect(first.hashCode, second.hashCode);
       expect({first, second}, hasLength(1));
     });
+
+    test('is not equal to a value of another type', () {
+      final payload = PostgresChangePayload.fromJson(
+        payloadWith('2026-06-15T00:00:00Z'),
+      );
+      const Object other = 'payload';
+
+      expect(payload == other, isFalse);
+      expect({payload, other}, hasLength(2));
+    });
   });
 
   group('ChannelFilter.fromJson', () {
