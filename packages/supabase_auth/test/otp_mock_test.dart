@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:supabase_auth/supabase_auth.dart';
 import 'package:test/test.dart';
 
@@ -164,30 +166,86 @@ void main() {
     // https://github.com/supabase/supabase-flutter/issues/1398
     //
     // Confirming an email change is not a sign in, so it has to be
-    // distinguishable from one.
-    test('verifyOTP() emits userUpdated for an email change', () async {
-      final emittedEvent = _nextEvent(client);
+    // distinguishable from one, unless the client held no session of that
+    // user, where it does sign the user in.
+    for (final (type, email, phone) in [
+      (OtpType.emailChange, testEmail, null),
+      (OtpType.phoneChange, null, testPhone),
+    ]) {
+      for (final (heldUserId, expected) in [
+        (testUserId, AuthChangeEvent.userUpdated),
+        ('another-user-id', AuthChangeEvent.signedIn),
+        (null, AuthChangeEvent.signedIn),
+      ]) {
+        test('verifyOTP() for ${type.name} emits ${expected.name} with a held '
+            'session of ${heldUserId ?? 'no user'}', () async {
+          if (heldUserId != null) {
+            await signInTestUser(client, userId: heldUserId);
+          }
+          final events = <AuthChangeEvent>[];
+          final subscription = client.onAuthStateChange.listen(
+            (state) => events.add(state.event),
+          );
+          addTearDown(subscription.cancel);
 
-      await client.verifyOTP(
-        email: testEmail,
-        token: '123456',
-        type: OtpType.emailChange,
-      );
+          await client.verifyOTP(
+            email: email,
+            phone: phone,
+            token: '123456',
+            type: type,
+          );
+          await pumpEventQueue();
 
-      expect(await emittedEvent, AuthChangeEvent.userUpdated);
-    });
+          expect(client.currentUser?.id, testUserId);
+          expect(events, [AuthChangeEvent.initialSession, expected]);
+        });
+      }
+    }
 
-    test('verifyOTP() emits userUpdated for a phone change', () async {
-      final emittedEvent = _nextEvent(client);
+    test(
+      'verifyOTP() decides the email change event against the restored '
+      'session',
+      () async {
+        final storage = _GatedStorage();
+        final signedIn = AuthClient(
+          url: 'https://example.com',
+          httpClient: mockClient,
+          asyncStorage: storage,
+          persistSession: true,
+        );
+        await signInTestUser(signedIn, userId: testUserId);
+        await signedIn.dispose();
+        storage.gate = Completer<void>();
+        final restoring = AuthClient(
+          url: 'https://example.com',
+          httpClient: mockClient,
+          asyncStorage: storage,
+          persistSession: true,
+          autoRefreshToken: false,
+        );
+        addTearDown(restoring.dispose);
+        final events = <AuthChangeEvent>[];
+        final subscription = restoring.onAuthStateChange.listen(
+          (state) => events.add(state.event),
+        );
+        addTearDown(subscription.cancel);
 
-      await client.verifyOTP(
-        phone: testPhone,
-        token: '123456',
-        type: OtpType.phoneChange,
-      );
+        final response = restoring.verifyOTP(
+          email: testEmail,
+          token: '123456',
+          type: OtpType.emailChange,
+        );
+        await pumpEventQueue();
+        storage.gate!.complete();
+        await response;
+        await pumpEventQueue();
 
-      expect(await emittedEvent, AuthChangeEvent.userUpdated);
-    });
+        expect(events, [
+          AuthChangeEvent.initialSession,
+          AuthChangeEvent.userUpdated,
+        ]);
+      },
+    );
 
     test('verifyOTP() with tokenHash', () async {
       final response = await client.verifyOTP(
@@ -886,3 +944,13 @@ Future<AuthChangeEvent> _nextEvent(AuthClient client) => client
     .onAuthStateChange
     .firstWhere((state) => state.event != AuthChangeEvent.initialSession)
     .then((state) => state.event);
+
+class _GatedStorage extends MemoryAuthAsyncStorage {
+  Completer<void>? gate;
+
+  @override
+  Future<String?> getItem(String key) async {
+    await gate?.future;
+    return super.getItem(key);
+  }
+}
