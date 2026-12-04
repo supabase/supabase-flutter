@@ -303,6 +303,11 @@ class AuthClient {
   /// How many of [_storageWrites] have not completed yet.
   int _pendingStorageWrites = 0;
 
+  /// The zone the client was created in, which runs [_storageWrites], so that
+  /// [dispose] can await them when a widget test queued them in its fake
+  /// async zone.
+  final Zone _zone = Zone.current;
+
   /// Whether the reserved `sb_flow_id` query parameter is appended to the
   /// redirect URL of pkce flows, so a callback can be matched to the flow that
   /// started it.
@@ -2379,19 +2384,21 @@ class AuthClient {
       return;
     }
     _pendingStorageWrites++;
-    _storageWrites = _storageWrites
-        .then((_) => write(storage))
-        .then(
-          (_) {},
-          onError: (Object error, StackTrace stackTrace) {
-            authLogger.warning(
-              'Could not update the persisted session',
-              error,
-              stackTrace,
-            );
-          },
-        )
-        .whenComplete(() => _pendingStorageWrites--);
+    _storageWrites = _zone.run(
+      () => _storageWrites
+          .then((_) => write(storage))
+          .then(
+            (_) {},
+            onError: (Object error, StackTrace stackTrace) {
+              authLogger.warning(
+                'Could not update the persisted session',
+                error,
+                stackTrace,
+              );
+            },
+          )
+          .whenComplete(() => _pendingStorageWrites--),
+    );
   }
 
   /// Restores the session persisted by an earlier run, when there is one, and
