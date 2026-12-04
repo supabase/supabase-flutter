@@ -329,12 +329,13 @@ class PostgrestQueryBuilder {
   }
 
   /// Sets a header on the requests built by this builder.
+  ///
+  /// A `Prefer` header is merged with the one the builder already carries,
+  /// such as a `Prefer` set on the client, instead of replacing it. A
+  /// preference in [value] wins over one with the same name.
   PostgrestQueryBuilder setHeader(String key, String value) {
-    return PostgrestQueryBuilder._(
-      _config.copyWith(
-        headers: {..._config.headers, key: value},
-      ),
-    );
+    final headers = _withHeader(_config.headers, key, value);
+    return PostgrestQueryBuilder._(_config.copyWith(headers: headers));
   }
 
   /// Sends [token] as `Authorization: Bearer <token>` on the requests built by

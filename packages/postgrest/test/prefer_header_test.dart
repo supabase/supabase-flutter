@@ -401,6 +401,29 @@ void main() {
       );
     });
 
+    test('on the query builder keeps a client Prefer', () async {
+      try {
+        await clientWithPrefer('timezone=UTC')
+            .from('users')
+            .setHeader('Prefer', 'tx=rollback')
+            .insert({'username': 'foo'});
+      } catch (_) {}
+
+      expect(sentPreferences(), containsAll(['timezone=UTC', 'tx=rollback']));
+    });
+
+    test('on the query builder is merged across repeated calls', () async {
+      try {
+        await postgrest
+            .from('users')
+            .setHeader('Prefer', 'tx=rollback')
+            .setHeader('Prefer', 'timezone=UTC')
+            .select();
+      } catch (_) {}
+
+      expect(sentPreferences(), containsAll(['tx=rollback', 'timezone=UTC']));
+    });
+
     test('is the only Prefer when nothing else was set', () async {
       try {
         await postgrest

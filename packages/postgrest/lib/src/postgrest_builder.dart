@@ -132,6 +132,30 @@ void _applyStripNulls(Map<String, String> headers) {
 String? _emptyPreferAsNull(String? prefer) =>
     (prefer == null || prefer.isEmpty) ? null : prefer;
 
+/// Returns a copy of [headers] with [key] set to [value]. A `Prefer` value is
+/// merged entry by entry with the one [headers] holds, so a preference in
+/// [value] replaces only the one with the same name.
+Map<String, String> _withHeader(
+  Map<String, String> headers,
+  String key,
+  String value,
+) {
+  final updated = {...headers};
+  if (key.toLowerCase() == 'prefer') {
+    _mergePrefer(
+      updated,
+      value
+          .split(',')
+          .map((preference) => preference.trim())
+          .where((preference) => preference.isNotEmpty)
+          .toList(),
+    );
+  } else {
+    updated[key] = value;
+  }
+  return updated;
+}
+
 void _mergePrefer(Map<String, String> headers, List<String> preferences) {
   String keyOf(String preference) {
     final separator = preference.indexOf('=');
@@ -517,20 +541,7 @@ class PostgrestBuilder<T> implements Future<T> {
   /// `return=representation` or `resolution=merge-duplicates`, are kept. A
   /// preference in [value] wins over one with the same name.
   PostgrestBuilder<T> setHeader(String key, String value) {
-    final headers = {..._headers};
-    if (key.toLowerCase() == 'prefer') {
-      _mergePrefer(
-        headers,
-        value
-            .split(',')
-            .map((preference) => preference.trim())
-            .where((preference) => preference.isNotEmpty)
-            .toList(),
-      );
-    } else {
-      headers[key] = value;
-    }
-    return _copyWith(headers: headers);
+    return _copyWith(headers: _withHeader(_headers, key, value));
   }
 
   /// Returns a copy of this request that sends [token] as
