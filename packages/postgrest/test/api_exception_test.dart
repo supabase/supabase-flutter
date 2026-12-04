@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:http/http.dart'
     show ClientException, RequestAbortedException, StreamedResponse;
 import 'package:http/testing.dart';
@@ -38,13 +40,56 @@ void main() {
       );
       expect(exception.toJson(), {
         'message': 'boom',
-        'statusCode': 400,
-        'errorCode': 'PGRST100',
-        'requestId': 'request-1',
-        'traceId': _traceId,
+        'code': 'PGRST100',
         'details': 'unexpected token',
         'hint': 'check the filter',
+        'statusCode': 400,
+        'requestId': 'request-1',
+        'traceId': _traceId,
+        'headers': {},
+        'body': null,
       });
+    });
+
+    test('toJson round-trips through fromJson', () {
+      const exception = PostgrestApiException(
+        message: 'duplicate key value violates unique constraint',
+        statusCode: 409,
+        errorCode: '23505',
+        requestId: 'request-1',
+        traceId: _traceId,
+        headers: {'content-type': 'application/json'},
+        body: '{"code":"23505"}',
+        details: {'key': 'id'},
+        hint: 'use upsert',
+      );
+      final json =
+          jsonDecode(jsonEncode(exception.toJson())) as Map<String, dynamic>;
+
+      final copy = PostgrestApiException.fromJson(
+        json,
+        statusCode: json['statusCode'] as int,
+        requestId: json['requestId'] as String?,
+        traceId: json['traceId'] as String?,
+        headers: (json['headers'] as Map).cast<String, String>(),
+        body: json['body'] as String?,
+      );
+
+      expect(copy.toJson(), exception.toJson());
+    });
+
+    test('toJson writes details that are not JSON as loggable text', () {
+      final exception = PostgrestApiException(
+        message: 'Failed to read the response',
+        statusCode: 500,
+        details: const FormatException('read https://user:pass@example.com'),
+      );
+
+      final json = exception.toJson();
+
+      expect(() => jsonEncode(json), returnsNormally);
+      expect(json['details'], isA<String>());
+      expect(json['details'], isNot(contains('pass')));
     });
 
     test('toString keeps a URL in the details PostgREST reported', () {
