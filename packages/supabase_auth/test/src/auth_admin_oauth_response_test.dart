@@ -1,4 +1,4 @@
-import 'package:supabase_auth/src/auth_admin_oauth_api.dart';
+import 'package:supabase_auth/supabase_auth.dart';
 import 'package:test/test.dart';
 
 void main() {

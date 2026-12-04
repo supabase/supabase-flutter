@@ -766,6 +766,11 @@ features:
     status: implemented
     symbols:
       - AuthAdminOAuthApi.getClient
+    supporting_symbols:
+      - OAuthClientResponse
+      - OAuthClientResponse.OAuthClientResponse
+      - OAuthClientResponse.client
+      - OAuthClientResponse.fromJson
   auth.oauth_admin.update_client:
     status: implemented
     symbols:
@@ -790,6 +795,14 @@ features:
       - AuthAdminOAuthApi.listClients
     supporting_symbols:
       - AuthAdminApi.oauth
+      - OAuthClientListResponse
+      - OAuthClientListResponse.OAuthClientListResponse
+      - OAuthClientListResponse.audience
+      - OAuthClientListResponse.clients
+      - OAuthClientListResponse.fromJson
+      - OAuthClientListResponse.lastPage
+      - OAuthClientListResponse.nextPage
+      - OAuthClientListResponse.total
   auth.oauth_admin.regenerate_client_secret:
     status: implemented
     symbols:
