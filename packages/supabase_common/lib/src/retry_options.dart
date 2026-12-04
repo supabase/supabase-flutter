@@ -20,8 +20,9 @@ import 'package:supabase_common/src/backoff.dart';
 /// );
 /// ```
 ///
-/// The defaults are shared as well, with one exception: storage uploads are
-/// not retried unless a [count] above zero is configured.
+/// The defaults are shared as well, with two exceptions: auth retries a token
+/// refresh up to 8 times, and storage uploads are not retried unless a [count]
+/// above zero is configured.
 @immutable
 class SupabaseRetryOptions {
   const SupabaseRetryOptions({

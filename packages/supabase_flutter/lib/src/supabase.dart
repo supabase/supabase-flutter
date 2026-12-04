@@ -132,9 +132,8 @@ class Supabase {
   /// involving deep links.
   ///
   /// [interceptors] extend the client from the outside, see
-  /// [SupabaseClientInterceptor]. Each interceptor is paused when the app is
-  /// hidden, resumed when it returns to the foreground and disposed together
-  /// with the client.
+  /// [SupabaseClientInterceptor]. Each interceptor is resumed when the app
+  /// returns to the foreground and disposed together with the client.
   ///
   /// All Supabase packages log through `package:logging` using loggers under
   /// the `supabase` hierarchy (for example `supabase.auth` or
