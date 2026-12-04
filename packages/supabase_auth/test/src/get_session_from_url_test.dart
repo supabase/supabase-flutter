@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:supabase_auth/supabase_auth.dart';
 import 'package:test/test.dart';
 
@@ -94,9 +96,99 @@ void main() {
           expect(response.session.user.email, 'new@email.com');
           expect(response.redirectType, AuthRedirectType.emailChange);
           expect(implicitClient.currentUser?.email, 'new@email.com');
-          expect(events.last, expected);
+          expect(events, [AuthChangeEvent.initialSession, expected]);
         },
       );
+    }
+
+    test(
+      'decides the email_change event against the restored session',
+      () async {
+        final storage = _GatedStorage();
+        final signedIn = AuthClient(
+          url: 'https://example.supabase.co',
+          httpClient: MockSupabaseHttpClient(),
+          asyncStorage: storage,
+          persistSession: true,
+        );
+        await signInTestUser(signedIn);
+        await signedIn.dispose();
+        storage.gate = Completer<void>();
+        final implicitClient = AuthClient(
+          url: 'https://example.supabase.co',
+          httpClient: MockSupabaseHttpClient()
+            ..stubUser(user: testUserJson(email: 'new@email.com')),
+          asyncStorage: storage,
+          persistSession: true,
+          autoRefreshToken: false,
+          flowType: AuthFlowType.implicit,
+        );
+        addTearDown(implicitClient.dispose);
+        final events = <AuthChangeEvent>[];
+        final subscription = implicitClient.onAuthStateChange.listen(
+          (state) => events.add(state.event),
+        );
+        addTearDown(subscription.cancel);
+
+        final response = implicitClient.getSessionFromUrl(
+          _callbackUrl('3600', type: 'email_change'),
+        );
+        await pumpEventQueue();
+        storage.gate!.complete();
+        await response;
+        await pumpEventQueue();
+
+        expect(implicitClient.currentUser?.email, 'new@email.com');
+        expect(events, [
+          AuthChangeEvent.initialSession,
+          AuthChangeEvent.userUpdated,
+        ]);
+      },
+    );
+
+    for (final (heldUserId, expected) in [
+      (testUserId, AuthChangeEvent.userUpdated),
+      ('another-user-id', AuthChangeEvent.signedIn),
+      (null, AuthChangeEvent.signedIn),
+    ]) {
+      test('emits ${expected.name} for a PKCE email change code with a held '
+          'session of ${heldUserId ?? 'no user'}', () async {
+        final storage = TestAsyncStorage();
+        final httpClient = MockSupabaseHttpClient()
+          ..stubUser()
+          ..stubSignIn();
+        final requester = AuthClient(
+          url: 'https://example.supabase.co/auth/v1',
+          httpClient: httpClient,
+          asyncStorage: storage,
+          autoRefreshToken: false,
+        );
+        addTearDown(requester.dispose);
+        await signInTestUser(requester);
+        await requester.updateUser(UserAttributes(email: 'new@email.com'));
+        final pkceClient = AuthClient(
+          url: 'https://example.supabase.co/auth/v1',
+          httpClient: httpClient,
+          asyncStorage: storage,
+          autoRefreshToken: false,
+        );
+        addTearDown(pkceClient.dispose);
+        if (heldUserId != null) {
+          await signInTestUser(pkceClient, userId: heldUserId);
+        }
+        final events = <AuthChangeEvent>[];
+        final subscription = pkceClient.onAuthStateChange.listen(
+          (state) => events.add(state.event),
+        );
+        addTearDown(subscription.cancel);
+
+        final response = await pkceClient.exchangeCodeForSession('code');
+        await pumpEventQueue();
+
+        expect(response.redirectType, AuthRedirectType.emailChange);
+        expect(pkceClient.currentUser?.id, testUserId);
+        expect(events, [AuthChangeEvent.initialSession, expected]);
+      });
     }
 
     group('with the pkce flow', () {
@@ -248,4 +340,14 @@ void main() {
       });
     }
   });
+}
+
+class _GatedStorage extends MemoryAuthAsyncStorage {
+  Completer<void>? gate;
+
+  @override
+  Future<String?> getItem(String key) async {
+    await gate?.future;
+    return super.getItem(key);
+  }
 }

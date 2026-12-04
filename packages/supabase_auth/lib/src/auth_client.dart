@@ -819,9 +819,7 @@ class AuthClient {
 
     final session = _sessionFromResponse(response);
     if (storeSession) {
-      final event = _eventOf(redirectType, session);
-      _saveSession(session);
-      notifyAllSubscribers(event);
+      await _storeRedirectSession(redirectType, session);
     }
 
     return AuthSessionUrlResponse(session: session, redirectType: redirectType);
@@ -902,7 +900,20 @@ class AuthClient {
     }
   }
 
-  /// The event emitted once the session a redirect issued is stored.
+  /// Stores [session] from a [redirectType] link and emits its event.
+  ///
+  /// Waits for [initialized] first, so the event is decided against the
+  /// session restored from storage rather than against none.
+  Future<void> _storeRedirectSession(
+    AuthRedirectType redirectType,
+    Session session,
+  ) async {
+    await initialized;
+    final event = _eventOf(redirectType, session);
+    _saveSession(session);
+    notifyAllSubscribers(event);
+  }
+
   /// The event that saving [session] from a [redirectType] link emits, read
   /// before [session] replaces the current one.
   ///
@@ -1594,9 +1605,7 @@ class AuthClient {
     };
 
     if (storeSession) {
-      final event = _eventOf(redirectType, session);
-      _saveSession(session);
-      notifyAllSubscribers(event);
+      await _storeRedirectSession(redirectType, session);
     }
 
     return AuthSessionUrlResponse(session: session, redirectType: redirectType);
