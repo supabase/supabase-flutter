@@ -188,11 +188,7 @@ void main() {
           isA<AuthApiException>()
               .having((e) => e.errorCode, 'errorCode', 'access_denied')
               .having((e) => e.statusCode, 'statusCode', 403)
-              .having(
-                (e) => e.message,
-                'message',
-                'Error in URL with unspecified error_description',
-              ),
+              .having((e) => e.message, 'message', 'access_denied'),
         ),
       );
     });

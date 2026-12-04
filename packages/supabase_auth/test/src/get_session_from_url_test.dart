@@ -45,6 +45,21 @@ void main() {
       });
     }
 
+    test('takes the message from error without error_description', () async {
+      await expectLater(
+        client.getSessionFromUrl(
+          Uri.parse('http://localhost/callback#error=access_denied'),
+        ),
+        throwsA(
+          isA<AuthException>().having(
+            (e) => e.message,
+            'message',
+            'access_denied',
+          ),
+        ),
+      );
+    });
+
     for (final (type, redirectType) in [
       ('recovery', AuthRedirectType.passwordRecovery),
       ('email_change', AuthRedirectType.emailChange),
