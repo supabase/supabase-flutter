@@ -3144,8 +3144,6 @@ class AuthClient {
         ? const <String>{}
         : _boundAlgorithms(signingKey);
 
-    // If symmetric, missing or unsupported algorithm, or a key this client
-    // cannot verify with, fallback to getUser()
     if (signingKey == null || algorithm == null || boundAlgorithms.isEmpty) {
       await getUser(token);
       return GetClaimsResponse(
@@ -3218,7 +3216,7 @@ Set<String> _boundAlgorithms(JWK key) {
       _ => const <String>{},
     },
     'OKP' => switch (key['crv']) {
-      'Ed25519' || 'Ed448' => const {'EdDSA'},
+      'Ed25519' => const {'EdDSA'},
       _ => const <String>{},
     },
     _ => const <String>{},
@@ -3230,7 +3228,6 @@ Set<String> _boundAlgorithms(JWK key) {
   return algorithms.contains(keyAlgorithm) ? {keyAlgorithm} : const {};
 }
 
-/// The length of the `r || s` signature of each ECDSA algorithm, in bytes.
 const _ecdsaSignatureLengths = {
   'ES256': 64,
   'ES256K': 64,

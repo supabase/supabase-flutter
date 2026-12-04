@@ -73,6 +73,23 @@ const _rsaPublicJwk = {
   'e': 'AQAB',
 };
 
+const _es256kPrivateKeyPem = '''
+-----BEGIN PRIVATE KEY-----
+MIGEAgEAMBAGByqGSM49AgEGBSuBBAAKBG0wawIBAQQgBPjkKz91eLFUpWk9idv/
++oSVBi3V6l5EnRTsVMQNQhWhRANCAATuyK9dzLAARIuGt6uQ6NlVplrh4GZ+RvAS
+ATgnMFsc5+UeXnNbVM8Bibo/5ByaGasZG+Z0oKwL2RanEdnqcOGT
+-----END PRIVATE KEY-----''';
+
+const _es256kPublicJwk = {
+  'kty': 'EC',
+  'use': 'sig',
+  'crv': 'secp256k1',
+  'alg': 'ES256K',
+  'kid': 'es256k-test-key',
+  'x': '7sivXcywAESLhrerkOjZVaZa4eBmfkbwEgE4JzBbHOc',
+  'y': '5R5ec1tUzwGJuj_kHJoZqxkb5nSgrAvZFqcR2epw4ZM',
+};
+
 const _es384PrivateKeyPem = '''
 -----BEGIN PRIVATE KEY-----
 MIG2AgEAMBAGByqGSM49AgEGBSuBBAAiBIGeMIGbAgEBBDBYedW9NuzkQkuXRhE5
@@ -125,6 +142,18 @@ String _signEs256(
     algorithm: JWTAlgorithm.ES256,
     expiresIn: expiresIn,
   );
+}
+
+/// Pads both halves of the `r || s` signature of [token] with a zero byte,
+/// which leaves the integers it encodes unchanged.
+String _zeroPadSignature(String token) {
+  final parts = token.split('.');
+  final signature = base64Url.decode(base64Url.normalize(parts[2]));
+  final half = signature.length ~/ 2;
+  final padded = base64Url
+      .encode([0, ...signature.sublist(0, half), 0, ...signature.sublist(half)])
+      .replaceAll('=', '');
+  return '${parts[0]}.${parts[1]}.$padded';
 }
 
 String _signRs256(
@@ -233,7 +262,20 @@ void main() {
     );
   });
 
+  test(
+    'getClaims() rejects an ES256 token with a zero-padded signature',
+    () async {
+      await expectLater(
+        () =>
+            client.getClaims(_zeroPadSignature(_signEs256({'sub': 'user-id'}))),
+        throwsA(isA<AuthInvalidJwtException>()),
+      );
+      expect(mockClient.requestsTo('/user'), isEmpty);
+    },
+  );
+
   for (final (algorithm, privateKeyPem, publicJwk, signatureLength) in [
+    (JWTAlgorithm.ES256K, _es256kPrivateKeyPem, _es256kPublicJwk, 64),
     (JWTAlgorithm.ES384, _es384PrivateKeyPem, _es384PublicJwk, 96),
     (JWTAlgorithm.ES512, _es512PrivateKeyPem, _es512PublicJwk, 132),
   ]) {
@@ -280,23 +322,12 @@ void main() {
           () => client.getClaims('${parts[0]}.$forgedPayload.${parts[2]}'),
           throwsA(isA<AuthInvalidJwtException>()),
         );
+        expect(mockClient.requestsTo('/user'), isEmpty);
       });
 
       test('is rejected with a zero-padded signature', () async {
-        final parts = sign({'sub': 'user-id'}).split('.');
-        final signature = base64Url.decode(base64Url.normalize(parts[2]));
-        final half = signature.length ~/ 2;
-        final padded = base64Url
-            .encode([
-              0,
-              ...signature.sublist(0, half),
-              0,
-              ...signature.sublist(half),
-            ])
-            .replaceAll('=', '');
-
         await expectLater(
-          () => client.getClaims('${parts[0]}.${parts[1]}.$padded'),
+          () => client.getClaims(_zeroPadSignature(sign({'sub': 'user-id'}))),
           throwsA(isA<AuthInvalidJwtException>()),
         );
         expect(mockClient.requestsTo('/user'), isEmpty);
@@ -388,28 +419,29 @@ void main() {
       );
     });
 
-    test(
-      'is verified through the Auth server when an OKP key is not an EdDSA '
-      'curve',
-      () async {
-        mockClient
-          ..stub({
-            'keys': [
-              {'kty': 'OKP', 'crv': 'X25519', 'kid': _keyId, 'x': 'AAAA'},
-            ],
-          }, path: '/.well-known/jwks.json')
-          ..stubUser();
-        final token = withHeaderAlgorithm(
-          _signEs256({'sub': 'user-id'}),
-          'EdDSA',
-        );
+    for (final curve in ['X25519', 'Ed448']) {
+      test(
+        'is verified through the Auth server for an OKP key on $curve',
+        () async {
+          mockClient
+            ..stub({
+              'keys': [
+                {'kty': 'OKP', 'crv': curve, 'kid': _keyId, 'x': 'AAAA'},
+              ],
+            }, path: '/.well-known/jwks.json')
+            ..stubUser();
+          final token = withHeaderAlgorithm(
+            _signEs256({'sub': 'user-id'}),
+            'EdDSA',
+          );
 
-        final response = await client.getClaims(token);
+          final response = await client.getClaims(token);
 
-        expect(response.claims.subject, 'user-id');
-        expect(mockClient.requestsTo('/user'), hasLength(1));
-      },
-    );
+          expect(response.claims.subject, 'user-id');
+          expect(mockClient.requestsTo('/user'), hasLength(1));
+        },
+      );
+    }
 
     test('is accepted when only the key type and curve are declared', () async {
       stubKeyWithoutAlgorithm();
