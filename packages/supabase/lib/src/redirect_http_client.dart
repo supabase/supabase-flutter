@@ -26,7 +26,8 @@ const _bodyHeaders = {'content-type', 'content-encoding'};
 ///
 /// A redirect to another origin, one with another scheme, host or port, is
 /// returned unfollowed, so the `apikey`, the global headers and the body of a
-/// 307 or 308 never reach that origin.
+/// 307 or 308 never reach that origin. So is a redirect whose `Location` is
+/// not a URI.
 ///
 /// A 303 is followed with a GET without a body, a 307 or 308 with the same
 /// method and body, and a 301 or 302 only for a GET or HEAD. A body is only
@@ -53,14 +54,15 @@ Future<StreamedResponse> sendFollowingRedirects(
   var response = await inner.send(request);
   while (true) {
     final location = response.headers['location'];
+    final reference = location == null ? null : Uri.tryParse(location);
     final nextMethod = _redirectMethod(
       method,
       response.statusCode,
       canResendBody: body != null,
     );
-    final next = location == null || nextMethod == null
+    final next = reference == null || nextMethod == null
         ? null
-        : url.resolve(location);
+        : url.resolveUri(reference);
     if (nextMethod == null ||
         next == null ||
         next.scheme != url.scheme ||
