@@ -292,4 +292,31 @@ void main() {
       expect(payload.event, PresenceEvent.unknown);
     });
   });
+
+  group('Presence.deepClone', () {
+    test('shares no nested maps or lists with the original', () {
+      final original = Presence(
+        presenceReference: 'reference',
+        payload: {
+          'user': {'name': 'Ada'},
+          'tags': [
+            {'id': 1},
+          ],
+        },
+      );
+
+      final clone = original.deepClone();
+      (clone.payload['user'] as Map<String, dynamic>)['name'] = 'Grace';
+      final tags = clone.payload['tags'] as List<dynamic>;
+      (tags.first as Map<String, dynamic>)['id'] = 2;
+
+      expect(clone.presenceReference, 'reference');
+      expect(original.payload, {
+        'user': {'name': 'Ada'},
+        'tags': [
+          {'id': 1},
+        ],
+      });
+    });
+  });
 }

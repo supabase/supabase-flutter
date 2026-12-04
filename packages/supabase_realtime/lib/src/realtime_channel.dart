@@ -514,7 +514,7 @@ class RealtimeChannel {
     _ => null,
   };
 
-  /// The current presence state, keyed by presence key.
+  /// The current presence state, with one entry per presence key.
   List<SinglePresenceState> presenceState() {
     return _presence.state.entries
         .map(
