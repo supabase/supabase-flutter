@@ -63,16 +63,21 @@ void main() {
       expect(redirected.headers['authorization'], 'Bearer token');
     });
 
-    test('returns a redirect whose location is not a URI unfollowed', () async {
-      stubRedirect('/rest/v1/table', 'http://[');
+    for (final location in [
+      'http://[',
+      '$_supabaseUrl:999999999999999999999999/landing',
+    ]) {
+      test('returns a redirect to $location unfollowed as not a URI', () async {
+        stubRedirect('/rest/v1/table', location);
 
-      final response = await CrossOriginRedirectClient(
-        httpClient,
-      ).get(Uri.parse('$_supabaseUrl/rest/v1/table'));
+        final response = await CrossOriginRedirectClient(
+          httpClient,
+        ).get(Uri.parse('$_supabaseUrl/rest/v1/table'));
 
-      expect(response.statusCode, 302);
-      expect(httpClient.requests, hasLength(1));
-    });
+        expect(response.statusCode, 302);
+        expect(httpClient.requests, hasLength(1));
+      });
+    }
 
     test('returns a redirect to another origin after a redirect within '
         'it', () async {

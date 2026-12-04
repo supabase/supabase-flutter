@@ -54,20 +54,15 @@ Future<StreamedResponse> sendFollowingRedirects(
   var response = await inner.send(request);
   while (true) {
     final location = response.headers['location'];
-    final reference = location == null ? null : Uri.tryParse(location);
     final nextMethod = _redirectMethod(
       method,
       response.statusCode,
       canResendBody: body != null,
     );
-    final next = reference == null || nextMethod == null
+    final next = location == null || nextMethod == null
         ? null
-        : url.resolveUri(reference);
-    if (nextMethod == null ||
-        next == null ||
-        next.scheme != url.scheme ||
-        next.host != url.host ||
-        next.port != url.port) {
+        : _sameOriginTarget(url, location);
+    if (nextMethod == null || next == null) {
       return locations.isEmpty
           ? response
           : _RedirectedResponse(response, request: request, url: url);
@@ -100,6 +95,22 @@ Future<StreamedResponse> sendFollowingRedirects(
       redirected.bodyBytes = body;
     }
     response = await inner.send(redirected);
+  }
+}
+
+/// [location] resolved against [url] when it stays on the origin of [url],
+/// or `null` when it leaves it or is not a URI, such as one whose port is too
+/// large for an integer.
+Uri? _sameOriginTarget(Uri url, String location) {
+  try {
+    final next = url.resolve(location);
+    return next.scheme == url.scheme &&
+            next.host == url.host &&
+            next.port == url.port
+        ? next
+        : null;
+  } on FormatException {
+    return null;
   }
 }
 
