@@ -216,6 +216,14 @@ class SupabaseStorageClient extends StorageBucketApi {
   @internal
   Future<void> forgetResumableUploads() => _resumableUploadRegistry.forgetAll();
 
+  /// Pauses every resumable upload of this client, keeping their records so
+  /// that a later client can continue them with [resumeUpload], and waits for
+  /// the records to be written.
+  Future<void> dispose() async {
+    storageLogger.fine('Dispose SupabaseStorageClient');
+    await _resumableUploadRegistry.dispose();
+  }
+
   /// Returns an Iceberg REST Catalog client for an analytics bucket.
   ///
   /// [bucketId] is the identifier of the analytics bucket (the warehouse) whose

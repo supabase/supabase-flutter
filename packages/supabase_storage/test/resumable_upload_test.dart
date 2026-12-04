@@ -646,6 +646,25 @@ void main() {
     expect(await storage.resumableUploads(), isEmpty);
   });
 
+  test('dispose pauses every upload and keeps its record', () async {
+    httpClient.stubStall(method: HttpMethod.patch, times: 1);
+    final upload = storage
+        .from('videos')
+        .resumableUploadBinary('clip.mp4', data);
+    await upload.progress.first;
+    await pumpEventQueue();
+
+    await storage.dispose();
+
+    expect(upload.status, ResumableUploadStatus.paused);
+    expect(
+      httpClient.requestsTo(uploadUrlPath, method: HttpMethod.delete),
+      isEmpty,
+    );
+    final records = await createClient().resumableUploads();
+    expect(records.single.id, upload.id);
+  });
+
   test('cancels a failed upload resumed after forgetting it', () async {
     httpClient.stubText(
       'Forbidden',

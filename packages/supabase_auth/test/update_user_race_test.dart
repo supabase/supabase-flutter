@@ -39,9 +39,7 @@ void main() {
     );
   });
 
-  tearDown(() {
-    client.dispose();
-  });
+  tearDown(() => client.dispose());
 
   test(
     'a response for a user who signed out leaves the next user untouched',

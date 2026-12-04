@@ -238,7 +238,7 @@ void main() {
 
     final refresh = b.refreshSession();
     await pumpEventQueue();
-    b.dispose();
+    unawaited(b.dispose());
     readGate.complete();
     await expectLater(refresh, throwsA(isA<AuthException>()));
     await pumpEventQueue();

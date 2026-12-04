@@ -2647,7 +2647,7 @@ features:
     supporting_symbols:
       - IcebergRestCatalog
       - IcebergRestCatalog.IcebergRestCatalog
-      - IcebergRestCatalog.close
+      - IcebergRestCatalog.dispose
 
   # storage — configuration
   storage.configuration.auto_retry:
@@ -3725,6 +3725,7 @@ supporting_symbols:
   - SupabaseQueryBuilder.stream
   - SupabaseStorageClient
   - SupabaseStorageClient.SupabaseStorageClient
+  - SupabaseStorageClient.dispose
   - SupabaseStreamBuilder
   - SupabaseStreamBuilder.SupabaseStreamBuilder
   - SupabaseStreamBuilder.asyncExpand

@@ -50,9 +50,7 @@ void main() {
     );
   });
 
-  tearDown(() {
-    client.dispose();
-  });
+  tearDown(() => client.dispose());
 
   Future<({String message, String signature})> signSolanaMessage() async {
     final keyPair = await ed25519.newKeyPair();

@@ -37,7 +37,7 @@ void main() {
 
     Future<T> completeAfterDispose<T>(Future<T> request) async {
       await pumpEventQueue();
-      client.dispose();
+      unawaited(client.dispose());
       response.complete(jsonResponse(sessionJson));
       return request;
     }
@@ -93,7 +93,7 @@ void main() {
       await persistingClient.initialized;
       final request = persistingClient.signInAnonymously();
       await pumpEventQueue();
-      persistingClient.dispose();
+      unawaited(persistingClient.dispose());
       response.complete(jsonResponse(sessionJson));
 
       await request;
@@ -108,7 +108,7 @@ void main() {
         password: 'secret',
       );
       await pumpEventQueue();
-      client.dispose();
+      unawaited(client.dispose());
       response.complete(
         jsonResponse({
           'code': 400,
@@ -126,7 +126,8 @@ void main() {
       httpClient: MockSupabaseHttpClient(),
       autoRefreshToken: false,
       asyncStorage: TestAsyncStorage(),
-    )..dispose();
+    );
+    await client.dispose();
 
     await expectLater(
       client.recoverSession('{}'),

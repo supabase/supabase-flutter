@@ -59,5 +59,5 @@ Future<void> main() async {
 
   await catalog.dropTable(identifier);
   await catalog.dropNamespace(['analytics']);
-  catalog.close();
+  catalog.dispose();
 }

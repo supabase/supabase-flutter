@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:clock/clock.dart';
 import 'package:supabase/supabase.dart';
@@ -656,6 +657,58 @@ void main() {
       );
     });
 
+    group('dispose', () {
+      test('waits for the session to be persisted', () async {
+        final storage = _GatedAuthStorage();
+        final client = SupabaseClient(
+          supabaseUrl,
+          supabaseKey,
+          httpClient: MockSupabaseHttpClient(),
+          authOptions: AuthClientOptions(
+            autoRefreshToken: false,
+            persistSession: true,
+            asyncStorage: storage,
+          ),
+        );
+        await client.auth.initialized;
+        await signInTestUser(client.auth);
+        await pumpEventQueue();
+
+        var disposed = false;
+        final disposing = client.dispose().then((_) => disposed = true);
+        await pumpEventQueue();
+        expect(disposed, isFalse);
+
+        storage.gate.complete();
+        await disposing;
+        expect(disposed, isTrue);
+      });
+
+      test('pauses the resumable uploads of storage', () async {
+        const uploadUrl =
+            'http://localhost:54321/storage/v1/upload/resumable/upload-1';
+        final httpClient = MockSupabaseHttpClient()
+          ..stub(
+            '',
+            method: HttpMethod.post,
+            path: '/storage/v1/upload/resumable',
+            statusCode: 201,
+            headers: {'location': uploadUrl},
+          )
+          ..stubStall(method: HttpMethod.patch);
+        final client = testSupabaseClient(httpClient: httpClient);
+        final upload = client.storage
+            .from('videos')
+            .resumableUploadBinary('clip.mp4', Uint8List(10));
+        await upload.progress.first;
+        await pumpEventQueue();
+
+        await client.dispose();
+
+        expect(upload.status, ResumableUploadStatus.paused);
+      });
+    });
+
     group('JSON codec', () {
       test(
         'does not dispose a supplied codec, so the caller keeps ownership',
@@ -780,4 +833,14 @@ void main() {
       });
     });
   });
+}
+
+class _GatedAuthStorage extends MemoryAuthAsyncStorage {
+  final gate = Completer<void>();
+
+  @override
+  Future<void> setItem(String key, String value) async {
+    await gate.future;
+    await super.setItem(key, value);
+  }
 }

@@ -248,7 +248,7 @@ void main() {
       final refreshFuture = client.setSession('some-token');
       await Future<void>.delayed(Duration.zero);
 
-      client.dispose();
+      unawaited(client.dispose());
 
       await expectLater(
         refreshFuture,

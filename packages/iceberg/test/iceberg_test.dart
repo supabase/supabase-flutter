@@ -1425,19 +1425,19 @@ void main() {
     });
   });
 
-  group('close', () {
+  group('dispose', () {
     test('leaves a caller-provided client open', () async {
       stubOperation({'namespaces': []});
 
-      catalog.close();
+      catalog.dispose();
       await catalog.listNamespaces();
 
       expect(operations(), hasLength(1));
     });
 
-    test('a closed catalog that created its own client throws', () async {
+    test('a disposed catalog that created its own client throws', () async {
       final ownCatalog = IcebergRestCatalog(baseUrl: 'http://localhost')
-        ..close();
+        ..dispose();
 
       await expectLater(ownCatalog.listNamespaces(), throwsStateError);
     });

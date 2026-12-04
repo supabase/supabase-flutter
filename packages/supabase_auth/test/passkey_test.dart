@@ -20,9 +20,7 @@ void main() {
       );
     });
 
-    tearDown(() {
-      client.dispose();
-    });
+    tearDown(() => client.dispose());
 
     Future<Session> signInWithPasskey() {
       return client.passkey.verifyAuthentication(

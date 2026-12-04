@@ -300,6 +300,9 @@ class AuthClient {
   /// so a later state cannot be overtaken by an earlier write.
   Future<void> _storageWrites = Future.value();
 
+  /// How many of [_storageWrites] have not completed yet.
+  int _pendingStorageWrites = 0;
+
   /// Whether the reserved `sb_flow_id` query parameter is appended to the
   /// redirect URL of pkce flows, so a callback can be matched to the flow that
   /// started it.
@@ -2375,6 +2378,7 @@ class AuthClient {
       authLogger.fine('Not updating the persisted session, client disposed');
       return;
     }
+    _pendingStorageWrites++;
     _storageWrites = _storageWrites
         .then((_) => write(storage))
         .then(
@@ -2386,7 +2390,8 @@ class AuthClient {
               stackTrace,
             );
           },
-        );
+        )
+        .whenComplete(() => _pendingStorageWrites--);
   }
 
   /// Restores the session persisted by an earlier run, when there is one, and
@@ -2723,19 +2728,15 @@ class AuthClient {
     _emit(state, broadcast: false);
   }
 
-  /// Closes the auth state streams, stops auto refresh, and fails every
-  /// pending token refresh.
+  /// Closes the auth state streams, stops auto refresh, fails every pending
+  /// token refresh, and completes once the session changes made before are
+  /// persisted.
   @mustCallSuper
-  void dispose() {
+  Future<void> dispose() async {
     _isDisposed = true;
     unawaited(_onAuthStateChangeController.close());
     unawaited(_onAuthStateChangeControllerSync.close());
     unawaited(_broadcastChannelSubscription?.cancel());
-    final channel = _broadcastChannel;
-    if (channel != null) {
-      // Lets the events emitted before disposing reach the other tabs.
-      unawaited(_storageWrites.then((_) => channel.close()));
-    }
     for (final completer in _pendingRefreshes.values) {
       if (!completer.isCompleted) {
         completer.completeError(AuthException('Disposed'), StackTrace.current);
@@ -2743,6 +2744,13 @@ class AuthClient {
     }
     _pendingRefreshes.clear();
     stopAutoRefresh();
+    // Awaiting a future resumes in the zone it was created in, so a completed
+    // one from the fake async zone of a widget test would never resume here.
+    if (_pendingStorageWrites > 0) {
+      // Lets the events emitted before disposing reach the other tabs.
+      await _storageWrites;
+    }
+    _broadcastChannel?.close();
   }
 
   /// Generates a new JWT.

@@ -77,9 +77,7 @@ void main() {
     );
   });
 
-  tearDown(() {
-    client.dispose();
-  });
+  tearDown(() => client.dispose());
 
   Future<void> startRefresh() async {
     await signInTestUser(client);
