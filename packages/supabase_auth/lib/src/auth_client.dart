@@ -1503,7 +1503,9 @@ class AuthClient {
     final error = parameters['error'];
     if (error != null || errorDescription != null || errorCode != null) {
       final message =
-          errorDescription ?? 'Error in URL with unspecified error_description';
+          errorDescription ??
+          error ??
+          'Error in URL with unspecified error_description';
       // `error_code` carries either a numeric HTTP status (older links) or a
       // code such as `otp_expired`. Only the numeric form is a status, so fall
       // back to the `error` parameter for the code in that case.
