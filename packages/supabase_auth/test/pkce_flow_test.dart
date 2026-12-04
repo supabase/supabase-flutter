@@ -859,6 +859,34 @@ void main() {
       },
     );
 
+    test(
+      'with a flow id reports the rejection when the removal fails',
+      () async {
+        final failingClient = AuthClient(
+          url: 'https://example.com',
+          httpClient: httpClient,
+          asyncStorage: _FailingRemoveStorage(),
+        );
+        addTearDown(failingClient.dispose);
+        final flow = await failingClient.getOAuthSignInUrl(
+          provider: OAuthProvider.google,
+        );
+        httpClient.stub(
+          {'error_code': 'flow_state_expired', 'msg': 'Flow state expired'},
+          path: '/token',
+          statusCode: 400,
+        );
+
+        await expectLater(
+          failingClient.exchangeCodeForSession(
+            'auth-code',
+            flowId: flow.flowId,
+          ),
+          throwsA(isA<AuthApiException>()),
+        );
+      },
+    );
+
     test('without a flow id keeps the flow the server rejected', () async {
       final flow = await client.getOAuthSignInUrl(
         provider: OAuthProvider.google,
@@ -877,4 +905,10 @@ void main() {
       expect(await pendingVerifier(flow.flowId), isNotNull);
     });
   });
+}
+
+class _FailingRemoveStorage extends MemoryAuthAsyncStorage {
+  @override
+  Future<void> removeItem(String key) =>
+      Future.error(StateError('Storage is unavailable'));
 }
