@@ -98,6 +98,12 @@ class Supabase {
   /// keeps idle connections open for 60 seconds, and closes it when the client
   /// is disposed.
   ///
+  /// The client follows a redirect only within the origin of the request and
+  /// returns a redirect to another origin as an error. It asks [httpClient]
+  /// not to follow redirects itself, so an [httpClient] that ignores
+  /// [BaseRequest.followRedirects] must not follow one to another origin. On
+  /// the web, the browser follows every redirect.
+  ///
   /// Pass [jsonCodec] to encode and decode the JSON of the rest and functions
   /// clients some other way, for example through a native parser. A codec
   /// passed here is owned by the caller, so it is not disposed together with

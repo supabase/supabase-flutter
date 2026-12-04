@@ -46,6 +46,12 @@ import 'trace_http_client.dart';
 /// reuse it for the life of the process. To act on behalf of a user from that
 /// client, set the `Authorization` header on the individual call.
 ///
+/// The client follows a redirect only within the origin of the request and
+/// returns a redirect to another origin as an error. It asks [httpClient] not
+/// to follow redirects itself, so an [httpClient] that ignores
+/// [BaseRequest.followRedirects] must not follow one to another origin. On
+/// the web, the browser follows every redirect.
+///
 /// Set the `retryOptions` field of [storageOptions] to configure how an upload
 /// to Supabase storage that failed due to a network interruption is retried.
 ///
@@ -141,7 +147,7 @@ class SupabaseClient {
         authOptions.persistSession) {
       throw ArgumentError(_missingAsyncStorageMessage);
     }
-    final baseHttpClient = CrossOriginRedirectClient(
+    final baseHttpClient = SameOriginRedirectClient(
       httpClient ?? createDefaultHttpClient(),
     );
     final tracedHttpClient =

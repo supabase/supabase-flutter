@@ -622,6 +622,8 @@ explicitly:
 - [`exists()` only returns `false` for a missing object](#exists-only-returns-false-for-a-missing-object),
   so a missing bucket or an invalid token throws instead of returning `false`
 - [An `Authorization` header passed to `SupabaseClient` reaches the auth client](#an-authorization-header-passed-to-supabaseclient-reaches-the-auth-client)
+- [Redirects to another origin are returned instead of followed](#redirects-to-another-origin-are-returned-instead-of-followed),
+  so a call that used to end at another host now throws with the 3xx status
 - [Broadcast data arrives under `payload`](#broadcast-data-arrives-under-payload), so a `payload`
   key that you wrapped the data in yourself arrives nested twice
 - [`PostgresChangePayload.errors` is a `List<String>`](#postgreschangepayloaderrors-is-a-liststring),
@@ -3240,6 +3242,15 @@ An empty value, `.` and `..` throw an `ArgumentError` before any request is sent
 `authorizationId` of the OAuth server API that holds anything other than letters, digits, `-` and
 `_`. `functions.invoke()` still sends a subpath and a query string in the function name, such as
 `invoke('api/users?page=2')`, but throws an `ArgumentError` for a name with a `.` or `..` segment.
+
+#### Redirects to another origin are returned instead of followed
+
+Outside the web, the client follows a redirect only when its scheme, host and port match the
+request. A redirect to another origin, including another Supabase subdomain such as
+`project.storage.supabase.co` or an upgrade from `http` to `https`, is no longer followed. It comes
+back like any other response outside the 2xx range, so a query, an Edge Function call or a storage
+call throws its service exception with the 3xx status. To follow such a redirect, read its
+`location` from the `headers` of the `SupabaseApiException` and request that URL yourself.
 
 #### An `Authorization` header passed to `SupabaseClient` reaches the auth client
 
