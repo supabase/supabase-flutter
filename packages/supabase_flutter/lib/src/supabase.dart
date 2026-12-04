@@ -103,12 +103,13 @@ class Supabase {
   /// passed here is owned by the caller, so it is not disposed together with
   /// the client. One is created internally when this is omitted.
   ///
-  /// [realtimeOptions], [postgrestOptions], and [storageOptions]
-  /// configure their respective underlying clients, for example
-  /// `storageOptions.retryOptions` configures how an upload to Supabase
-  /// storage that failed due to a network interruption is retried. The
-  /// records that let a resumable upload continue after a restart are kept
-  /// in the storage of the session unless
+  /// [realtimeOptions], [postgrestOptions], [storageOptions] and
+  /// [functionsOptions] configure their respective underlying clients, for
+  /// example `storageOptions.retryOptions` configures how an upload to
+  /// Supabase storage that failed due to a network interruption is retried,
+  /// and `functionsOptions.region` picks the region Edge Functions are
+  /// invoked in. The records that let a resumable upload continue after a
+  /// restart are kept in the storage of the session unless
   /// `storageOptions.resumableUploadOptions.storage` names another.
   ///
   /// [requestTimeout] bounds how long a request to the database, auth,
@@ -151,6 +152,7 @@ class Supabase {
         const RealtimeLifecycleOptions(),
     PostgrestClientOptions postgrestOptions = const PostgrestClientOptions(),
     StorageClientOptions storageOptions = const StorageClientOptions(),
+    FunctionsClientOptions functionsOptions = const FunctionsClientOptions(),
     FlutterAuthClientOptions authOptions = const FlutterAuthClientOptions(),
     TracePropagationOptions tracePropagationOptions =
         const TracePropagationOptions(),
@@ -195,6 +197,7 @@ class Supabase {
       realtimeLifecycleOptions: realtimeLifecycleOptions,
       postgrestOptions: postgrestOptions,
       storageOptions: storageOptions,
+      functionsOptions: functionsOptions,
       authOptions: authOptions,
       tracePropagationOptions: tracePropagationOptions,
       accessToken: accessToken,
@@ -233,6 +236,7 @@ class Supabase {
     required RealtimeLifecycleOptions realtimeLifecycleOptions,
     required PostgrestClientOptions postgrestOptions,
     required StorageClientOptions storageOptions,
+    required FunctionsClientOptions functionsOptions,
     required FlutterAuthClientOptions authOptions,
     required TracePropagationOptions tracePropagationOptions,
     required Future<String?> Function()? accessToken,
@@ -268,6 +272,7 @@ class Supabase {
       authOptions: authOptions,
       postgrestOptions: postgrestOptions,
       storageOptions: storageOptions,
+      functionsOptions: functionsOptions,
       tracePropagationOptions: tracePropagationOptions,
       accessToken: accessToken,
       jsonCodec: jsonCodec,
@@ -452,6 +457,7 @@ class Supabase {
     required RealtimeLifecycleOptions realtimeLifecycleOptions,
     required PostgrestClientOptions postgrestOptions,
     required StorageClientOptions storageOptions,
+    required FunctionsClientOptions functionsOptions,
     required AuthClientOptions authOptions,
     required TracePropagationOptions tracePropagationOptions,
     required Future<String?> Function()? accessToken,
@@ -478,6 +484,7 @@ class Supabase {
       realtimeOptions: realtimeOptions,
       postgrestOptions: postgrestOptions,
       storageOptions: storageOptions,
+      functionsOptions: functionsOptions,
       authOptions: authOptions,
       tracePropagationOptions: tracePropagationOptions,
       accessToken: accessToken,

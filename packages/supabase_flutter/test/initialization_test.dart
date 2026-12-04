@@ -259,6 +259,23 @@ void main() {
           throwsA(isA<AuthException>()),
         );
       });
+
+      test('passes the functions options to the client', () async {
+        final httpClient = MockSupabaseHttpClient()..stubEdgeFunction('hello');
+        await Supabase.initialize(
+          url: supabaseUrl,
+          publishableKey: supabaseKey,
+          httpClient: httpClient,
+          functionsOptions: const FunctionsClientOptions(
+            region: FunctionsRegion.euWest1,
+          ),
+        );
+
+        await Supabase.instance.client.functions.invoke('hello');
+
+        final request = httpClient.requestsTo('/functions/v1/hello').single;
+        expect(request.headers['x-region'], 'eu-west-1');
+      });
     });
 
     group('Multiple initialization and disposal', () {
