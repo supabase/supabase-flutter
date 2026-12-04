@@ -906,7 +906,7 @@ class ResumableUpload {
         final statusCode => statusCode >= 500,
       };
 
-  static const _duplicateCode = 'Duplicate';
+  static const _duplicateCode = 'KeyAlreadyExists';
   static const _entityTooLargeCode = 'EntityTooLarge';
 
   /// The exception for an error [response] of a tus request. The tus routes

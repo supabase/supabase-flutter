@@ -490,7 +490,7 @@ void main() {
 
   test('carries the single request error codes on the creation', () async {
     for (final (statusCode, message, errorCode) in [
-      (409, 'The resource already exists', 'Duplicate'),
+      (409, 'The resource already exists', 'KeyAlreadyExists'),
       (413, 'Maximum size exceeded', 'EntityTooLarge'),
     ]) {
       httpClient.stubText(
@@ -531,7 +531,11 @@ void main() {
         throwsA(
           isA<StorageApiException>()
               .having((error) => error.statusCode, 'statusCode', 409)
-              .having((error) => error.errorCode, 'errorCode', 'Duplicate'),
+              .having(
+                (error) => error.errorCode,
+                'errorCode',
+                'KeyAlreadyExists',
+              ),
         ),
       );
       expect(
