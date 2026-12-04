@@ -1,3 +1,13 @@
+## 3.0.0-dev.19
+
+> Note: This release has breaking changes.
+
+ - **FIX**(postgrest): read a whole number result of rpc<double> as a double ([#2228](https://github.com/supabase/supabase-flutter/issues/2228)). ([c4f0aa80](https://github.com/supabase/supabase-flutter/commit/c4f0aa80972e6e806dee6d6e72a56bd2ca17c66a))
+ - **FIX**(postgrest): send null and nested list elements of filters as array literals ([#2212](https://github.com/supabase/supabase-flutter/issues/2212)). ([0031f9f6](https://github.com/supabase/supabase-flutter/commit/0031f9f6fbe7ff6318955af410065542899a15fc))
+ - **FIX**(postgrest): send no columns parameter when bulk rows have no keys ([#2209](https://github.com/supabase/supabase-flutter/issues/2209)). ([7120bfb6](https://github.com/supabase/supabase-flutter/commit/7120bfb639cf98cf7d28edf46b9044cc2badb40b))
+ - **FEAT**(postgrest): let generated write types set a column to the server's current time ([#2217](https://github.com/supabase/supabase-flutter/issues/2217)). ([a9d7614e](https://github.com/supabase/supabase-flutter/commit/a9d7614e6cb8d9975691d286192d8b7897e663e6))
+ - **BREAKING** **FEAT**(supabase): originate a trace context when no trace is active ([#1978](https://github.com/supabase/supabase-flutter/issues/1978)). ([dab9836c](https://github.com/supabase/supabase-flutter/commit/dab9836c3eb62b195e2c6cdd8f6ce76cd6c8fdaa))
+
 ## 3.0.0-dev.18
 
 > Note: This release has breaking changes.

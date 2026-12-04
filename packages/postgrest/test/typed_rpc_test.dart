@@ -204,10 +204,7 @@ void main() {
       await client.rpc
           .rows(
             'search_books',
-            arguments: {
-              'query': 'dart',
-              'tags': ['a', 'b,c'],
-            },
+            arguments: {'query': 'dart'},
             rowFromJson: Book.new,
             get: true,
           )
@@ -216,7 +213,6 @@ void main() {
       expect(lastRequest().method, HttpMethod.get.value);
       expect(lastRequest().url.queryParameters, {
         'query': 'dart',
-        'tags': '{a,"b,c"}',
         'id': 'gt.1',
       });
     });
@@ -225,7 +221,12 @@ void main() {
         'carry as a post request', () async {
       httpClient.stub(bookRows);
 
-      for (final query in ['eq.dart', 'not.in.(a)', 'fts(english).dart']) {
+      for (final query in [
+        'eq.dart',
+        'not.in.(a)',
+        'not.available',
+        'fts(english).dart',
+      ]) {
         await client.rpc.rows(
           'search_books',
           arguments: {'query': query},
@@ -255,6 +256,22 @@ void main() {
       expect(lastRequest().method, HttpMethod.post.value);
       expect(lastRequest().jsonBody, {'query': null});
 
+      await client.rpc
+          .rows(
+            'search_books',
+            arguments: {
+              'tags': ['a', 'b,c'],
+            },
+            rowFromJson: Book.new,
+            get: true,
+          )
+          .where(Books.id.gt(1));
+      expect(lastRequest().method, HttpMethod.post.value);
+      expect(lastRequest().jsonBody, {
+        'tags': ['a', 'b,c'],
+      });
+      expect(lastRequest().url.queryParameters, {'id': 'gt.1'});
+
       await client.rpc.rows(
         'search_books',
         arguments: {'query': 'equal.parts'},
@@ -262,6 +279,16 @@ void main() {
         get: true,
       );
       expect(lastRequest().method, HttpMethod.get.value);
+
+      for (final query in ['wfts(english', 'fts(x)y', 'nothing.new']) {
+        await client.rpc.rows(
+          'search_books',
+          arguments: {'query': query},
+          rowFromJson: Book.new,
+          get: true,
+        );
+        expect(lastRequest().method, HttpMethod.get.value);
+      }
     });
 
     test('retries a read-only call', () async {

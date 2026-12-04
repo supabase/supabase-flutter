@@ -131,6 +131,30 @@ void main() {
     expect(status, isNull);
   });
 
+  test('calls a function read-only with an argument that starts with '
+      'not.', () async {
+    final status = await postgrest.rpc.value(
+      'get_status',
+      arguments: {'name_param': 'not.available'},
+      fromJson: (json) => json as String?,
+      get: true,
+    );
+
+    expect(status, isNull);
+  });
+
+  test('calls a function read-only with an argument that starts with an '
+      'unclosed full-text search modifier', () async {
+    final status = await postgrest.rpc.value(
+      'get_status',
+      arguments: {'name_param': 'wfts(english'},
+      fromJson: (json) => json as String?,
+      get: true,
+    );
+
+    expect(status, isNull);
+  });
+
   test('calls a function of the schema it is given', () async {
     final status = await postgrest.rpc.value(
       'get_status',

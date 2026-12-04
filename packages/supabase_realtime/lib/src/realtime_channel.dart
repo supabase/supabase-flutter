@@ -66,6 +66,7 @@ class RealtimeChannel {
       for (final droppedPush in droppedPushes) {
         droppedPush.trigger(PushStatus.error, {});
       }
+      _failPresencePushes();
       // Deferred so that bindings registered after this one (such as the
       // status forwarding set up in [subscribe]) still run for this close
       // event before their controllers are closed.
@@ -78,6 +79,7 @@ class RealtimeChannel {
       }
       realtimeLogger.warning('Channel error: $topic (${reason.runtimeType})');
       _state = ChannelState.errored;
+      _failPresencePushes();
       if (socket.isConnected) {
         // A phx_error from the server, which carries the join ref, fails a
         // join in flight that the rejoin sends again, so its reply is not
@@ -159,8 +161,16 @@ class RealtimeChannel {
   @visibleForTesting
   Push get joinPush => _joinPush;
 
+  /// The number of pushes waiting for the channel to join.
+  @internal
+  @visibleForTesting
+  int get pushBufferLength => _pushBuffer.length;
+
   late final RetryTimer _rejoinTimer;
   List<Push> _pushBuffer = [];
+
+  /// The presence pushes waiting for their reply.
+  final _presencePushes = <Push>{};
   late final RealtimePresence _presence;
 
   /// The endpoint used for [httpSend].
@@ -425,6 +435,14 @@ class RealtimeChannel {
     }
   }
 
+  void _failPresencePushes() {
+    final pushes = _presencePushes.toList();
+    _presencePushes.clear();
+    for (final push in pushes) {
+      push.trigger(PushStatus.error, {});
+    }
+  }
+
   void _closeStreamControllers() {
     unawaited(_statusController.close());
     for (final controller in _eventControllers) {
@@ -517,7 +535,8 @@ class RealtimeChannel {
   /// channel reports [RealtimeSubscribeStatus.subscribed].
   ///
   /// [timeout] bounds how long to wait for the server to acknowledge it, and
-  /// defaults to the client's timeout.
+  /// defaults to the client's timeout. When the channel closes or errors
+  /// first, it resolves with [ChannelResponse.error] at once.
   ///
   /// A successful track turns presence on until the channel rejoins, so
   /// presence listeners can be added to it afterwards.
@@ -548,7 +567,8 @@ class RealtimeChannel {
   /// channel is not joined.
   ///
   /// [timeout] bounds how long to wait for the server to acknowledge it, and
-  /// defaults to the client's timeout.
+  /// defaults to the client's timeout. When the channel closes or errors
+  /// first, it resolves with [ChannelResponse.error] at once.
   Future<ChannelResponse> untrack({Duration? timeout}) {
     return send(
       type: RealtimeListenType.presence,
@@ -945,6 +965,11 @@ class RealtimeChannel {
       pushEvent.send();
     } else {
       pushEvent.startTimeout();
+      // A push that timed out is never sent, so it does not wait for the join.
+      pushEvent.receive(
+        PushStatus.timeout,
+        (_) => _pushBuffer.remove(pushEvent),
+      );
       _pushBuffer.add(pushEvent);
     }
 
@@ -1290,14 +1315,19 @@ class RealtimeChannel {
       return Future.error(error, stackTrace);
     }
 
+    void complete(ChannelResponse response) {
+      _presencePushes.remove(push);
+      if (!completer.isCompleted) {
+        completer.complete(response);
+      }
+    }
+
     if (isUnacknowledgedBroadcast) {
       // No reply will arrive, so the reply binding and the timeout are only
       // kept while the message waits in the buffer.
       void completeSent() {
         push.destroy();
-        if (!completer.isCompleted) {
-          completer.complete(ChannelResponse.ok);
-        }
+        complete(ChannelResponse.ok);
       }
 
       if (sendsImmediately) {
@@ -1307,25 +1337,21 @@ class RealtimeChannel {
       push.onSent = completeSent;
     }
 
-    push.receive(PushStatus.ok, (_) {
-      if (!completer.isCompleted) {
-        completer.complete(ChannelResponse.ok);
-      }
-    });
-    push.receive(PushStatus.error, (response) {
-      if (!completer.isCompleted) {
-        completer.complete(
+    push
+      ..receive(PushStatus.ok, (_) => complete(ChannelResponse.ok))
+      ..receive(
+        PushStatus.error,
+        (response) => complete(
           persist == null
               ? ChannelResponse.error
               : _persistenceResponse(response),
-        );
-      }
-    });
-    push.receive(PushStatus.timeout, (_) {
-      if (!completer.isCompleted) {
-        completer.complete(ChannelResponse.timedOut);
-      }
-    });
+        ),
+      )
+      ..receive(PushStatus.timeout, (_) => complete(ChannelResponse.timedOut));
+
+    if (type == RealtimeListenType.presence) {
+      _presencePushes.add(push);
+    }
 
     return completer.future;
   }
@@ -1365,6 +1391,8 @@ class RealtimeChannel {
   /// Resolves once the leave is sent, without waiting for the server to
   /// acknowledge it, so the result is normally [ChannelResponse.ok]. The
   /// channel is closed and removed from [RealtimeClient.channels] by then.
+  /// Its presence state is cleared: [onPresenceLeave] reports every presence
+  /// it held, then [onPresenceSync] the empty state.
   /// ```dart
   /// final response = await channel.unsubscribe();
   /// print(response); // ChannelResponse.ok
@@ -1373,6 +1401,7 @@ class RealtimeChannel {
     _state = ChannelState.leaving;
     void onClose() {
       realtimeLogger.fine('Channel leave: $topic');
+      _presence.clear();
       trigger(ChannelEvent.close.eventName(), 'leave', joinRef);
     }
 
@@ -1478,13 +1507,14 @@ class RealtimeChannel {
     _joinPush.destroy();
     _rejoinTimer.reset();
     _state = ChannelState.errored;
+    _failPresencePushes();
   }
 
   /// Dispatches an incoming [type] event with [payload] to every matching
   /// binding registered through [onEvents].
   ///
-  /// A `system` event whose [messageJoinRef] belongs to an earlier join of
-  /// this topic is dropped.
+  /// A `system`, `presence_state` or `presence_diff` event whose
+  /// [messageJoinRef] belongs to an earlier join of this topic is dropped.
   @internal
   void trigger(
     String type, [
@@ -1494,7 +1524,11 @@ class RealtimeChannel {
   ]) {
     final typeLower = type.toLowerCase();
 
-    if (typeLower == 'system' &&
+    if (const {
+          'system',
+          'presence_state',
+          'presence_diff',
+        }.contains(typeLower) &&
         messageJoinRef != null &&
         messageJoinRef != joinRef) {
       return;

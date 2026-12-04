@@ -169,22 +169,31 @@ void main() {
   group('rpc with get', () {
     setUp(() => httpClient.stub(null, path: '/rpc/f'));
 
+    // PostgREST drops a bare `q`, so the function would never get the argument
+    test('sends an empty string argument as key=', () async {
+      await client.rpc<void>('f', params: {'q': ''}, get: true).limit(1);
+
+      expect(httpClient.requests.last.url.query, 'q=&limit=1');
+    });
+
     test('encodes array elements as a Postgres array literal', () async {
-      await client.rpc<void>(
-        'f',
-        params: {
-          'tags': [
-            'Paris, France',
-            'Oslo',
-            'NULL',
-            '',
-            'a"b',
-            null,
-            ['x', 'y'],
-          ],
-        },
-        get: true,
-      );
+      await client
+          .rpc<void>(
+            'f',
+            params: {
+              'tags': [
+                'Paris, France',
+                'Oslo',
+                'NULL',
+                '',
+                'a"b',
+                null,
+                ['x', 'y'],
+              ],
+            },
+            get: true,
+          )
+          .head();
 
       expect(
         httpClient.requests.last.queryParameters['tags'],
@@ -193,25 +202,29 @@ void main() {
     });
 
     test('encodes a map as JSON', () async {
-      await client.rpc<void>(
-        'f',
-        params: {
-          'object': {'a': 1},
-        },
-        get: true,
-      );
+      await client
+          .rpc<void>(
+            'f',
+            params: {
+              'object': {'a': 1},
+            },
+            get: true,
+          )
+          .head();
 
       expect(httpClient.requests.last.queryParameters['object'], '{"a":1}');
     });
 
     test('sends numeric arrays unquoted', () async {
-      await client.rpc<void>(
-        'f',
-        params: {
-          'numbers': [37, 420, 64],
-        },
-        get: true,
-      );
+      await client
+          .rpc<void>(
+            'f',
+            params: {
+              'numbers': [37, 420, 64],
+            },
+            get: true,
+          )
+          .head();
 
       expect(
         httpClient.requests.last.queryParameters['numbers'],

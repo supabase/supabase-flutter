@@ -754,6 +754,68 @@ void main() {
       expect(client.currentSession, session);
       expect(events, isNot(contains(AuthChangeEvent.signedOut)));
     });
+
+    test(
+      'signs out when the session was refreshed during the request',
+      () async {
+        await signInTestUser(client, claims: {'session_id': 'session-1'});
+        await pumpEventQueue();
+        events.clear();
+        final refresh = Completer<Response>();
+        final logout = Completer<Response>();
+        httpClient
+          ..stubHandler(
+            (_) => refresh.future,
+            path: '/auth/v1/token',
+            query: {'grant_type': 'refresh_token'},
+          )
+          ..stubHandler((_) => logout.future, path: '/auth/v1/logout');
+
+        final refreshed = client.refreshSession();
+        final signOut = client.signOut(scope: SignOutScope.global);
+        await pumpEventQueue();
+        refresh.complete(
+          jsonResponse(
+            testSessionResponseJson(
+              accessToken: unsignedTestJwt({
+                'sub': testUserId,
+                'session_id': 'session-1',
+              }),
+              refreshToken: 'rotated',
+            ),
+          ),
+        );
+        await refreshed;
+        logout.complete(Response('', 204));
+        await signOut;
+        await pumpEventQueue();
+
+        expect(client.currentSession, isNull);
+        expect(events, [
+          AuthChangeEvent.tokenRefreshed,
+          AuthChangeEvent.signedOut,
+        ]);
+        expect(signOutReasons, [SignOutReason.userInitiated]);
+      },
+    );
+
+    test('keeps another session of the same user signed in', () async {
+      await signInTestUser(client, claims: {'session_id': 'session-1'});
+      final logout = Completer<Response>();
+      httpClient.stubHandler((_) => logout.future, path: '/auth/v1/logout');
+
+      final signOut = client.signOut(scope: SignOutScope.global);
+      await pumpEventQueue();
+      final session = await signInTestUser(
+        client,
+        claims: {'session_id': 'session-2'},
+      );
+      logout.complete(Response('', 204));
+      await signOut;
+      await pumpEventQueue();
+
+      expect(client.currentSession?.accessToken, session.accessToken);
+    });
   });
 
   group('signOut with the others scope', () {
@@ -788,7 +850,7 @@ void main() {
     );
 
     test(
-      'signs out as asked and throws when the refresh token was rejected',
+      'signs out as expired and throws when the refresh token was rejected',
       () async {
         await restoreExpiredSession();
         stubRejectedRefresh();
@@ -801,8 +863,42 @@ void main() {
 
         expect(client.currentSession, isNull);
         expect(events, [AuthChangeEvent.signedOut]);
-        expect(signOutReasons, [SignOutReason.userInitiated]);
+        expect(signOutReasons, [SignOutReason.sessionExpired]);
         expect(httpClient.requestsTo('/auth/v1/logout'), isEmpty);
+      },
+    );
+
+    test(
+      'signs out as expired and throws when the expired session has no '
+      'refresh token',
+      () async {
+        client.signInWithSession(
+          Session.fromJson(
+            testSessionResponseJson(accessToken: expiredAccessToken())
+              ..remove('refresh_token'),
+          ),
+        );
+        await pumpEventQueue();
+        events.clear();
+
+        await expectLater(
+          () => client.signOut(scope: SignOutScope.others),
+          throwsA(
+            isA<AuthSessionsNotRevokedException>()
+                .having((error) => error.scope, 'scope', SignOutScope.others)
+                .having(
+                  (error) => error.cause,
+                  'cause',
+                  isA<AuthSessionMissingException>(),
+                ),
+          ),
+        );
+        await pumpEventQueue();
+
+        expect(client.currentSession, isNull);
+        expect(events, [AuthChangeEvent.signedOut]);
+        expect(signOutReasons, [SignOutReason.sessionExpired]);
+        expect(httpClient.requests, isEmpty);
       },
     );
 

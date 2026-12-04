@@ -505,6 +505,21 @@ void main() {
     expect(mockClient.requestsTo('/user'), hasLength(3));
   });
 
+  test('a JWKS without keys fails and keeps the cache', () async {
+    final token = _signEs256({'sub': 'user-id'});
+    await client.getClaims(token);
+    final cachedAt = client.jwksCachedAt!.subtract(const Duration(minutes: 11));
+    client.jwksCachedAt = cachedAt;
+    mockClient
+      ..stub(<String, dynamic>{}, path: '/.well-known/jwks.json')
+      ..stubUser();
+
+    await expectLater(client.getClaims(token), throwsFormatException);
+
+    expect(client.jwksCachedAt, cachedAt);
+    expect(mockClient.requestsTo('/user'), isEmpty);
+  });
+
   test('an empty JWKS replaces the cached keys', () async {
     final token = _signEs256({'sub': 'user-id'});
     await client.getClaims(token);

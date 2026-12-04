@@ -117,9 +117,13 @@ melos test
 **Run tests with coverage (from a package directory):**
 
 ```bash
+dart pub global activate coverage
 cd packages/<package>
-dart test --coverage=coverage
+dart pub global run coverage:test_with_coverage --scope-output <package>
 ```
+
+Avoid `dart test --coverage`: it connects to the VM service once per test file and can hang
+when one of those connections is dropped.
 
 ### Running a Single Test File
 

@@ -1,3 +1,14 @@
+## 3.0.0-dev.16
+
+> Note: This release has breaking changes.
+
+ - **FIX**(auth): report a rejected refresh in signOut(scope: others) as expired ([#2239](https://github.com/supabase/supabase-flutter/issues/2239)). ([8675b08e](https://github.com/supabase/supabase-flutter/commit/8675b08e9b352af57cbc40bd7433bfed45ac76f5))
+ - **FIX**(auth): back off the JWKS refetch after a failed download ([#2235](https://github.com/supabase/supabase-flutter/issues/2235)). ([16613502](https://github.com/supabase/supabase-flutter/commit/166135024b66fde4fe6e997906fbeef7b7eaefb0))
+ - **FIX**(auth): discard the PKCE verifier when signUp returns a session ([#2226](https://github.com/supabase/supabase-flutter/issues/2226)). ([c7b0985b](https://github.com/supabase/supabase-flutter/commit/c7b0985bc90309657c380f1b0ba8d7621d0fff40))
+ - **FIX**(auth): check a broadcast session against the storage before using it ([#2220](https://github.com/supabase/supabase-flutter/issues/2220)). ([f3d7c8e0](https://github.com/supabase/supabase-flutter/commit/f3d7c8e0fbe18e99b91d31b5ba78ce1c4bb516fb))
+ - **FIX**(auth): honor storeSession in getSessionFromUrl for a pkce code ([#2213](https://github.com/supabase/supabase-flutter/issues/2213)). ([8cf52a3e](https://github.com/supabase/supabase-flutter/commit/8cf52a3e1b3e62090f3f0866599050c4e3de55ac))
+ - **BREAKING** **FEAT**(supabase): originate a trace context when no trace is active ([#1978](https://github.com/supabase/supabase-flutter/issues/1978)). ([dab9836c](https://github.com/supabase/supabase-flutter/commit/dab9836c3eb62b195e2c6cdd8f6ce76cd6c8fdaa))
+
 ## 3.0.0-dev.15
 
 > Note: This release has breaking changes.

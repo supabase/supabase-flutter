@@ -51,6 +51,32 @@ bool _holdSameTokens(Session? a, Session? b) =>
     a.accessToken == b.accessToken &&
     a.refreshToken == b.refreshToken;
 
+/// Whether [current] is the server session [revoked] came from: it holds the
+/// same tokens, or the same `session_id` claim, which a refresh keeps and a
+/// new sign-in changes.
+bool _isSameServerSession(Session revoked, Session? current) {
+  if (current == null) return false;
+  if (_holdSameTokens(revoked, current)) return true;
+  final sessionId = _sessionIdOf(revoked);
+  return sessionId != null && sessionId == _sessionIdOf(current);
+}
+
+/// How long a refresh waits for the persisted session before it goes on with
+/// the refresh token held in memory.
+const _persistedSessionReadTimeout = Duration(seconds: 2);
+
+String? _sessionIdOf(Session session) {
+  try {
+    final claims = decodeJwtPayload(session.accessToken).claims;
+    return switch (claims['session_id']) {
+      final String id => id,
+      _ => null,
+    };
+  } on AuthInvalidJwtException {
+    return null;
+  }
+}
+
 /// {@template auth_client}
 /// API client to interact with the Supabase Auth server.
 ///
@@ -1571,11 +1597,13 @@ class AuthClient {
   /// hold the other sessions of the user, so that also throws, and
   /// [SignOutScope.local] signs out this device instead. When the server
   /// rejects the refresh token, nothing is left to revoke the other sessions
-  /// with, so this device is signed out with [SignOutReason.userInitiated]
-  /// and this throws an [AuthSessionsNotRevokedException]. Sign in again to
-  /// revoke them. With [SignOutScope.global] the session is removed from this
-  /// device once the server has revoked it, unless another sign-in or
-  /// sign-out happened in the meantime.
+  /// with, so this device is signed out and this throws an
+  /// [AuthSessionsNotRevokedException]. Sign in again to revoke them. The
+  /// reason is [SignOutReason.userInitiated] with [SignOutScope.global], and
+  /// [SignOutReason.sessionExpired] with [SignOutScope.others], which did not
+  /// ask to end this session. With [SignOutScope.global] the session is
+  /// removed from this device once the server has revoked it, unless another
+  /// sign-in or sign-out happened in the meantime.
   ///
   /// If using [SignOutScope.others] scope, no [AuthChangeEvent.signedOut] event
   /// is fired, unless the refresh token was rejected.
@@ -1606,14 +1634,12 @@ class AuthClient {
       await _clearSignedOutState();
       return;
     }
-    // A sign-in or sign-out that happened while the session was refreshed or
-    // the request was in flight is newer than this sign-out.
-    final isCurrentSession = _holdSameTokens(session, _currentSession);
-    final versionBeforeRevoke = _sessionVersion;
     await _revokeSessions(session, scope);
+    // A sign-in or sign-out that happened while the session was refreshed or
+    // the request was in flight is newer than this sign-out, while a refresh
+    // of the revoked session is not.
     if (scope == SignOutScope.global &&
-        isCurrentSession &&
-        _sessionVersion == versionBeforeRevoke) {
+        _isSameServerSession(session, _currentSession)) {
       await _signOutLocally(SignOutReason.userInitiated);
     }
   }
@@ -1622,8 +1648,9 @@ class AuthClient {
   /// sessions [scope] covers, emitting no event when the refresh fails.
   ///
   /// A rejected refresh token leaves nothing to revoke the sessions with, so
-  /// this device is signed out as the user asked, and this throws an
-  /// [AuthSessionsNotRevokedException].
+  /// this device is signed out, as the user asked with [SignOutScope.global]
+  /// and because its session expired with [SignOutScope.others], and this
+  /// throws an [AuthSessionsNotRevokedException].
   Future<Session> _refreshForSignOut(
     Session session,
     SignOutScope scope,
@@ -1647,7 +1674,11 @@ class AuthClient {
         return session;
       }
       if (_sessionVersion != versionBeforeRefresh) rethrow;
-      await _signOutLocally(SignOutReason.userInitiated);
+      await _signOutLocally(
+        scope == SignOutScope.others
+            ? SignOutReason.sessionExpired
+            : SignOutReason.userInitiated,
+      );
       throw AuthSessionsNotRevokedException(scope: scope, cause: error);
     }
     // The previous refresh token stops working once the reuse interval has
@@ -2502,6 +2533,91 @@ class AuthClient {
     return null;
   }
 
+  /// Refreshes the stored session, whose refresh token is [refreshToken],
+  /// with the token returned by [_persistedRefreshToken].
+  ///
+  /// When the server rejects the persisted token, [refreshToken] is tried
+  /// once, so the outcome is decided by the token this client holds.
+  ///
+  /// Sends no request once the client is disposed, since another client may
+  /// own the stored session by then.
+  Future<Session> _refreshStoredSession(String refreshToken) async {
+    final persistedToken = await _persistedRefreshToken(refreshToken);
+    if (_isDisposed) throw AuthException('Disposed');
+    if (persistedToken == refreshToken) {
+      return _refreshAccessToken(refreshToken);
+    }
+    try {
+      return await _refreshAccessToken(persistedToken);
+    } on AuthException catch (error) {
+      if (_isTransientRefreshFailure(error) || _isDisposed) rethrow;
+      authLogger.fine(
+        'The persisted refresh token was rejected, refreshing with the one '
+        'this client holds',
+      );
+      return _refreshAccessToken(refreshToken);
+    }
+  }
+
+  /// The refresh token to send to refresh the stored session, whose refresh
+  /// token is [refreshToken].
+  ///
+  /// Another client persisting to the same storage, such as one in a
+  /// background isolate, may have refreshed the session since this client
+  /// loaded it. The server ends the session when it is refreshed with a token
+  /// that has been rotated more than once, so the token of the same server
+  /// session persisted with an access token that does not expire earlier is
+  /// returned instead. Returns [refreshToken] in every other case, including
+  /// when the storage does not answer within
+  /// [_persistedSessionReadTimeout].
+  Future<String> _persistedRefreshToken(String refreshToken) async {
+    final current = _currentSession;
+    final storage = _asyncStorage;
+    if (!_persistSession ||
+        storage == null ||
+        current == null ||
+        current.refreshToken != refreshToken) {
+      return refreshToken;
+    }
+    final versionBeforeRead = _sessionVersion;
+    final Session? persisted;
+    try {
+      final value = await _storageWrites
+          .then((_) => storage.getItem(_storageKey))
+          .timeout(_persistedSessionReadTimeout);
+      persisted = value == null ? null : _decodePersistedSession(value);
+    } catch (error, stackTrace) {
+      authLogger.warning(
+        'Could not read the persisted session before refreshing',
+        error,
+        stackTrace,
+      );
+      return refreshToken;
+    }
+    if (persisted == null ||
+        _isDisposed ||
+        _sessionVersion != versionBeforeRead) {
+      return refreshToken;
+    }
+    final persistedToken = persisted.refreshToken;
+    final persistedExpiresAt = persisted.expiresAt;
+    final currentExpiresAt = current.expiresAt;
+    final currentSessionId = _sessionIdOf(current);
+    final isSameServerSession = currentSessionId == null
+        ? persisted.user.id == current.user.id
+        : _sessionIdOf(persisted) == currentSessionId;
+    if (persistedToken == null ||
+        persistedToken == refreshToken ||
+        !isSameServerSession ||
+        persistedExpiresAt == null ||
+        (currentExpiresAt != null &&
+            persistedExpiresAt.isBefore(currentExpiresAt))) {
+      return refreshToken;
+    }
+    authLogger.fine('Refreshing with the token another client persisted');
+    return persistedToken;
+  }
+
   void _mayStartBroadcastChannel() {
     if (_persistSession &&
         const bool.fromEnvironment('dart.library.js_interop')) {
@@ -2686,6 +2802,10 @@ class AuthClient {
   /// ([notifyException]) for any other failure, which keeps the session so the
   /// next tick tries again.
   ///
+  /// When another client sharing the storage has refreshed the stored session
+  /// since, the request sends the refresh token that client persisted, see
+  /// [_refreshStoredSession].
+  ///
   /// A rejected [refreshToken] only affects the stored session that token
   /// belongs to. When the stored session holds a different refresh token,
   /// because [refreshSession] or [setSession] was given a token the client
@@ -2704,7 +2824,7 @@ class AuthClient {
     authLogger.fine('Refresh access token');
 
     try {
-      final session = await _refreshAccessToken(refreshToken);
+      final session = await _refreshStoredSession(refreshToken);
 
       // Discard the result if the client was disposed or the session was
       // replaced, for example by a concurrent signIn or signOut, while we were
@@ -2974,7 +3094,9 @@ class AuthClient {
   /// and a token that arrives earlier is verified through the Auth server like
   /// [getUser]. A refetch that resolves the `kid` clears the wait. A token
   /// without an `alg`, or with one this client cannot verify, is verified
-  /// through the Auth server as well.
+  /// through the Auth server as well. A JWKS download that fails, or whose
+  /// body is not a JWK Set with a `keys` array, throws and leaves the cache
+  /// as it was.
   ///
   /// [jwt] An optional specific JWT you wish to verify, not the one you
   ///       can obtain from [currentSession].
@@ -2982,7 +3104,8 @@ class AuthClient {
   ///           behavior of this method.
   ///
   /// Returns a [GetClaimsResponse] containing the JWT claims, or throws an
-  /// [AuthException] on error.
+  /// [AuthException] on error, and a [FormatException] when the JWKS download
+  /// answers with a body that is not a JWK Set.
   Future<GetClaimsResponse> getClaims([
     String? jwt,
     GetClaimsOptions? options,

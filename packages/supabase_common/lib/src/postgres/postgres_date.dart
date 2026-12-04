@@ -7,7 +7,7 @@ part of 'postgres_values.dart';
 /// PostgresDate(2024, 2, 29).literal              // 2024-02-29
 /// PostgresDate.parse('2024-02-29').toDateTime()  // DateTime(2024, 2, 29)
 /// PostgresDate.infinity.literal                  // infinity
-/// PostgresDate.now.literal                       // now
+/// PostgresDate.serverTime.literal                // now
 /// ```
 ///
 /// Years are counted the way [DateTime] counts them: year 0 is 1 BC and
@@ -19,9 +19,9 @@ part of 'postgres_values.dart';
 /// [year], [month], [day] and [toDateTime] are not defined for them and throw
 /// a [StateError].
 ///
-/// [now] stands for the current date of the database server. It is only
-/// meaningful in a value sent to the server, and its components, [toDateTime]
-/// and [compareTo] throw a [StateError].
+/// [serverTime] stands for the current date of the database server. It is
+/// only meaningful in a value sent to the server, and its components,
+/// [toDateTime] and [compareTo] throw a [StateError].
 @experimental
 final class PostgresDate implements PostgresValue, Comparable<PostgresDate> {
   /// The date [year]-[month]-[day].
@@ -33,7 +33,7 @@ final class PostgresDate implements PostgresValue, Comparable<PostgresDate> {
       _month = month,
       _day = day,
       _infinity = 0,
-      _isNow = false {
+      _isServerTime = false {
     if (month < 1 || month > 12) {
       throw ArgumentError.value(month, 'month', 'Must be between 1 and 12');
     }
@@ -51,14 +51,14 @@ final class PostgresDate implements PostgresValue, Comparable<PostgresDate> {
     : _year = 0,
       _month = 0,
       _day = 0,
-      _isNow = false;
+      _isServerTime = false;
 
-  const PostgresDate._now()
+  const PostgresDate._serverTime()
     : _year = 0,
       _month = 0,
       _day = 0,
       _infinity = 0,
-      _isNow = true;
+      _isServerTime = true;
 
   /// The calendar date of [dateTime] in the timezone it carries, so a UTC
   /// instant yields its UTC date and a local one its local date.
@@ -102,7 +102,7 @@ final class PostgresDate implements PostgresValue, Comparable<PostgresDate> {
 
   /// The current date of the database server, written as `now`, so the
   /// server's clock sets the value instead of the client's.
-  static const now = PostgresDate._now();
+  static const serverTime = PostgresDate._serverTime();
 
   static final _datePattern = RegExp(r'^(\d{4,})-(\d{2})-(\d{2})( BC)?$');
 
@@ -113,7 +113,7 @@ final class PostgresDate implements PostgresValue, Comparable<PostgresDate> {
   /// `1` for [infinity], `-1` for [negativeInfinity], `0` for a finite date.
   final int _infinity;
 
-  final bool _isNow;
+  final bool _isServerTime;
 
   /// The year, counted like [DateTime.year]: year 0 is 1 BC.
   int get year => _finite(_year);
@@ -125,26 +125,27 @@ final class PostgresDate implements PostgresValue, Comparable<PostgresDate> {
   int get day => _finite(_day);
 
   /// Whether this is a calendar date rather than [infinity],
-  /// [negativeInfinity] or [now].
-  bool get isFinite => _infinity == 0 && !_isNow;
+  /// [negativeInfinity] or [serverTime].
+  bool get isFinite => _infinity == 0 && !_isServerTime;
 
   /// Whether this is [infinity] or [negativeInfinity].
   bool get isInfinite => _infinity != 0;
 
   /// Midnight of this date, in the local timezone or, with [isUtc], in UTC.
   ///
-  /// Throws a [StateError] for [infinity], [negativeInfinity] and [now], and an
-  /// [ArgumentError] for a date outside the range [DateTime] can represent,
-  /// which ends long before the year 5874897 Postgres allows.
+  /// Throws a [StateError] for [infinity], [negativeInfinity] and
+  /// [serverTime], and an [ArgumentError] for a date outside the range
+  /// [DateTime] can represent, which ends long before the year 5874897
+  /// Postgres allows.
   DateTime toDateTime({bool isUtc = false}) =>
       isUtc ? DateTime.utc(year, month, day) : DateTime(year, month, day);
 
   /// The literal Postgres accepts and emits: `2024-02-29`, `0044-03-15 BC`,
-  /// `infinity` or `-infinity`, and `now` for [now], which Postgres only
-  /// accepts.
+  /// `infinity` or `-infinity`, and `now` for [serverTime], which Postgres
+  /// only accepts.
   @override
   String get literal {
-    if (_isNow) return 'now';
+    if (_isServerTime) return 'now';
     if (_infinity > 0) return 'infinity';
     if (_infinity < 0) return '-infinity';
     final isBc = _year < 1;
@@ -157,8 +158,8 @@ final class PostgresDate implements PostgresValue, Comparable<PostgresDate> {
 
   @override
   int compareTo(PostgresDate other) {
-    if (_isNow || other._isNow) {
-      throw StateError('now is only known to the server');
+    if (_isServerTime || other._isServerTime) {
+      throw StateError('serverTime has no value on the client');
     }
     if (_infinity != 0 || other._infinity != 0) {
       return _infinity.compareTo(other._infinity);
@@ -175,13 +176,14 @@ final class PostgresDate implements PostgresValue, Comparable<PostgresDate> {
   bool operator ==(Object other) =>
       other is PostgresDate &&
       other._infinity == _infinity &&
-      other._isNow == _isNow &&
+      other._isServerTime == _isServerTime &&
       other._year == _year &&
       other._month == _month &&
       other._day == _day;
 
   @override
-  int get hashCode => Object.hash(_infinity, _isNow, _year, _month, _day);
+  int get hashCode =>
+      Object.hash(_infinity, _isServerTime, _year, _month, _day);
 
   int _finite(int component) {
     if (!isFinite) {

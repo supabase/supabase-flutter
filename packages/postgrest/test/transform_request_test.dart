@@ -390,6 +390,19 @@ void main() {
       ('a null value', {'name_param': null}),
       ('a value that reads as a filter', {'name_param': 'eq.supabot'}),
       ('a value that reads as a negated filter', {'ids': 'not.in.(1)'}),
+      ('a value that starts with not.', {'status': 'not.available'}),
+      (
+        'a list value',
+        {
+          'ids': [1, 2],
+        },
+      ),
+      (
+        'a map value',
+        {
+          'filter': {'tag': 'dart'},
+        },
+      ),
     ]) {
       test('sends $description as a POST body', () async {
         await client.rpc('search', params: params, get: true);
@@ -401,6 +414,20 @@ void main() {
         expect(request.jsonBody, params);
       });
     }
+
+    test('sends a bytes value as a query parameter', () async {
+      await client.rpc(
+        'search',
+        params: {
+          'cover': Uint8List.fromList([1, 2]),
+        },
+        get: true,
+      );
+
+      final request = httpClient.requests.single;
+      expect(request.method, 'GET');
+      expect(request.queryParameters, {'cover': r'\x0102'});
+    });
 
     test('renders values JSON cannot carry the way a GET does', () async {
       await client.rpc(
@@ -426,6 +453,22 @@ void main() {
       });
     });
 
+    test('sends non-finite numbers of a list as text', () async {
+      await client.rpc(
+        'search',
+        params: {
+          'values': [1.5, double.nan, double.infinity, double.negativeInfinity],
+        },
+        get: true,
+      );
+
+      final request = httpClient.requests.single;
+      expect(request.method, 'POST');
+      expect(request.jsonBody, {
+        'values': [1.5, 'NaN', 'Infinity', '-Infinity'],
+      });
+    });
+
     test('keeps chained filters on a call sent as a POST', () async {
       await client
           .rpc('search', params: {'limit': 5}, get: true)
@@ -438,12 +481,103 @@ void main() {
       expect(request.jsonBody, {'limit': 5});
     });
 
+    test('head() sends a list argument as an array literal', () async {
+      await client
+          .rpc(
+            'search',
+            params: {
+              'ids': [1, 2],
+            },
+            get: true,
+          )
+          .head();
+
+      final request = httpClient.requests.single;
+      expect(request.method, 'HEAD');
+      expect(request.queryParameters, {'ids': '{1,2}'});
+    });
+
     test('head() still rejects arguments that do not fit a query', () {
       expect(
         () => client.rpc('search', params: {'limit': 5}, get: true).head(),
         throwsArgumentError,
       );
       expect(httpClient.requests, isEmpty);
+    });
+  });
+
+  group('rpc() with a non-finite double', () {
+    test('sends it as text in a POST body, at any depth', () async {
+      await client.rpc(
+        'measure',
+        params: {
+          'nan': double.nan,
+          'readings': Float64List.fromList([1.5, double.infinity]),
+          'bounds': {
+            'low': double.negativeInfinity,
+            'steps': [
+              {'value': double.nan},
+            ],
+          },
+        },
+      );
+
+      final request = httpClient.requests.single;
+      expect(request.method, 'POST');
+      expect(request.jsonBody, {
+        'nan': 'NaN',
+        'readings': [1.5, 'Infinity'],
+        'bounds': {
+          'low': '-Infinity',
+          'steps': [
+            {'value': 'NaN'},
+          ],
+        },
+      });
+    });
+
+    test(
+      'sends it as text when a read-only call falls back to a POST',
+      () async {
+        await client.rpc(
+          'measure',
+          params: {
+            'limit': double.infinity,
+            'bounds': {'high': double.infinity},
+            'cover': Uint8List.fromList([1, 2]),
+          },
+          get: true,
+        );
+
+        final request = httpClient.requests.single;
+        expect(request.method, 'POST');
+        expect(request.jsonBody, {
+          'limit': 'Infinity',
+          'bounds': {'high': 'Infinity'},
+          'cover': r'\x0102',
+        });
+      },
+    );
+
+    test('sends it as text in a GET query', () async {
+      await client.rpc(
+        'measure',
+        params: {
+          'value': double.nan,
+          'cover': Uint8List.fromList([1, 2]),
+        },
+        get: true,
+      );
+
+      final request = httpClient.requests.single;
+      expect(request.method, 'GET');
+      expect(request.queryParameters, {'value': 'NaN', 'cover': r'\x0102'});
+    });
+
+    test('sends a list of arguments with it as text', () async {
+      await client.rpc('measure', params: [double.negativeInfinity, 2.5]);
+
+      expect(httpClient.requests.single.jsonBody, ['-Infinity', 2.5]);
     });
   });
 

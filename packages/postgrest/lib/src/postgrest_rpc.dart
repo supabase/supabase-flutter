@@ -67,9 +67,9 @@ final class PostgrestRpc {
   /// request in read-only access mode, and [params] has to be a [Map] of
   /// named arguments or `null`, which are sent as query parameters. A call
   /// with an argument PostgREST would read as an option of the request, such
-  /// as `limit`, a `null` value, or a value it would read as a filter, such
-  /// as `eq.foo`, is sent as a `POST` instead, which is neither read-only
-  /// nor retried.
+  /// as `limit`, a `null` value, a list or map value, or a value it would
+  /// read as a filter, such as `eq.foo` or `not.available`, is sent as a
+  /// `POST` instead, which is neither read-only nor retried.
   /// {@endtemplate}
   ///
   /// ```dart
@@ -107,10 +107,10 @@ final class PostgrestRpc {
   /// When [get] is set, the function is called with a `GET` request in
   /// read-only access mode, so that it is retried like a select.
   /// [arguments] are then sent as query parameters, so they have to be a
-  /// [Map] of values a query parameter can hold, and not rows or `json`. A
-  /// call with an argument PostgREST would read as an option of the request,
-  /// such as `limit`, a `null` value, or a value it would read as a filter,
-  /// such as `eq.foo`, is sent as a `POST` instead, which is neither
+  /// [Map]. A call with an argument PostgREST would read as an option of the
+  /// request, such as `limit`, a `null` value, a list or map value, such as
+  /// rows or `json`, or a value it would read as a filter, such as `eq.foo`
+  /// or `not.available`, is sent as a `POST` instead, which is neither
   /// read-only nor retried.
   @experimental
   PostgrestTypedFilterBuilder<Row, List<Row>> rows<Row>(

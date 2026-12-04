@@ -193,19 +193,33 @@ extension on Uri {
   /// [key].
   ///
   /// Uses lists to allow multiple values for the same key.
-  Uri appendSearchParameters(String key, String value) {
-    final searchParameters = Map<String, dynamic>.of(queryParametersAll);
-    searchParameters[key] = [...?searchParameters[key], value];
-    return replace(queryParameters: searchParameters);
-  }
+  Uri appendSearchParameters(String key, String value) => _withSearchParameters(
+    {
+      ...queryParametersAll,
+      key: [...?queryParametersAll[key], value],
+    },
+  );
 
   /// Returns this url with the values of query parameter [key] replaced by
   /// [value].
-  Uri overrideSearchParameters(String key, String value) {
-    final searchParameters = Map<String, dynamic>.of(queryParametersAll);
-    searchParameters[key] = value;
-    return replace(queryParameters: searchParameters);
-  }
+  Uri overrideSearchParameters(String key, String value) =>
+      _withSearchParameters({
+        ...queryParametersAll,
+        key: [value],
+      });
+
+  /// Returns this url with [parameters] as its query, each value written as
+  /// `key=value`.
+  ///
+  /// `replace(queryParameters:)` writes an empty value as a bare `key`, which
+  /// PostgREST drops, so an empty function argument would never arrive.
+  Uri _withSearchParameters(Map<String, List<String>> parameters) => replace(
+    query: [
+      for (final MapEntry(:key, value: values) in parameters.entries)
+        for (final value in values)
+          [key, value].map(Uri.encodeQueryComponent).join('='),
+    ].join('&'),
+  );
 }
 
 /// Derives the awaited value of a request from its decoded [body] and the row
@@ -238,9 +252,15 @@ T _bodyAs<T>(Object? body) {
   if (T == _Nullable<PostgrestMap>) {
     return (body == null ? null : PostgrestMap.from(body as Map)) as T;
   }
-  // JSON decodes a whole number such as `4` (Postgres' `4::float8`) as an int
+  // JSON decodes a whole number such as `4` (Postgres' `4::float8`) as an
+  // int, and Postgres sends `NaN` and `Infinity` as strings.
   if (T == double || T == _Nullable<double>) {
-    return (body as num?)?.toDouble() as T;
+    return switch (body) {
+          null => null,
+          final num number => number.toDouble(),
+          _ => double.parse(body as String),
+        }
+        as T;
   }
   return body as T;
 }

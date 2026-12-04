@@ -721,11 +721,13 @@ class RealtimeClient {
   }
 
   /// Unsubscribes every channel and disconnects the socket.
+  ///
+  /// A channel created while the others are leaving keeps the socket open.
   Future<List<ChannelResponse>> removeAllChannels() async {
     final values = await Future.wait(
       _channels.toList().map((channel) => channel.unsubscribe()),
     );
-    await disconnect();
+    if (_channels.isEmpty) await disconnect();
     return values;
   }
 

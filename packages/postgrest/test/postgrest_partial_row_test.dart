@@ -216,6 +216,19 @@ void main() {
       expect(latest, DateTime.utc(2026, 9, 29, 10));
     });
 
+    // Postgres sends a `NaN` or `Infinity` float as a JSON string
+    test('a non-finite aggregate reads as a double', () async {
+      httpClient.stub({'amount.sum()': 'Infinity', 'amount.avg()': 'NaN'});
+
+      final row = await client.table(Orders.table).selectOnly([
+        Orders.amount.sum(),
+        Orders.amount.avg(),
+      ]).single();
+
+      expect(row.read(Orders.amount.sum()), double.infinity);
+      expect(row.read(Orders.amount.avg()), isNaN);
+    });
+
     test('two aggregates of the same function read apart', () async {
       httpClient.stub({'id.sum()': 6, 'amount.sum()': 40});
 

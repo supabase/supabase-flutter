@@ -129,6 +129,9 @@ class SupabaseClient {
          ...SupabaseConstants.defaultHeaders,
          ...?headers,
        },
+       _clientInfo =
+           headers?.header(HttpHeader.clientInfo) ??
+           SupabaseConstants.defaultHeaders[HttpHeader.clientInfo]!,
        _httpClient = httpClient,
        _jsonCodec = jsonCodec ?? YAJsonIsolate(),
        _ownsJsonCodec = jsonCodec == null {
@@ -215,6 +218,11 @@ class SupabaseClient {
   late final String _storageUrl = _serviceUrl(_supabaseUrl, 'storage/v1');
   late final String _functionsUrl = _serviceUrl(_supabaseUrl, 'functions/v1');
   final Map<String, String> _headers;
+
+  /// The `X-Client-Info` the client was created with, such as the one of
+  /// `supabase_flutter`, which assigning [headers] keeps unless the new
+  /// headers carry their own.
+  final String _clientInfo;
   final Client? _httpClient;
   late final Client _authHttpClient;
   late final Client _functionsHttpClient;
@@ -264,6 +272,9 @@ class SupabaseClient {
   /// with one carrying the new headers.
   PostgrestClient get rest => _rest;
 
+  /// The `X-Client-Info` header the client was created with is kept unless
+  /// [newHeaders] carries one.
+  ///
   /// To apply the new headers in existing realtime channels, manually
   /// unsubscribe and resubscribe these channels.
   set headers(Map<String, String> newHeaders) => _replaceHeaders(newHeaders);
@@ -271,7 +282,8 @@ class SupabaseClient {
   void _replaceHeaders(Map<String, String> newHeaders) {
     _headers.clear();
     _headers.addAll({
-      ...SupabaseConstants.defaultHeaders,
+      if (newHeaders.header(HttpHeader.clientInfo) == null)
+        HttpHeader.clientInfo: _clientInfo,
       ...newHeaders,
     });
 

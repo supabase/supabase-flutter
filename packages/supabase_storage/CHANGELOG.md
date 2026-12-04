@@ -1,3 +1,13 @@
+## 3.0.0-dev.16
+
+> Note: This release has breaking changes.
+
+ - **FIX**(storage): cancel the download when writeToFile fails before reading ([#2225](https://github.com/supabase/supabase-flutter/issues/2225)). ([be178a89](https://github.com/supabase/supabase-flutter/commit/be178a8952c34b1d8b29c22feebb0e5ce5ff3a13))
+ - **FIX**(storage): reject dot segments in object keys ([#2205](https://github.com/supabase/supabase-flutter/issues/2205)). ([cb3e12da](https://github.com/supabase/supabase-flutter/commit/cb3e12da63dce387efde3a0bda456011b75c9009))
+ - **FIX**(storage): read the Iceberg error envelope of analytics bucket errors ([#2202](https://github.com/supabase/supabase-flutter/issues/2202)). ([3ea91301](https://github.com/supabase/supabase-flutter/commit/3ea9130181c80210ecb3007181d091653c472190))
+ - **BREAKING** **FIX**(storage): require topK in vector index queryVectors ([#2210](https://github.com/supabase/supabase-flutter/issues/2210)). ([4b0ef22e](https://github.com/supabase/supabase-flutter/commit/4b0ef22ea4e12e6ecf6532c974df4c97cdbb7e8d))
+ - **BREAKING** **FEAT**(supabase): originate a trace context when no trace is active ([#1978](https://github.com/supabase/supabase-flutter/issues/1978)). ([dab9836c](https://github.com/supabase/supabase-flutter/commit/dab9836c3eb62b195e2c6cdd8f6ce76cd6c8fdaa))
+
 ## 3.0.0-dev.15
 
 > Note: This release has breaking changes.

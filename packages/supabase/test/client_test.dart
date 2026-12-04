@@ -594,6 +594,27 @@ void main() {
         expect(supabase.headers['X-Client-Info'], startsWith('supabase-dart/'));
       });
 
+      test('keeps the X-Client-Info it was created with', () {
+        final wrapped = SupabaseClient(
+          supabaseUrl,
+          supabaseKey,
+          headers: {'X-Client-Info': 'supabase-flutter/1.0.0'},
+        );
+        addTearDown(wrapped.dispose);
+
+        wrapped.headers = {'Custom-Header': 'custom-value'};
+
+        expect(wrapped.headers['X-Client-Info'], 'supabase-flutter/1.0.0');
+        expect(wrapped.rest.headers['X-Client-Info'], 'supabase-flutter/1.0.0');
+      });
+
+      test('takes an X-Client-Info in the new headers, in any case', () {
+        supabase.headers = {'x-client-info': 'my-app/2.0.0'};
+
+        expect(supabase.headers, isNot(contains('X-Client-Info')));
+        expect(supabase.headers['x-client-info'], 'my-app/2.0.0');
+      });
+
       test(
         'should preserve apikey on realtime headers when setting headers',
         () {

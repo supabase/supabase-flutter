@@ -89,7 +89,8 @@ For every table the generator emits:
   comes back converted and
   nullable, since a function can always return `NULL`. Calls are sent as a
   `POST`. A `STABLE` or `IMMUTABLE` function whose arguments fit in query
-  parameters also takes `get`, which sends the call as a `GET` in read-only
+  parameters, so none of them is a row, an array or `json`, also takes
+  `get`, which sends the call as a `GET` in read-only
   access mode, so that it is retried like a select. An argument that starts
   like a filter, such as `eq.foo`, or that is passed as `null` keeps the call
   a `POST`, which is not retried. Functions of a schema
@@ -242,9 +243,10 @@ name is imported.
   which parse what Postgres emits, including `infinity` dates and every
   `IntervalStyle`, and write themselves back as the literal Postgres
   accepts.
-- `PostgresTimestamp.now`, `PostgresDate.now` and `PostgresTime.now` write
-  `now`, so the database server's clock sets the column instead of the
-  client's: `BooksUpdate(updatedAt: PostgresTimestamp.now)`. They only mean
+- `PostgresTimestamp.serverTime`, `PostgresDate.serverTime` and
+  `PostgresTime.serverTime` write `now`, so the database server's clock sets
+  the column instead of the client's:
+  `BooksUpdate(updatedAt: PostgresTimestamp.serverTime)`. They only mean
   something in a value sent to the server.
 - `bytea` columns map to `Uint8List` and are written back as hex literals,
   the format Postgres emits by default; the escape output format is decoded
@@ -268,7 +270,8 @@ name is imported.
   JSON strings PostgREST sends them as. `numeric` columns map to `num`:
   PostgREST sends them as JSON numbers, and decoding keeps only what a Dart
   `int` or `double` holds, so select the column cast to `text` when every
-  digit counts.
+  digit counts. `NaN` and `Infinity`, which come as JSON strings, read as the
+  matching `double` in `numeric`, `real` and `double precision` columns.
 - pgvector `vector` and `halfvec` columns map to `List<double>`, carried as
   the `[0.1,0.2]` literal PostgREST sends, and their column tokens compare
   against vector literals. `sparsevec` columns stay `Object?`.

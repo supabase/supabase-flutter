@@ -159,7 +159,7 @@ final postgresTimestampNegativeInfinity = DateTime.fromMillisecondsSinceEpoch(
 /// timestamp sent in a filter or a range.
 ///
 /// [postgresTimestampInfinity] and [postgresTimestampNegativeInfinity] are
-/// written as `infinity` and `-infinity`, and [PostgresTimestamp.now] as
+/// written as `infinity` and `-infinity`, and [PostgresTimestamp.serverTime] as
 /// `now`.
 ///
 /// A UTC value ends in `Z`, `2026-01-01T12:00:00.000Z`, and a local one in
@@ -168,7 +168,7 @@ final postgresTimestampNegativeInfinity = DateTime.fromMillisecondsSinceEpoch(
 /// it shows to a `timestamp` column, which ignores the offset. A year past
 /// 9999 is written without the sign ISO 8601 requires, which Postgres rejects.
 String postgresTimestampLiteral(DateTime dateTime) {
-  if (identical(dateTime, PostgresTimestamp.now)) return 'now';
+  if (identical(dateTime, PostgresTimestamp.serverTime)) return 'now';
   if (dateTime.isAtSameMomentAs(postgresTimestampInfinity)) return 'infinity';
   if (dateTime.isAtSameMomentAs(postgresTimestampNegativeInfinity)) {
     return '-infinity';

@@ -28,18 +28,20 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Setup Flutter
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
-        with:
-          channel: 'stable'
-          cache: true
+      # Only Dart is installed here. Melos runs without Flutter as long as the
+      # global installation is the locked version and pubspec.lock looks up
+      # to date, so it does not hand over to the workspace installation.
+      - name: Setup Dart
+        uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
 
       - name: Detect affected packages
         id: detect
         run: |
           set -euo pipefail
 
-          dart pub global activate melos
+          MELOS_VERSION=$(yq '.packages.melos.version' pubspec.lock)
+          dart pub global activate melos "$MELOS_VERSION"
+          touch pubspec.lock
 
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             BASE="${{ github.event.pull_request.base.sha }}"
@@ -195,6 +197,10 @@ jobs:
         working-directory: packages/${{ matrix.package.name }}
         run: dart analyze --fatal-infos .
 
+      - name: Activate coverage
+        if: ${{ matrix.channel == 'stable' }}
+        run: dart pub global activate coverage 1.15.1
+
       - name: Wait for Supabase
         if: ${{ matrix.package.backend }}
         timeout-minutes: 10
@@ -224,27 +230,33 @@ jobs:
           COVERAGE: ${{ matrix.channel == 'stable' }}
         run: |
           set -euo pipefail
-          unit_coverage=()
-          integration_coverage=()
-          if [ "$COVERAGE" = "true" ]; then
-            scope="--coverage-package=^$PACKAGE\$"
-            unit_coverage=(--coverage-path=coverage/unit.lcov "$scope")
-            integration_coverage=(--coverage-path=coverage/integration.lcov "$scope")
-          fi
+          # `dart test --coverage-path` connects to the VM service once per
+          # test file, and when such a connection is dropped the file fails to
+          # load and the test runner never exits. test_with_coverage collects
+          # through a single connection instead.
+          run_tests() {
+            local name=$1
+            shift
+            if [ "$COVERAGE" = "true" ]; then
+              dart pub global run coverage:test_with_coverage \
+                --out "coverage/$name" --scope-output "$PACKAGE" -- "$@"
+            else
+              dart test "$@"
+            fi
+          }
           rm -rf coverage
           status=0
           if [ "$BACKEND" = "true" ]; then
             # Only the tests tagged "integration" use the shared stack, so the
             # rest can run concurrently.
-            dart test -x integration "${unit_coverage[@]}" || status=1
-            dart test -t integration --concurrency=1 \
-              "${integration_coverage[@]}" || status=1
+            run_tests unit -x integration || status=1
+            run_tests integration -t integration --concurrency=1 || status=1
           else
-            dart test "${unit_coverage[@]}" || status=1
+            run_tests unit || status=1
           fi
           if [ "$COVERAGE" = "true" ]; then
             # Coveralls sums the hits of a file listed twice in one report.
-            cat coverage/*.lcov > coverage/lcov.info
+            cat coverage/*/lcov.info > coverage/lcov.info
           fi
           exit "$status"
 
@@ -353,8 +365,32 @@ jobs:
           path-to-lcov: packages/supabase_flutter/coverage/lcov.info
           fail-on-error: false
 
-      - name: Test web (JS)
-        if: ${{ matrix.os == 'ubuntu-latest' && matrix.flutter-version == 'latest'}}
+  test-flutter-web:
+    name: Flutter Latest on web
+    needs: changes
+    if: ${{ needs.changes.outputs.flutter == 'true' }}
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: packages/supabase_flutter
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Resolve workspace dependencies
+        working-directory: .
+        run: flutter pub get
+
+      - name: Run web tests
         run: flutter test --platform chrome
 
   test-examples:
@@ -437,7 +473,7 @@ jobs:
 
   test-result:
     name: Test result
-    needs: [changes, test-dart, test-flutter, test-examples, dcm]
+    needs: [changes, test-dart, test-flutter, test-flutter-web, test-examples, dcm]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:

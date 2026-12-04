@@ -250,8 +250,9 @@ final class PostgrestTableRequest {
   /// run in a read-only transaction and be retried like a select.
   ///
   /// [PostgrestHttpTableExecutor] sends such a call as a `GET`, with
-  /// [payload] as query parameters, unless PostgREST would read one of them
-  /// as an option of the request or as a filter.
+  /// [payload] as query parameters, unless one of them is `null`, a list or
+  /// a map, or PostgREST would read it as an option of the request or as a
+  /// filter.
   final bool readOnly;
 
   /// The columns of the unique constraint an upsert merges on, or `null` for

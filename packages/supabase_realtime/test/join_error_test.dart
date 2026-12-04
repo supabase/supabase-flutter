@@ -87,6 +87,35 @@ void main() {
       });
     });
 
+    test('drops the broadcasts that timed out while it waited', () {
+      fakeAsync((async) {
+        final client = RealtimeClient(
+          'ws://localhost:0',
+          transport: transport.call,
+        );
+        transport.rejectNextJoin('room', reason: _unauthorized);
+        final channel = client.channel('room')..subscribe();
+        async.flushMicrotasks();
+
+        final responses = <ChannelResponse>[];
+        for (var i = 0; i < 3; i++) {
+          unawaited(
+            channel
+                .sendBroadcastMessage(event: 'move', payload: {'i': i})
+                .then(responses.add),
+          );
+        }
+        expect(channel.pushBufferLength, 3);
+        async.elapse(client.timeout + const Duration(seconds: 1));
+
+        expect(responses, List.filled(3, ChannelResponse.timedOut));
+        expect(channel.pushBufferLength, 0);
+
+        unawaited(client.disconnect());
+        async.flushMicrotasks();
+      });
+    });
+
     test(
       'reports an unconfirmed postgres changes subscription and rejoins',
       () {
