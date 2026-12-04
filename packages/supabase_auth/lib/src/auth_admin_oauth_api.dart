@@ -4,48 +4,6 @@ import 'fetch.dart';
 import 'types/fetch_options.dart';
 import 'types/types.dart';
 
-/// Response type for OAuth client operations.
-/// Only relevant when the OAuth 2.1 server is enabled in Supabase Auth.
-class OAuthClientResponse {
-  const OAuthClientResponse({this.client});
-
-  factory OAuthClientResponse.fromJson(Map<String, dynamic> json) {
-    return OAuthClientResponse(
-      client: json.isEmpty ? null : OAuthClient.fromJson(json),
-    );
-  }
-  final OAuthClient? client;
-}
-
-/// Response type for listing OAuth clients.
-/// Only relevant when the OAuth 2.1 server is enabled in Supabase Auth.
-class OAuthClientListResponse {
-  const OAuthClientListResponse({
-    required this.clients,
-    this.audience,
-    this.nextPage,
-    this.lastPage,
-    this.total = 0,
-  });
-
-  factory OAuthClientListResponse.fromJson(Map<String, dynamic> json) {
-    return OAuthClientListResponse(
-      clients: (json.listOf<Map<String, dynamic>>('clients') ?? const [])
-          .map(OAuthClient.fromJson)
-          .toList(),
-      audience: json.field('aud'),
-      nextPage: json.field<num?>('nextPage')?.toInt(),
-      lastPage: json.field<num?>('lastPage')?.toInt(),
-      total: json.field<num?>('total')?.toInt() ?? 0,
-    );
-  }
-  final List<OAuthClient> clients;
-  final String? audience;
-  final int? nextPage;
-  final int? lastPage;
-  final int total;
-}
-
 /// Contains all OAuth client administration methods.
 /// Only relevant when the OAuth 2.1 server is enabled in Supabase Auth.
 class AuthAdminOAuthApi {
@@ -60,28 +18,20 @@ class AuthAdminOAuthApi {
   final Map<String, String> _headers;
   final AuthFetch _fetch;
 
-  /// Lists all OAuth clients with optional pagination.
+  /// Lists all OAuth clients, the most recently created first.
   /// Only relevant when the OAuth 2.1 server is enabled in Supabase Auth.
   ///
   /// This function should only be called on a server. Never expose your
   /// `secret` key in the browser.
-  Future<OAuthClientListResponse> listClients({
-    int? page,
-    int? perPage,
-  }) async {
+  Future<List<OAuthClient>> listClients() async {
     final data = await _fetch.requestObject(
       '$_url/admin/oauth/clients',
       HttpMethod.get,
-      options: AuthRequestOptions(
-        headers: _headers,
-        query: {
-          'page': ?page?.toString(),
-          'per_page': ?perPage?.toString(),
-        },
-      ),
+      options: AuthRequestOptions(headers: _headers),
     );
 
-    return OAuthClientListResponse.fromJson(data);
+    final clients = data.listOf<Map<String, dynamic>>('clients') ?? const [];
+    return clients.map(OAuthClient.fromJson).toList();
   }
 
   /// Creates a new OAuth client.
@@ -89,7 +39,7 @@ class AuthAdminOAuthApi {
   ///
   /// This function should only be called on a server. Never expose your
   /// `secret` key in the browser.
-  Future<OAuthClientResponse> createClient(
+  Future<OAuthClient> createClient(
     CreateOAuthClientOptions options,
   ) async {
     final data = await _fetch.requestObject(
@@ -101,7 +51,7 @@ class AuthAdminOAuthApi {
       ),
     );
 
-    return OAuthClientResponse.fromJson(data);
+    return OAuthClient.fromJson(data);
   }
 
   /// Gets details of a specific OAuth client.
@@ -109,7 +59,7 @@ class AuthAdminOAuthApi {
   ///
   /// This function should only be called on a server. Never expose your
   /// `secret` key in the browser.
-  Future<OAuthClientResponse> getClient(String clientId) async {
+  Future<OAuthClient> getClient(String clientId) async {
     validateUuid(clientId);
 
     final data = await _fetch.requestObject(
@@ -120,7 +70,7 @@ class AuthAdminOAuthApi {
       ),
     );
 
-    return OAuthClientResponse.fromJson(data);
+    return OAuthClient.fromJson(data);
   }
 
   /// Updates an existing OAuth client.
@@ -128,7 +78,7 @@ class AuthAdminOAuthApi {
   ///
   /// This function should only be called on a server. Never expose your
   /// `secret` key in the browser.
-  Future<OAuthClientResponse> updateClient(
+  Future<OAuthClient> updateClient(
     String clientId,
     UpdateOAuthClientOptions options,
   ) async {
@@ -143,7 +93,7 @@ class AuthAdminOAuthApi {
       ),
     );
 
-    return OAuthClientResponse.fromJson(data);
+    return OAuthClient.fromJson(data);
   }
 
   /// Deletes an OAuth client.
@@ -151,18 +101,14 @@ class AuthAdminOAuthApi {
   ///
   /// This function should only be called on a server. Never expose your
   /// `secret` key in the browser.
-  Future<OAuthClientResponse> deleteClient(String clientId) async {
+  Future<void> deleteClient(String clientId) async {
     validateUuid(clientId);
 
-    final data = await _fetch.requestObject(
+    await _fetch.request(
       '$_url/admin/oauth/clients/$clientId',
       HttpMethod.delete,
-      options: AuthRequestOptions(
-        headers: _headers,
-      ),
+      options: AuthRequestOptions(headers: _headers, noResolveJson: true),
     );
-
-    return OAuthClientResponse.fromJson(data);
   }
 
   /// Regenerates the secret for an OAuth client.
@@ -170,7 +116,7 @@ class AuthAdminOAuthApi {
   ///
   /// This function should only be called on a server. Never expose your
   /// `secret` key in the browser.
-  Future<OAuthClientResponse> regenerateClientSecret(String clientId) async {
+  Future<OAuthClient> regenerateClientSecret(String clientId) async {
     validateUuid(clientId);
 
     final data = await _fetch.requestObject(
@@ -181,6 +127,6 @@ class AuthAdminOAuthApi {
       ),
     );
 
-    return OAuthClientResponse.fromJson(data);
+    return OAuthClient.fromJson(data);
   }
 }

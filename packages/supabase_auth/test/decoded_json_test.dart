@@ -220,15 +220,15 @@ void main() {
       );
     });
 
-    test('listClients throws a FormatException for a non-numeric total', () {
+    test('listClients throws a FormatException for clients that are not a '
+        'list', () {
       httpClient.stub({
-        'clients': [_oauthClientJson()],
-        'total': '1',
+        'clients': _oauthClientJson(),
       }, path: '/admin/oauth/clients');
 
       expect(
         client.admin.oauth.listClients(),
-        _throwsFormatExceptionNaming('total'),
+        _throwsFormatExceptionNaming('clients'),
       );
     });
 

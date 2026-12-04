@@ -418,9 +418,7 @@ class AuthOauthApiFixture {
   late final String _serviceRoleToken;
 
   Future<OAuthClient> createOAuthClient(CreateOAuthClientOptions request) {
-    return _client.admin.oauth
-        .createClient(request)
-        .then((response) => response.client!);
+    return _client.admin.oauth.createClient(request);
   }
 
   Future<String> authorizeClient(OAuthClient client) async {

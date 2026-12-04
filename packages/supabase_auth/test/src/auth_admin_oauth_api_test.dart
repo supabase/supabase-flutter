@@ -48,12 +48,11 @@ void main() {
         clientUri: 'https://example.com',
       );
 
-      final response = await client.admin.oauth.createClient(parameters);
-      expect(response.client, isNotNull);
-      expect(response.client?.clientName, 'Test OAuth Client');
-      expect(response.client?.redirectUris, ['https://example.com/callback']);
-      expect(response.client?.clientSecret, isNotNull);
-      expect(response.client?.clientId, isNotNull);
+      final oauthClient = await client.admin.oauth.createClient(parameters);
+      expect(oauthClient.clientName, 'Test OAuth Client');
+      expect(oauthClient.redirectUris, ['https://example.com/callback']);
+      expect(oauthClient.clientSecret, isNotNull);
+      expect(oauthClient.clientId, isNotEmpty);
     });
 
     test('list OAuth clients', () async {
@@ -64,9 +63,11 @@ void main() {
       );
       await client.admin.oauth.createClient(parameters);
 
-      final response = await client.admin.oauth.listClients();
-      expect(response.clients, isNotEmpty);
-      // aud is optional
+      final clients = await client.admin.oauth.listClients();
+      expect(
+        clients.map((oauthClient) => oauthClient.clientName),
+        contains('Test OAuth Client for List'),
+      );
     });
 
     test('get OAuth client by ID', () async {
@@ -75,13 +76,12 @@ void main() {
         clientName: 'Test OAuth Client for Get',
         redirectUris: ['https://example.com/callback'],
       );
-      final createResponse = await client.admin.oauth.createClient(parameters);
-      final clientId = createResponse.client!.clientId;
+      final created = await client.admin.oauth.createClient(parameters);
+      final clientId = created.clientId;
 
-      final response = await client.admin.oauth.getClient(clientId);
-      expect(response.client, isNotNull);
-      expect(response.client?.clientId, clientId);
-      expect(response.client?.clientName, 'Test OAuth Client for Get');
+      final oauthClient = await client.admin.oauth.getClient(clientId);
+      expect(oauthClient.clientId, clientId);
+      expect(oauthClient.clientName, 'Test OAuth Client for Get');
     });
 
     test('update OAuth client', () async {
@@ -90,26 +90,23 @@ void main() {
         clientName: 'Test OAuth Client for Update',
         redirectUris: ['https://example.com/callback'],
       );
-      final createResponse = await client.admin.oauth.createClient(
-        createParameters,
-      );
-      final clientId = createResponse.client!.clientId;
+      final created = await client.admin.oauth.createClient(createParameters);
+      final clientId = created.clientId;
 
       // Update the client
       final updateParameters = UpdateOAuthClientOptions(
         clientName: 'Updated OAuth Client Name',
       );
-      final updateResponse = await client.admin.oauth.updateClient(
+      final updated = await client.admin.oauth.updateClient(
         clientId,
         updateParameters,
       );
-      expect(updateResponse.client, isNotNull);
-      expect(updateResponse.client?.clientId, clientId);
-      expect(updateResponse.client?.clientName, 'Updated OAuth Client Name');
+      expect(updated.clientId, clientId);
+      expect(updated.clientName, 'Updated OAuth Client Name');
 
       // Verify the update by getting the client again
-      final getResponse = await client.admin.oauth.getClient(clientId);
-      expect(getResponse.client?.clientName, 'Updated OAuth Client Name');
+      final fetched = await client.admin.oauth.getClient(clientId);
+      expect(fetched.clientName, 'Updated OAuth Client Name');
     });
 
     test('regenerate OAuth client secret', () async {
@@ -118,16 +115,15 @@ void main() {
         clientName: 'Test OAuth Client for Regenerate',
         redirectUris: ['https://example.com/callback'],
       );
-      final createResponse = await client.admin.oauth.createClient(parameters);
-      final clientId = createResponse.client!.clientId;
-      final originalSecret = createResponse.client!.clientSecret;
+      final created = await client.admin.oauth.createClient(parameters);
+      final clientId = created.clientId;
+      final originalSecret = created.clientSecret;
 
-      final response = await client.admin.oauth.regenerateClientSecret(
+      final regenerated = await client.admin.oauth.regenerateClientSecret(
         clientId,
       );
-      expect(response.client, isNotNull);
-      expect(response.client?.clientSecret, isNotNull);
-      expect(response.client?.clientSecret, isNot(originalSecret));
+      expect(regenerated.clientSecret, isNotNull);
+      expect(regenerated.clientSecret, isNot(originalSecret));
     });
 
     test('delete OAuth client', () async {
@@ -136,13 +132,16 @@ void main() {
         clientName: 'Test OAuth Client for Delete',
         redirectUris: ['https://example.com/callback'],
       );
-      final createResponse = await client.admin.oauth.createClient(parameters);
-      final clientId = createResponse.client!.clientId;
+      final created = await client.admin.oauth.createClient(parameters);
+      final clientId = created.clientId;
 
-      // Delete returns 204 No Content with empty body
-      final response = await client.admin.oauth.deleteClient(clientId);
-      // The server returns 204 with no body, so client will be null
-      expect(response.client, isNull);
+      await client.admin.oauth.deleteClient(clientId);
+
+      final clients = await client.admin.oauth.listClients();
+      expect(
+        clients.map((oauthClient) => oauthClient.clientId),
+        isNot(contains(clientId)),
+      );
     });
   });
 
