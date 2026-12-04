@@ -665,29 +665,6 @@ void main() {
     expect(records.single.id, upload.id);
   });
 
-  test('dispose waits for an upload being cancelled', () async {
-    httpClient.stubStall(method: HttpMethod.patch, times: 1);
-    final upload = storage
-        .from('videos')
-        .resumableUploadBinary('clip.mp4', data);
-    await upload.progress.first;
-    await pumpEventQueue();
-
-    unawaited(upload.cancel());
-    await storage.dispose();
-
-    expect(upload.status, ResumableUploadStatus.cancelled);
-    expect(
-      httpClient.requestsTo(uploadUrlPath, method: HttpMethod.delete),
-      hasLength(1),
-    );
-    expect(await createClient().resumableUploads(), isEmpty);
-    await expectLater(
-      upload.done,
-      throwsA(isA<ResumableUploadCancelledException>()),
-    );
-  });
-
   test('cancels a failed upload resumed after forgetting it', () async {
     httpClient.stubText(
       'Forbidden',

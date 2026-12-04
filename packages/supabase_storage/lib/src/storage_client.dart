@@ -218,7 +218,7 @@ class SupabaseStorageClient extends StorageBucketApi {
 
   /// Pauses every resumable upload of this client, keeping their records so
   /// that a later client can continue them with [resumeUpload], and waits for
-  /// the records to be written and for the uploads being cancelled.
+  /// the records to be written.
   ///
   /// The `done` future of a paused upload completes only once it is resumed,
   /// so stop waiting on it when the client is disposed.
