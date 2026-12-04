@@ -545,28 +545,27 @@ void main() {
       );
     }
 
-    test('drops trace headers on a redirect to a third-party host', () async {
-      httpClient.stub({'ok': true}, path: '/landing');
-      stubRedirect('/rest/v1/table', '$thirdPartyUrl/landing');
+    for (final location in [
+      '$thirdPartyUrl/landing',
+      'https://other.supabase.co/landing',
+    ]) {
+      test('returns a redirect to $location unfollowed', () async {
+        stubRedirect('/rest/v1/table', location, statusCode: 308);
 
-      final response = await client(
-        optionsWith(() => context),
-      ).get(Uri.parse('$_supabaseUrl/rest/v1/table'));
+        final response = await client(
+          optionsWith(() => context),
+        ).patch(Uri.parse('$_supabaseUrl/rest/v1/table'), body: '{"a":1}');
 
-      expect(response.statusCode, 200);
-      expect(response.request?.url, Uri.parse('$_supabaseUrl/rest/v1/table'));
-      final [original, redirected] = httpClient.requests;
-      expect(original.headers['traceparent'], _sampledTraceparent);
-      expect(original.request.followRedirects, isFalse);
-      expect(redirected.url, Uri.parse('$thirdPartyUrl/landing'));
-      expect(redirected.headers.containsKey('traceparent'), isFalse);
-      expect(redirected.headers.containsKey('tracestate'), isFalse);
-      expect(redirected.headers.containsKey('baggage'), isFalse);
-    });
+        expect(response.statusCode, 308);
+        final [original] = httpClient.requests;
+        expect(original.headers['traceparent'], _sampledTraceparent);
+        expect(original.request.followRedirects, isFalse);
+      });
+    }
 
     test('reports the redirected URL on the streamed response', () async {
       httpClient.stub(null, path: '/landing');
-      stubRedirect('/rest/v1/table', '$thirdPartyUrl/landing');
+      stubRedirect('/rest/v1/table', '/landing');
       final request = Request(
         HttpMethod.get.value,
         Uri.parse('$_supabaseUrl/rest/v1/table'),
@@ -582,57 +581,9 @@ void main() {
         isA<BaseResponseWithUrl>().having(
           (redirected) => redirected.url,
           'url',
-          Uri.parse('$thirdPartyUrl/landing'),
+          Uri.parse('$_supabaseUrl/landing'),
         ),
       );
-    });
-
-    test('keeps trace headers on a redirect between Supabase hosts', () async {
-      httpClient.stub(null, path: '/landing');
-      stubRedirect('/rest/v1/table', 'https://other.supabase.co/landing');
-
-      await client(
-        optionsWith(() => context),
-      ).get(Uri.parse('$_supabaseUrl/rest/v1/table'));
-
-      final redirected = httpClient.requests.last;
-      expect(redirected.url.host, 'other.supabase.co');
-      expect(redirected.headers['traceparent'], _sampledTraceparent);
-      expect(redirected.headers['tracestate'], 'vendor=value');
-      expect(redirected.headers['baggage'], 'key=value');
-    });
-
-    test('keeps trace headers the caller set on a redirect', () async {
-      httpClient.stub(null, path: '/landing');
-      stubRedirect('/rest/v1/table', '$thirdPartyUrl/landing');
-
-      await client(optionsWith(() => context)).get(
-        Uri.parse('$_supabaseUrl/rest/v1/table'),
-        headers: {'baggage': 'caller=value'},
-      );
-
-      final redirected = httpClient.requests.last;
-      expect(redirected.headers['baggage'], 'caller=value');
-      expect(redirected.headers.containsKey('traceparent'), isFalse);
-    });
-
-    test('drops credentials on a redirect to another origin', () async {
-      httpClient.stub(null, path: '/landing');
-      stubRedirect('/rest/v1/table', 'https://other.supabase.co/landing');
-
-      await client(optionsWith(() => context)).get(
-        Uri.parse('$_supabaseUrl/rest/v1/table'),
-        headers: {
-          'Authorization': 'Bearer token',
-          'Proxy-Authorization': 'Basic credentials',
-          'apikey': 'key',
-        },
-      );
-
-      final redirected = httpClient.requests.last;
-      expect(redirected.headers.containsKey('authorization'), isFalse);
-      expect(redirected.headers.containsKey('proxy-authorization'), isFalse);
-      expect(redirected.headers.containsKey('apikey'), isFalse);
     });
 
     test('keeps credentials and resolves a relative redirect', () async {
@@ -652,11 +603,7 @@ void main() {
 
     test('follows a 303 on a POST as a GET without a body', () async {
       httpClient.stub(null, path: '/landing');
-      stubRedirect(
-        '/rest/v1/rpc/fn',
-        '$thirdPartyUrl/landing',
-        statusCode: 303,
-      );
+      stubRedirect('/rest/v1/rpc/fn', '/landing', statusCode: 303);
 
       await client(
         optionsWith(() => context),
@@ -665,11 +612,10 @@ void main() {
       final redirected = httpClient.requests.last;
       expect(redirected.method, HttpMethod.get.value);
       expect(redirected.bodyBytes, isEmpty);
-      expect(redirected.headers.containsKey('traceparent'), isFalse);
     });
 
     test('returns a redirect of a POST other than a 303 unfollowed', () async {
-      stubRedirect('/rest/v1/table', '$thirdPartyUrl/landing');
+      stubRedirect('/rest/v1/table', '/landing');
 
       final response = await client(
         optionsWith(() => context),
@@ -693,28 +639,6 @@ void main() {
       expect(redirected.body, '{"a":1}');
       expect(redirected.headers['traceparent'], _sampledTraceparent);
     });
-
-    test(
-      'drops trace headers on a write redirected to a third party',
-      () async {
-        httpClient.stub(null, path: '/landing');
-        stubRedirect(
-          '/rest/v1/table',
-          '$thirdPartyUrl/landing',
-          statusCode: 308,
-        );
-
-        await client(
-          optionsWith(() => context),
-        ).patch(Uri.parse('$_supabaseUrl/rest/v1/table'), body: '{"a":1}');
-
-        final redirected = httpClient.requests.last;
-        expect(redirected.method, HttpMethod.patch.value);
-        expect(redirected.body, '{"a":1}');
-        expect(redirected.headers.containsKey('traceparent'), isFalse);
-        expect(redirected.headers.containsKey('baggage'), isFalse);
-      },
-    );
 
     test('follows a 303 on a PUT as a GET without a body', () async {
       httpClient.stub(null, path: '/landing');

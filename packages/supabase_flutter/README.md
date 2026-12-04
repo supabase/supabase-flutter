@@ -1242,10 +1242,10 @@ client logs a warning the first time it sees one.
 
 The headers are only added to requests addressed to a Supabase host: your
 project URL, `*.supabase.co`, `*.supabase.in`, and `localhost`, `127.0.0.1`
-and `::1` for local development. Third-party hosts never receive them: when a
-Supabase host redirects a request to another host, the redirected request is
-sent without them. The exception is the web, where the browser follows
-redirects itself and a redirect to another host still carries the headers.
+and `::1` for local development. Third-party hosts never receive them: the
+client returns a redirect to another origin instead of following it. The
+exception is the web, where the browser follows redirects itself and a
+redirect to another host still carries the headers.
 They are sent on every HTTP request the client makes, including realtime
 broadcasts sent over HTTP, but not over the realtime WebSocket connection.
 

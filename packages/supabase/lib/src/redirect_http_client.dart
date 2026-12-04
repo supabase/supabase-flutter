@@ -3,8 +3,8 @@ import 'package:meta/meta.dart';
 
 const _isWeb = bool.fromEnvironment('dart.library.js_interop');
 
-/// Follows the redirects of [_inner] one hop at a time, so the Supabase key
-/// and other credentials never reach another origin.
+/// Follows the redirects of [_inner] within the origin of the request, one hop
+/// at a time, and returns a redirect to another origin unfollowed.
 @internal
 class CrossOriginRedirectClient extends BaseClient {
   CrossOriginRedirectClient(this._inner);
@@ -19,26 +19,14 @@ class CrossOriginRedirectClient extends BaseClient {
   void close() => _inner.close();
 }
 
-/// The headers dropped when a redirect leaves the origin of the request.
-const _credentialHeaders = {
-  'authorization',
-  'www-authenticate',
-  'proxy-authorization',
-  'proxy-authenticate',
-  'cookie',
-  'cookie2',
-  'apikey',
-};
-
 /// The headers describing a body, dropped when a redirect drops the body.
 const _bodyHeaders = {'content-type', 'content-encoding'};
 
 /// Sends [request] through [inner] and follows its redirects itself.
 ///
-/// The credential headers and the `apikey` are removed once a redirect
-/// leaves the origin of the request, and every header [dropOnRedirectTo]
-/// returns `true` for, given its lowercased name and the next URL, is removed
-/// on that hop.
+/// A redirect to another origin, one with another scheme, host or port, is
+/// returned unfollowed, so the `apikey`, the global headers and the body of a
+/// 307 or 308 never reach that origin.
 ///
 /// A 303 is followed with a GET without a body, a 307 or 308 with the same
 /// method and body, and a 301 or 302 only for a GET or HEAD. A body is only
@@ -51,9 +39,8 @@ const _bodyHeaders = {'content-type', 'content-encoding'};
 @internal
 Future<StreamedResponse> sendFollowingRedirects(
   Client inner,
-  BaseRequest request, {
-  bool Function(String name, Uri next)? dropOnRedirectTo,
-}) async {
+  BaseRequest request,
+) async {
   if (_isWeb || !request.followRedirects) {
     return inner.send(request);
   }
@@ -71,13 +58,19 @@ Future<StreamedResponse> sendFollowingRedirects(
       response.statusCode,
       canResendBody: body != null,
     );
-    if (location == null || nextMethod == null) {
+    final next = location == null || nextMethod == null
+        ? null
+        : url.resolve(location);
+    if (nextMethod == null ||
+        next == null ||
+        next.scheme != url.scheme ||
+        next.host != url.host ||
+        next.port != url.port) {
       return locations.isEmpty
           ? response
           : _RedirectedResponse(response, request: request, url: url);
     }
     await response.stream.drain<void>();
-    final next = url.resolve(location);
     if (locations.length >= request.maxRedirects) {
       throw ClientException('Redirect limit exceeded', next);
     }
@@ -90,17 +83,11 @@ Future<StreamedResponse> sendFollowingRedirects(
       method = nextMethod;
       body = null;
     }
-    final isSameOrigin =
-        url.scheme == next.scheme &&
-        url.host == next.host &&
-        url.port == next.port;
     headers.removeWhere((name, _) {
       final lowercased = name.toLowerCase();
       return lowercased == 'content-length' ||
           lowercased == 'transfer-encoding' ||
-          (dropsBody && _bodyHeaders.contains(lowercased)) ||
-          (!isSameOrigin && _credentialHeaders.contains(lowercased)) ||
-          (dropOnRedirectTo?.call(lowercased, next) ?? false);
+          (dropsBody && _bodyHeaders.contains(lowercased));
     });
     url = next;
     final redirected = Request(method, url)

@@ -52,12 +52,7 @@ class TracePropagationClient extends BaseClient {
     if (addedHeaders.isEmpty) {
       return _inner.send(request);
     }
-    return sendFollowingRedirects(
-      _inner,
-      request,
-      dropOnRedirectTo: (name, next) =>
-          addedHeaders.contains(name) && !_shouldPropagateTo(next),
-    );
+    return sendFollowingRedirects(_inner, request);
   }
 
   bool _shouldPropagateTo(Uri url) {
