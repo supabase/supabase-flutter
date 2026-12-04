@@ -32,7 +32,7 @@ class StorageFileApi {
   Map<String, String> _headers;
 
   /// The ID of the bucket this namespace operates on.
-  final String? bucketId;
+  final String bucketId;
   final SupabaseRetryOptions _retryOptions;
   final Fetch _storageFetch;
   final ResumableUploadRegistry _resumableUploadRegistry;
@@ -76,7 +76,7 @@ class StorageFileApi {
   }
 
   late final String _encodedBucketId = encodePathSegment(
-    '$bucketId',
+    bucketId,
     name: 'bucketId',
   );
 
@@ -353,7 +353,7 @@ class StorageFileApi {
   }) {
     final cleanPath = _removeEmptyFolders(path);
     return _resumableUploadRegistry.start(
-      bucketId: bucketId!,
+      bucketId: bucketId,
       path: cleanPath,
       source: source,
       contentType:
