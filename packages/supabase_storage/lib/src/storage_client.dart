@@ -218,7 +218,10 @@ class SupabaseStorageClient extends StorageBucketApi {
 
   /// Pauses every resumable upload of this client, keeping their records so
   /// that a later client can continue them with [resumeUpload], and waits for
-  /// the records to be written.
+  /// the records to be written and for the uploads being cancelled.
+  ///
+  /// The `done` future of a paused upload completes only once it is resumed,
+  /// so stop waiting on it when the client is disposed.
   Future<void> dispose() async {
     storageLogger.fine('Dispose SupabaseStorageClient');
     await _resumableUploadRegistry.dispose();

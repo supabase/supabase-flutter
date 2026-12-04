@@ -474,14 +474,24 @@ class SupabaseClient {
     }
     await functions.dispose();
     await _rest.dispose();
-    await storage.dispose();
+    // Disposed before storage, so an upload waiting for a token refresh is
+    // not held up by it.
+    await _authInstance?.dispose();
+    try {
+      await storage.dispose();
+    } catch (error, stackTrace) {
+      clientLogger.warning(
+        'Storage client failed to dispose',
+        error,
+        stackTrace,
+      );
+    }
     if (_ownsJsonCodec) {
       await _jsonCodec.dispose();
     }
     if (_httpClient == null) {
       _authHttpClient.close();
     }
-    await _authInstance?.dispose();
   }
 
   AuthClient _initSupabaseAuthClient(AuthClientOptions authOptions) {

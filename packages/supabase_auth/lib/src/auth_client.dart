@@ -2744,13 +2744,15 @@ class AuthClient {
     }
     _pendingRefreshes.clear();
     stopAutoRefresh();
+    // Lets the events emitted before disposing reach the other tabs.
+    final closing = _storageWrites.then((_) => _broadcastChannel?.close());
     // Awaiting a future resumes in the zone it was created in, so a completed
     // one from the fake async zone of a widget test would never resume here.
     if (_pendingStorageWrites > 0) {
-      // Lets the events emitted before disposing reach the other tabs.
-      await _storageWrites;
+      await closing;
+    } else {
+      unawaited(closing);
     }
-    _broadcastChannel?.close();
   }
 
   /// Generates a new JWT.

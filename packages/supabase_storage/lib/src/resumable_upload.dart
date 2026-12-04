@@ -324,6 +324,14 @@ class ResumableUploadRegistry {
   /// How many of [_operations] have not completed yet.
   int _pendingOperations = 0;
 
+  /// The cancellations of uploads that have not completed yet.
+  final _cancellations = <Future<void>>{};
+
+  Future<void> _track(Future<void> cancellation) {
+    _cancellations.add(cancellation);
+    return cancellation.whenComplete(() => _cancellations.remove(cancellation));
+  }
+
   /// The stored entries the last read could not use, such as those of a
   /// newer version of this package or with an upload URL on another origin,
   /// kept so that writing does not drop them.
@@ -430,7 +438,8 @@ class ResumableUploadRegistry {
   }
 
   /// Pauses every upload of this process, keeping the records so they can
-  /// be resumed by a later client, and waits for the records to be written.
+  /// be resumed by a later client, and waits for the cancellations and the
+  /// records to be written.
   Future<void> dispose() async {
     final uploading = [
       for (final upload in _live.values)
@@ -441,7 +450,11 @@ class ResumableUploadRegistry {
     }
     // Awaiting a future resumes in the zone it was created in, so a completed
     // one from the fake async zone of a widget test would never resume here.
-    await Future.wait([for (final upload in uploading) upload._running]);
+    await Future.wait([
+      for (final upload in uploading) upload._running,
+      for (final cancellation in _cancellations.toList())
+        cancellation.then((_) {}, onError: (_) {}),
+    ]);
     if (_pendingOperations > 0) await _operations;
   }
 
@@ -727,11 +740,13 @@ class ResumableUpload {
   ///
   /// When the response that completes the upload is already in, the upload
   /// completes instead, and [done] with it.
-  Future<void> cancel() => _cancellation ??= _cancel(terminate: true);
+  Future<void> cancel() =>
+      _cancellation ??= _registry._track(_cancel(terminate: true));
 
   /// Cancels the upload like [cancel] without deleting what the server holds
   /// of it.
-  Future<void> _forget() => _cancellation ??= _cancel(terminate: false);
+  Future<void> _forget() =>
+      _cancellation ??= _registry._track(_cancel(terminate: false));
 
   Future<void> _cancel({required bool terminate}) async {
     if (_status == ResumableUploadStatus.completed ||
