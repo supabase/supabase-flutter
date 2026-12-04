@@ -1284,6 +1284,22 @@ await for (final user in supabase.auth.admin.listAllUsers(perPage: 50)) {
 It was a `User` before. `OAuthAuthorizingUser` carries `id` and `email` under the same names, so
 code that only reads those needs no change.
 
+#### The OAuth client admin methods return the `OAuthClient`
+
+`createClient()`, `getClient()`, `updateClient()` and `regenerateClientSecret()` on
+`auth.admin.oauth` return the `OAuthClient` instead of a response that wraps it in `client`.
+`listClients()` returns a `List<OAuthClient>` and no longer takes `page` or `perPage`, since Auth
+does not paginate the clients. `deleteClient()` returns `Future<void>`.
+
+```dart
+final client = await supabase.auth.admin.oauth.getClient(
+  '8f2a1c33-3a1e-4f56-9f0b-2d1d5b8a91c4',
+);
+print(client.clientName);
+
+final clients = await supabase.auth.admin.oauth.listClients();
+```
+
 #### `OAuthClient.clientName` is nullable
 
 A client that registered itself through dynamic client registration may have no name, so
