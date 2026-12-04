@@ -606,10 +606,26 @@ void main() {
     });
 
     test('a deletion refills the ordered result limit', () async {
-      await _insertUsers([
-        (username: 'refill_first', status: 'ONLINE'),
-        (username: 'refill_second', status: 'ONLINE'),
-      ]);
+      // Realtime can deliver a change committed just before a subscription
+      // joins, which would put refill_second in the cache of the limited
+      // stream and skip the refill.
+      await _expectSnapshots(
+        stream: _supabase
+            .from('users')
+            .stream(primaryKey: ['username'])
+            .like('username', 'refill_%'),
+        expectedSnapshots: [
+          <String>{},
+          {'refill_first'},
+          {'refill_first', 'refill_second'},
+        ],
+        mutate: () => _insertUsers([
+          (username: 'refill_first', status: 'ONLINE'),
+          (username: 'refill_second', status: 'ONLINE'),
+        ]),
+      );
+      await _supabase.removeAllChannels();
+
       await _expectSnapshots(
         stream: _supabase
             .from('users')
