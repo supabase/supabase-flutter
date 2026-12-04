@@ -1,5 +1,7 @@
 import 'package:collection/collection.dart';
 
+const _deepEquality = DeepCollectionEquality();
+
 /// Attributes for `AuthClient.updateUser`.
 class UserAttributes {
   UserAttributes({
@@ -63,7 +65,7 @@ class UserAttributes {
         other.password == password &&
         other.nonce == nonce &&
         other.currentPassword == currentPassword &&
-        const DeepCollectionEquality().equals(other.data, data);
+        _deepEquality.equals(other.data, data);
   }
 
   @override
@@ -74,7 +76,7 @@ class UserAttributes {
     password,
     nonce,
     currentPassword,
-    const DeepCollectionEquality().hash(data),
+    _deepEquality.hash(data),
   );
 }
 
@@ -154,28 +156,23 @@ class AdminUserAttributes extends UserAttributes {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    final mapEquals = const DeepCollectionEquality().equals;
 
     return super == other &&
         other is AdminUserAttributes &&
-        mapEquals(other.userMetadata, userMetadata) &&
-        mapEquals(other.appMetadata, appMetadata) &&
+        _deepEquality.equals(other.userMetadata, userMetadata) &&
+        _deepEquality.equals(other.appMetadata, appMetadata) &&
         other.emailConfirm == emailConfirm &&
         other.phoneConfirm == phoneConfirm &&
         other.banDuration == banDuration;
   }
 
   @override
-  int get hashCode {
-    final mapHash = const DeepCollectionEquality().hash;
-
-    return Object.hash(
-      super.hashCode,
-      mapHash(userMetadata),
-      mapHash(appMetadata),
-      emailConfirm,
-      phoneConfirm,
-      banDuration,
-    );
-  }
+  int get hashCode => Object.hash(
+    super.hashCode,
+    _deepEquality.hash(userMetadata),
+    _deepEquality.hash(appMetadata),
+    emailConfirm,
+    phoneConfirm,
+    banDuration,
+  );
 }
