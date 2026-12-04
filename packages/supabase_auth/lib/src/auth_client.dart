@@ -742,7 +742,8 @@ class AuthClient {
   /// Emits [AuthChangeEvent.signedIn], unless the code was issued by
   /// [resetPasswordForEmail], which emits [AuthChangeEvent.passwordRecovery],
   /// or by an email change through [updateUser], which emits
-  /// [AuthChangeEvent.userUpdated].
+  /// [AuthChangeEvent.userUpdated] when this client already held a session
+  /// of that user, and [AuthChangeEvent.signedIn] otherwise.
   ///
   /// When several PKCE flows are pending at the same time, pass the [flowId] of
   /// the flow the [authCode] belongs to, so the code is exchanged with the code
@@ -818,8 +819,9 @@ class AuthClient {
 
     final session = _sessionFromResponse(response);
     if (storeSession) {
+      final event = _eventOf(redirectType, session);
       _saveSession(session);
-      notifyAllSubscribers(_eventOf(redirectType));
+      notifyAllSubscribers(event);
     }
 
     return AuthSessionUrlResponse(session: session, redirectType: redirectType);
@@ -901,11 +903,20 @@ class AuthClient {
   }
 
   /// The event emitted once the session a redirect issued is stored.
-  static AuthChangeEvent _eventOf(AuthRedirectType redirectType) =>
+  /// The event that saving [session] from a [redirectType] link emits, read
+  /// before [session] replaces the current one.
+  ///
+  /// An email change updates the user only on a client that already held a
+  /// session of that user. On a client without one, or with another user's,
+  /// the link signs [session] in.
+  AuthChangeEvent _eventOf(AuthRedirectType redirectType, Session session) =>
       switch (redirectType) {
         AuthRedirectType.signIn => AuthChangeEvent.signedIn,
         AuthRedirectType.passwordRecovery => AuthChangeEvent.passwordRecovery,
-        AuthRedirectType.emailChange => AuthChangeEvent.userUpdated,
+        AuthRedirectType.emailChange =>
+          _currentSession?.user.id == session.user.id
+              ? AuthChangeEvent.userUpdated
+              : AuthChangeEvent.signedIn,
       };
 
   /// Caps untrusted input echoed back in an exception message to the longest
@@ -1464,7 +1475,8 @@ class AuthClient {
   /// When the session is stored, [AuthChangeEvent.signedIn] is emitted, except
   /// for a password recovery link, which emits
   /// [AuthChangeEvent.passwordRecovery], and an email change confirmation link,
-  /// which emits [AuthChangeEvent.userUpdated].
+  /// which emits [AuthChangeEvent.userUpdated] when this client already held a
+  /// session of that user.
   ///
   /// With [storeSession] set to `false` the session is only returned: it is
   /// not stored and no event is emitted. A `code` is still exchanged, so it
@@ -1582,8 +1594,9 @@ class AuthClient {
     };
 
     if (storeSession) {
+      final event = _eventOf(redirectType, session);
       _saveSession(session);
-      notifyAllSubscribers(_eventOf(redirectType));
+      notifyAllSubscribers(event);
     }
 
     return AuthSessionUrlResponse(session: session, redirectType: redirectType);

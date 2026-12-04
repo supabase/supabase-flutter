@@ -60,32 +60,44 @@ void main() {
       });
     }
 
-    test(
-      'stores the user of an email_change link and emits userUpdated',
-      () async {
-        final implicitClient = AuthClient(
-          url: 'https://example.supabase.co',
-          httpClient: MockSupabaseHttpClient()
-            ..stubUser(user: testUserJson(email: 'new@email.com')),
-          asyncStorage: TestAsyncStorage(),
-          flowType: AuthFlowType.implicit,
-        );
-        addTearDown(implicitClient.dispose);
-        final event = implicitClient.onAuthStateChange
-            .firstWhere(
-              (state) => state.event != AuthChangeEvent.initialSession,
-            )
-            .then((state) => state.event);
+    for (final (heldUserId, expected) in [
+      (testUserId, AuthChangeEvent.userUpdated),
+      ('another-user-id', AuthChangeEvent.signedIn),
+      (null, AuthChangeEvent.signedIn),
+    ]) {
+      test(
+        'stores the user of an email_change link and emits '
+        '${expected.name} with a held session of ${heldUserId ?? 'no user'}',
+        () async {
+          final implicitClient = AuthClient(
+            url: 'https://example.supabase.co',
+            httpClient: MockSupabaseHttpClient()
+              ..stubUser(user: testUserJson(email: 'new@email.com')),
+            asyncStorage: TestAsyncStorage(),
+            flowType: AuthFlowType.implicit,
+          );
+          addTearDown(implicitClient.dispose);
+          if (heldUserId != null) {
+            await signInTestUser(implicitClient, userId: heldUserId);
+          }
+          final events = <AuthChangeEvent>[];
+          final subscription = implicitClient.onAuthStateChange.listen(
+            (state) => events.add(state.event),
+          );
+          addTearDown(subscription.cancel);
 
-        final response = await implicitClient.getSessionFromUrl(
-          _callbackUrl('3600', type: 'email_change'),
-        );
+          final response = await implicitClient.getSessionFromUrl(
+            _callbackUrl('3600', type: 'email_change'),
+          );
+          await pumpEventQueue();
 
-        expect(response.session.user.email, 'new@email.com');
-        expect(implicitClient.currentUser?.email, 'new@email.com');
-        expect(await event, AuthChangeEvent.userUpdated);
-      },
-    );
+          expect(response.session.user.email, 'new@email.com');
+          expect(response.redirectType, AuthRedirectType.emailChange);
+          expect(implicitClient.currentUser?.email, 'new@email.com');
+          expect(events.last, expected);
+        },
+      );
+    }
 
     group('with the pkce flow', () {
       late MockSupabaseHttpClient httpClient;
