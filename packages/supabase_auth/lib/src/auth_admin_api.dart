@@ -6,10 +6,6 @@ import 'package:supabase_common/supabase_common.dart';
 
 import 'package:meta/meta.dart';
 
-import 'auth_admin_custom_providers_api.dart';
-import 'auth_admin_mfa_api.dart';
-import 'auth_admin_oauth_api.dart';
-
 final _linkHeaderPattern = RegExp(r'<([^>]+)>\s*;\s*rel="([^"]+)"');
 
 /// Reads the page number of every link in a `Link` response header, keyed by

@@ -11,6 +11,9 @@ export 'package:supabase_common/supabase_common.dart'
 
 export 'src/constants.dart';
 export 'src/auth_admin_api.dart';
+export 'src/auth_admin_custom_providers_api.dart';
+export 'src/auth_admin_mfa_api.dart';
+export 'src/auth_admin_oauth_api.dart';
 export 'src/auth_client.dart';
 export 'src/helper.dart' show decodeJwt, validateExpiration;
 export 'src/types/app_metadata.dart';

@@ -1,4 +1,3 @@
-import 'package:meta/meta.dart';
 import 'package:supabase_common/supabase_common.dart';
 
 import 'fetch.dart';
@@ -7,7 +6,6 @@ import 'types/types.dart';
 
 /// Response type for OAuth client operations.
 /// Only relevant when the OAuth 2.1 server is enabled in Supabase Auth.
-@internal
 class OAuthClientResponse {
   const OAuthClientResponse({this.client});
 
@@ -21,7 +19,6 @@ class OAuthClientResponse {
 
 /// Response type for listing OAuth clients.
 /// Only relevant when the OAuth 2.1 server is enabled in Supabase Auth.
-@internal
 class OAuthClientListResponse {
   const OAuthClientListResponse({
     required this.clients,
