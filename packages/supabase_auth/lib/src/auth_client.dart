@@ -3099,8 +3099,8 @@ class AuthClient {
   /// as it was.
   ///
   /// A token whose `nbf` claim is still in the future throws an
-  /// [AuthInvalidJwtException] before any request, also with
-  /// [GetClaimsOptions.allowExpired].
+  /// [AuthInvalidJwtException] before it is verified, so without a JWKS or
+  /// `/user` request, also with [GetClaimsOptions.allowExpired].
   ///
   /// [jwt] An optional specific JWT you wish to verify, not the one you
   ///       can obtain from [currentSession].
@@ -3133,8 +3133,9 @@ class AuthClient {
     if (!(options?.allowExpired ?? false)) {
       validateExpiration(decoded.payload.expiresAt);
     }
-    final notBefore = decoded.payload.notBefore;
-    if (notBefore != null &&
+    // The raw claim, since [JwtPayload.notBefore] drops a fraction of a second.
+    final notBefore = decoded.payload.claims['nbf'];
+    if (notBefore is num &&
         notBefore > clock.now().millisecondsSinceEpoch / 1000) {
       throw AuthInvalidJwtException('JWT is not yet valid');
     }

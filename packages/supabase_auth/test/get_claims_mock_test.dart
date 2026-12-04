@@ -203,6 +203,22 @@ void main() {
       expect(mockClient.requestsTo('/user'), isEmpty);
     });
 
+    test('is rejected when it is less than a second ahead', () async {
+      mockClient.stubUser();
+      final now = DateTime.fromMillisecondsSinceEpoch(2000000000100);
+      final token = unsignedTestJwt({
+        'sub': 'user-id',
+        'exp': 2000003600,
+        'nbf': 2000000000.9,
+      });
+
+      await withClock(
+        Clock.fixed(now),
+        () => expectLater(() => client.getClaims(token), throwsA(notYetValid)),
+      );
+      expect(mockClient.requestsTo('/user'), isEmpty);
+    });
+
     test('is rejected for ES256 with allowExpired', () async {
       final token = _signEs256({'sub': 'user-id'}, notBefore: notYet);
 
