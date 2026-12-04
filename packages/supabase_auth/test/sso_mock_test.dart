@@ -1,3 +1,4 @@
+import 'package:supabase_auth/src/pkce_verifier_store.dart';
 import 'package:supabase_auth/supabase_auth.dart';
 import 'package:test/test.dart';
 
@@ -10,8 +11,10 @@ void main() {
 
   group('getSSOSignInUrl with mocked server', () {
     late MockSupabaseHttpClient mockClient;
+    late TestAsyncStorage storage;
 
     setUp(() {
+      storage = TestAsyncStorage();
       mockClient = MockSupabaseHttpClient()..stub({'url': redirectUrl});
     });
 
@@ -20,7 +23,7 @@ void main() {
         url: 'http://localhost:9999',
         httpClient: mockClient,
         autoRefreshToken: false,
-        asyncStorage: TestAsyncStorage(),
+        asyncStorage: storage,
         flowType: flowType,
       );
       addTearDown(client.dispose);
@@ -28,7 +31,10 @@ void main() {
     }
 
     test('returns the redirect URL as a Uri with addressable parts', () async {
-      final uri = await createClient().getSSOSignInUrl(providerId: providerId);
+      final response = await createClient().getSSOSignInUrl(
+        providerId: providerId,
+      );
+      final uri = response.url;
 
       expect(uri.scheme, 'https');
       expect(uri.host, 'idp.example.com');
@@ -76,9 +82,11 @@ void main() {
     });
 
     test('sends a PKCE challenge in the PKCE flow', () async {
-      await createClient(
+      final response = await createClient(
         flowType: AuthFlowType.pkce,
       ).getSSOSignInUrl(providerId: providerId);
+
+      expect(PKCEVerifierStore.validateFlowId(response.flowId), isNotNull);
 
       expect(mockClient.requests.last.jsonBody['code_challenge'], isNotEmpty);
       expect(
@@ -88,14 +96,34 @@ void main() {
     });
 
     test('sends no PKCE challenge in the implicit flow', () async {
-      await createClient(
+      final response = await createClient(
         flowType: AuthFlowType.implicit,
       ).getSSOSignInUrl(providerId: providerId);
+
+      expect(response.flowId, isNull);
 
       expect(mockClient.requests.last.jsonBody['code_challenge'], isNull);
       expect(
         mockClient.requests.last.jsonBody['code_challenge_method'],
         isNull,
+      );
+    });
+
+    test('exchanges a code with the verifier of the SSO flow', () async {
+      final client = createClient();
+      final sso = await client.getSSOSignInUrl(providerId: providerId);
+      await client.getOAuthSignInUrl(provider: OAuthProvider.github);
+      final expectedVerifier = await PKCEVerifierStore(
+        storage,
+        storageKey: client.storageKey,
+      ).retrieve(flowId: sso.flowId);
+      mockClient.stubSignIn();
+
+      await client.exchangeCodeForSession('my-auth-code', flowId: sso.flowId);
+
+      expect(
+        mockClient.requestsTo('/token').single.jsonBody['code_verifier'],
+        expectedVerifier,
       );
     });
 

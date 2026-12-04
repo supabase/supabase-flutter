@@ -436,14 +436,14 @@ extension AuthClientSignInProvider on AuthClient {
     LaunchMode authScreenLaunchMode = LaunchMode.platformDefault,
     bool preferEphemeral = false,
   }) async {
-    final ssoUrl = await getSSOSignInUrl(
+    final response = await getSSOSignInUrl(
       providerId: providerId,
       domain: domain,
       redirectTo: redirectTo,
       captchaToken: captchaToken,
     );
     return _launch(
-      ssoUrl,
+      response.url,
       provider: null,
       redirectTo: redirectTo == null ? null : Uri.parse(redirectTo),
       launchMode: authScreenLaunchMode,

@@ -1194,9 +1194,11 @@ These used to compile and send something other than what was asked for:
 
 ### Auth
 
-#### `AuthClient.getSSOSignInUrl` returns a `Uri`
+#### `AuthClient.getSSOSignInUrl` returns an `SSOResponse`
 
-It returned a `String` before. Call `toString()` on the result if you need the string.
+It returned a `String` before. The URL is now a `Uri` in `SSOResponse.url`, next to the
+`SSOResponse.flowId` of the PKCE flow it started, which you can pass to `exchangeCodeForSession`.
+Call `url.toString()` if you need the string.
 
 #### `signInWithSSO` takes `authScreenLaunchMode`
 
