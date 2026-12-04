@@ -614,11 +614,12 @@ class PostgresChangePayload {
   }
 
   @override
-  bool operator ==(covariant PostgresChangePayload other) {
+  bool operator ==(Object other) {
     if (identical(this, other)) return true;
     final mapEquals = const DeepCollectionEquality().equals;
 
-    return other.schema == schema &&
+    return other is PostgresChangePayload &&
+        other.schema == schema &&
         other.table == table &&
         other.commitTimestamp == commitTimestamp &&
         other.eventType == eventType &&
