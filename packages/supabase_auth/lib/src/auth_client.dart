@@ -306,8 +306,9 @@ class AuthClient {
   ///
   /// Only needed for flows that hand back no flow id, such as email OTP,
   /// password recovery and email change. Elsewhere pass the
-  /// [OAuthResponse.flowId] of [getOAuthSignInUrl] or [getLinkIdentityUrl] to
-  /// [exchangeCodeForSession] instead.
+  /// [OAuthResponse.flowId] of [getOAuthSignInUrl] or [getLinkIdentityUrl], or
+  /// the [SSOResponse.flowId] of [getSSOSignInUrl], to [exchangeCodeForSession]
+  /// instead.
   ///
   /// Defaults to false, because the [redirect URL allow
   /// list](https://supabase.com/docs/guides/auth/redirect-urls) is matched
@@ -738,7 +739,8 @@ class AuthClient {
   /// When several PKCE flows are pending at the same time, pass the [flowId] of
   /// the flow the [authCode] belongs to, so the code is exchanged with the code
   /// verifier that flow created. [getOAuthSignInUrl] and [getLinkIdentityUrl]
-  /// return it as [OAuthResponse.flowId], and with
+  /// return it as [OAuthResponse.flowId], [getSSOSignInUrl] as
+  /// [SSOResponse.flowId], and with
   /// [appendPkceFlowIdToRedirects] enabled it also arrives on the callback URL
   /// as the reserved `sb_flow_id` query parameter, which [getSessionFromUrl]
   /// reads for you.
@@ -1183,10 +1185,11 @@ class AuthClient {
   /// If you have built an organization-specific login page, you can use the
   /// organization's SSO Identity Provider UUID directly instead.
   ///
-  /// Returns the identity provider's authorization [Uri]. Open it in a browser
-  /// to continue the flow, or call `signInWithSSO` from `supabase_flutter` to
-  /// have the browser launched for you.
-  Future<Uri> getSSOSignInUrl({
+  /// Returns the identity provider's authorization URL and the id of the PKCE
+  /// flow it started. Open the URL in a browser to continue the flow, or call
+  /// `signInWithSSO` from `supabase_flutter` to have the browser launched for
+  /// you.
+  Future<SSOResponse> getSSOSignInUrl({
     String? providerId,
     String? domain,
     String? redirectTo,
@@ -1220,7 +1223,10 @@ class AuthClient {
           headers: _headers,
         ),
       );
-      return Uri.parse(_urlFromResponse(response));
+      return SSOResponse(
+        url: Uri.parse(_urlFromResponse(response)),
+        flowId: pkceFlow?.flowId,
+      );
     });
   }
 

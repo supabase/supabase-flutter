@@ -99,10 +99,14 @@ features:
       - AuthClientSignInProvider.generateRawNonce
   auth.sign_in.sign_in_with_sso:
     status: implemented
-    note: "Split across two methods: getSSOSignInUrl returns Future<Uri> (the URL) rather than the structured {url} response used by JS, and supabase_flutter's signInWithSSO launches that URL in the browser and returns Future<bool>."
+    note: "Split across two methods: getSSOSignInUrl returns an SSOResponse whose url is a Uri rather than the string JS returns, and supabase_flutter's signInWithSSO launches that URL in the browser and returns Future<bool>."
     symbols:
       - AuthClient.getSSOSignInUrl
       - AuthClientSignInProvider.signInWithSSO
+    supporting_symbols:
+      - SSOResponse
+      - SSOResponse.SSOResponse
+      - SSOResponse.url
   auth.sign_in.sign_in_with_web3:
     status: implemented
     note: "Callers sign the SIWE/SIWS message with their own wallet library and pass the message and signature; the SDK does not auto-detect browser wallets or build the message, since window.ethereum/window.solana have no Flutter equivalent."
@@ -145,6 +149,7 @@ features:
       - AuthClient.appendPkceFlowIdToRedirects
       - AuthClientOptions.appendPkceFlowIdToRedirects
       - OAuthResponse.flowId
+      - SSOResponse.flowId
 
   # auth — session & user
   auth.session.get_session:
