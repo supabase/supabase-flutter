@@ -1177,6 +1177,9 @@ class AuthClient {
       'gotrue_meta_security': {'captcha_token': captchaToken},
       'token_hash': ?tokenHash,
     };
+    if (type == OtpType.emailChange || type == OtpType.phoneChange) {
+      await initialized;
+    }
     final fetchOptions = AuthRequestOptions(headers: _headers, body: body);
     final sentAt = clock.now();
     final response = await _fetch.requestObject(
@@ -1193,7 +1196,6 @@ class AuthClient {
     // return the intermediate response instead of treating it as an error.
     final session = authResponse.session;
     if (session != null) {
-      await initialized;
       final event = switch (type) {
         OtpType.recovery => AuthChangeEvent.passwordRecovery,
         OtpType.emailChange ||
