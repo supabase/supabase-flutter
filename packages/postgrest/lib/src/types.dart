@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:supabase_common/supabase_common.dart';
 
 /// HTTP request or response headers.
@@ -81,7 +83,7 @@ class PostgrestApiException extends PostgrestException
     Map<String, dynamic> json, {
     required int statusCode,
     String? message,
-    String? details,
+    Object? details,
     String? requestId,
     String? traceId,
     Map<String, String> headers = const {},
@@ -98,7 +100,7 @@ class PostgrestApiException extends PostgrestException
       traceId: traceId,
       headers: headers,
       body: body,
-      details: (json['details'] ?? details),
+      details: json['details'] ?? details,
       hint: json['hint']?.toString(),
     );
   }
@@ -117,30 +119,37 @@ class PostgrestApiException extends PostgrestException
   /// A hint for resolving the error, if PostgREST or PostgreSQL reported one.
   final String? hint;
 
-  Map<String, dynamic> toJson() {
-    return {
-      'message': message,
-      'statusCode': statusCode,
-      'errorCode': errorCode,
-      'requestId': requestId,
-      'traceId': traceId,
-      'details': details,
-      'hint': hint,
-    };
-  }
+  /// A JSON encodable map of this exception.
+  ///
+  /// The error body fields use the keys [PostgrestApiException.fromJson]
+  /// reads, so passing the map back with the response context rebuilds the
+  /// exception. A value in [details] that is not JSON is written as text, and
+  /// credential headers such as `set-cookie` are written as `<redacted>`.
+  Map<String, dynamic> toJson() => {
+    'message': message,
+    'code': errorCode,
+    'details': jsonDecode(jsonEncode(details, toEncodable: loggableErrorText)),
+    'hint': hint,
+    'statusCode': statusCode,
+    'requestId': requestId,
+    'traceId': traceId,
+    'headers': headers.redacted,
+    'body': body,
+  };
+
+  Object? get _loggableDetails => switch (details) {
+    null || String() || num() || bool() || List() || Map() => details,
+    final other => loggableErrorText(other),
+  };
 
   @override
   String get exceptionName => 'PostgrestApiException';
 
   @override
   String toString() {
-    final details = this.details;
-    final loggableDetails = details is Exception
-        ? loggableErrorText(details)
-        : details;
     return '$exceptionName(message: $message, statusCode: $statusCode, '
         'errorCode: $errorCode, requestId: $requestId, traceId: $traceId, '
-        'details: $loggableDetails, hint: $hint)';
+        'details: $_loggableDetails, hint: $hint)';
   }
 }
 

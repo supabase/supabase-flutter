@@ -2833,7 +2833,7 @@ The renames:
 | `PostgrestException` for a service error       | `PostgrestApiException`; `PostgrestException` is now the base of all three |
 | `PostgrestException.code`                      | `PostgrestApiException.errorCode`, with the HTTP status in `statusCode`    |
 | `PostgrestException.fromJson(json, code: 409)` | `PostgrestApiException.fromJson(json, statusCode: 409)`                    |
-| `PostgrestException.toJson()` key `code`       | keys `statusCode` and `errorCode`                                          |
+| `PostgrestException.toJson()` key `code`       | `code` holds only `errorCode`, the HTTP status is under `statusCode`       |
 | `FunctionsHttpException`                       | `FunctionsApiException`                                                    |
 | `FunctionException`                            | `FunctionsException`                                                       |
 | `FunctionException.status` (`int`)             | `FunctionsApiException.statusCode`                                         |
