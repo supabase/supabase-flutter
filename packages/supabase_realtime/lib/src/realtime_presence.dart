@@ -29,8 +29,11 @@ class Presence {
   /// The payload shared by users.
   final Map<String, dynamic> payload;
 
-  /// Returns a copy of this presence that shares no maps or lists of
-  /// [payload] with the original.
+  /// Returns a copy of this presence whose [payload] shares no maps or lists
+  /// with the original.
+  ///
+  /// The copies are typed like decoded JSON, so a nested `List<String>` comes
+  /// back as a `List<dynamic>`.
   Presence deepClone() {
     return Presence(
       presenceReference: presenceReference,
@@ -40,6 +43,9 @@ class Presence {
 
   static Object? _deepCopy(Object? value) => switch (value) {
     final Map<String, dynamic> map => <String, dynamic>{
+      for (final entry in map.entries) entry.key: _deepCopy(entry.value),
+    },
+    final Map<dynamic, dynamic> map => {
       for (final entry in map.entries) entry.key: _deepCopy(entry.value),
     },
     final List<dynamic> list => [for (final item in list) _deepCopy(item)],
