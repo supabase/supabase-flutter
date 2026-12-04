@@ -823,7 +823,15 @@ class AuthClient {
       // The server rejected the verifier of this very flow, so no redirect
       // can complete it. Without a flow id the verifier was only a guess.
       if (requestedFlowId != null) {
-        await pkceVerifierStore.remove(flowId: requestedFlowId);
+        try {
+          await pkceVerifierStore.remove(flowId: requestedFlowId);
+        } catch (error, stackTrace) {
+          authLogger.warning(
+            'Could not remove the PKCE verifier of flow $requestedFlowId',
+            error,
+            stackTrace,
+          );
+        }
       }
       rethrow;
     }
