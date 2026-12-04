@@ -73,6 +73,48 @@ const _rsaPublicJwk = {
   'e': 'AQAB',
 };
 
+const _es384PrivateKeyPem = '''
+-----BEGIN PRIVATE KEY-----
+MIG2AgEAMBAGByqGSM49AgEGBSuBBAAiBIGeMIGbAgEBBDBYedW9NuzkQkuXRhE5
++CJb7CQDXpQfQZItf74h3UcRX5hxDISAqELbxoiZ5sORNOuhZANiAATCE4taUgzc
+slNUPNmn+DnzZPkE1THrYi6U0XfnH5U07ouU84iL6ozPu+gaum9gbzyFloMDsr+t
+1nRVhAWNMvDdxbBQ0Eiiy4/yj5m6zLa8nqS1GAQ7433aNFzJuEqIIq4=
+-----END PRIVATE KEY-----''';
+
+const _es384PublicJwk = {
+  'kty': 'EC',
+  'use': 'sig',
+  'crv': 'P-384',
+  'alg': 'ES384',
+  'kid': 'es384-test-key',
+  'x': 'whOLWlIM3LJTVDzZp_g582T5BNUx62IulNF35x-VNO6LlPOIi-qMz7voGrpvYG88',
+  'y': 'hZaDA7K_rdZ0VYQFjTLw3cWwUNBIosuP8o-Zusy2vJ6ktRgEO-N92jRcybhKiCKu',
+};
+
+const _es512PrivateKeyPem = '''
+-----BEGIN PRIVATE KEY-----
+MIHuAgEAMBAGByqGSM49AgEGBSuBBAAjBIHWMIHTAgEBBEIBkwXPyFnZLyav/FCp
+i0i2X/aKMe3UN9ZOZEjE4kuBuQPAC2Vv3TfEl11TsUpRkoUXqD9rqBVD9LfV9Dhg
+03/QcF6hgYkDgYYABAETqJohBjb5Umh6IYM85jVzv4gMcvTAsvmsW5LPHXXbTIWe
+97t1KYPdHNpvZFJwOAFvoTxYGSdkMtLEV41iI+tWKQD7+F1oR3iVeciYAhojSKuH
+jdAxQpQ0JW7zOHBEJT+BpZt3PLBnewmwIv3ZGGXV9KC7gnzDxANC9VnFBkkFPPb3
+LA==
+-----END PRIVATE KEY-----''';
+
+const _es512PublicJwk = {
+  'kty': 'EC',
+  'use': 'sig',
+  'crv': 'P-521',
+  'alg': 'ES512',
+  'kid': 'es512-test-key',
+  'x':
+      'AROomiEGNvlSaHohgzzmNXO_iAxy9MCy-axbks8dddtMhZ73u3Upg90c2m9kUnA4AW-h'
+      'PFgZJ2Qy0sRXjWIj61Yp',
+  'y':
+      'APv4XWhHeJV5yJgCGiNIq4eN0DFClDQlbvM4cEQlP4Glm3c8sGd7CbAi_dkYZdX0oLuC'
+      'fMPEA0L1WcUGSQU89vcs',
+};
+
 String _signEs256(
   Map<String, dynamic> payload, {
   String keyId = _keyId,
@@ -191,6 +233,99 @@ void main() {
     );
   });
 
+  for (final (algorithm, privateKeyPem, publicJwk, signatureLength) in [
+    (JWTAlgorithm.ES384, _es384PrivateKeyPem, _es384PublicJwk, 96),
+    (JWTAlgorithm.ES512, _es512PrivateKeyPem, _es512PublicJwk, 132),
+  ]) {
+    group('an ${algorithm.name} token', () {
+      String sign(Map<String, dynamic> payload) {
+        return JWT(payload, header: {'kid': publicJwk['kid']}).sign(
+          ECPrivateKey(privateKeyPem),
+          algorithm: algorithm,
+          expiresIn: const Duration(hours: 1),
+        );
+      }
+
+      void stubKey(Map<String, dynamic> key) {
+        mockClient.stub({
+          'keys': [key],
+        }, path: '/.well-known/jwks.json');
+      }
+
+      setUp(() => stubKey(publicJwk));
+
+      test('is verified against the JWKS', () async {
+        final response = await client.getClaims(sign({'sub': 'user-id'}));
+
+        expect(response.claims.subject, 'user-id');
+        expect(response.header.algorithm, algorithm.name);
+        expect(response.signature, hasLength(signatureLength));
+        expect(mockClient.requestsTo('/user'), isEmpty);
+      });
+
+      test('is verified when the key declares only its curve', () async {
+        stubKey({...publicJwk}..remove('alg'));
+
+        final response = await client.getClaims(sign({'sub': 'user-id'}));
+
+        expect(response.claims.subject, 'user-id');
+        expect(mockClient.requestsTo('/user'), isEmpty);
+      });
+
+      test('is rejected with a tampered payload', () async {
+        final parts = sign({'sub': 'user-id'}).split('.');
+        final forgedPayload = sign({'sub': 'other-user'}).split('.')[1];
+
+        await expectLater(
+          () => client.getClaims('${parts[0]}.$forgedPayload.${parts[2]}'),
+          throwsA(isA<AuthInvalidJwtException>()),
+        );
+      });
+
+      test('is rejected with a zero-padded signature', () async {
+        final parts = sign({'sub': 'user-id'}).split('.');
+        final signature = base64Url.decode(base64Url.normalize(parts[2]));
+        final half = signature.length ~/ 2;
+        final padded = base64Url
+            .encode([
+              0,
+              ...signature.sublist(0, half),
+              0,
+              ...signature.sublist(half),
+            ])
+            .replaceAll('=', '');
+
+        await expectLater(
+          () => client.getClaims('${parts[0]}.${parts[1]}.$padded'),
+          throwsA(isA<AuthInvalidJwtException>()),
+        );
+        expect(mockClient.requestsTo('/user'), isEmpty);
+      });
+
+      group('is verified through the Auth server', () {
+        setUp(() => mockClient.stubUser());
+
+        test('when the key alg names another curve', () async {
+          stubKey({...publicJwk, 'alg': 'ES256'});
+
+          final response = await client.getClaims(sign({'sub': 'user-id'}));
+
+          expect(response.claims.subject, 'user-id');
+          expect(mockClient.requestsTo('/user'), hasLength(1));
+        });
+
+        test('when the key curve names another algorithm', () async {
+          stubKey({...publicJwk, 'crv': 'P-256'});
+
+          final response = await client.getClaims(sign({'sub': 'user-id'}));
+
+          expect(response.claims.subject, 'user-id');
+          expect(mockClient.requestsTo('/user'), hasLength(1));
+        });
+      });
+    });
+  }
+
   group('a token whose header algorithm does not match the matched key', () {
     String withHeaderAlgorithm(String token, String algorithm) {
       final parts = token.split('.');
@@ -253,22 +388,28 @@ void main() {
       );
     });
 
-    test('is rejected when an OKP key is not an EdDSA curve', () async {
-      mockClient.stub({
-        'keys': [
-          {'kty': 'OKP', 'crv': 'X25519', 'kid': _keyId, 'x': 'AAAA'},
-        ],
-      }, path: '/.well-known/jwks.json');
-      final token = withHeaderAlgorithm(
-        _signEs256({'sub': 'user-id'}),
-        'EdDSA',
-      );
+    test(
+      'is verified through the Auth server when an OKP key is not an EdDSA '
+      'curve',
+      () async {
+        mockClient
+          ..stub({
+            'keys': [
+              {'kty': 'OKP', 'crv': 'X25519', 'kid': _keyId, 'x': 'AAAA'},
+            ],
+          }, path: '/.well-known/jwks.json')
+          ..stubUser();
+        final token = withHeaderAlgorithm(
+          _signEs256({'sub': 'user-id'}),
+          'EdDSA',
+        );
 
-      await expectLater(
-        () => client.getClaims(token),
-        throwsA(isA<AuthInvalidJwtException>()),
-      );
-    });
+        final response = await client.getClaims(token);
+
+        expect(response.claims.subject, 'user-id');
+        expect(mockClient.requestsTo('/user'), hasLength(1));
+      },
+    );
 
     test('is accepted when only the key type and curve are declared', () async {
       stubKeyWithoutAlgorithm();
