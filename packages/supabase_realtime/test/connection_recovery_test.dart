@@ -101,6 +101,31 @@ void main() {
       });
     });
 
+    test('waits 1, 2, 5 and 10 seconds after joins that time out', () {
+      fakeAsync((async) {
+        final client = createClient(
+          heartbeatInterval: const Duration(minutes: 5),
+        );
+        client.channel('room').subscribe();
+        async.flushMicrotasks();
+
+        final delays = <int>[];
+        for (var join = 1; join <= 5; join++) {
+          expect(server.sentEvents('phx_join'), hasLength(join));
+          async.elapse(RealtimeConstants.defaultTimeout);
+          final start = async.elapsed.inSeconds;
+          while (server.sentEvents('phx_join').length == join) {
+            async.elapse(const Duration(seconds: 1));
+          }
+          delays.add(async.elapsed.inSeconds - start);
+        }
+
+        expect(delays, [1, 2, 5, 10, 10]);
+        unawaited(client.disconnect());
+        async.flushMicrotasks();
+      });
+    });
+
     test('waits 30 seconds after a rate limit join error', () {
       fakeAsync((async) {
         final client = createClient();

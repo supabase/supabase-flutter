@@ -282,16 +282,17 @@ class RealtimeChannel {
   @internal
   void resetRejoinAttempts() => _rejoinTimer.reset();
 
-  /// Schedules a [rejoin] once the socket reconnects, retrying with backoff
-  /// until it succeeds.
+  /// Sends a [rejoin] when the rejoin delay ends and the socket is open.
   ///
-  /// A join that is still waiting for its reply is not sent again.
+  /// A join that is still waiting for its reply is not sent again. The join's
+  /// failure or timeout schedules the next rejoin, so each failed join counts
+  /// as one attempt, and the client rejoins errored channels when the socket
+  /// opens.
   @internal
   void rejoinUntilConnected() {
     if (_isJoinRejected) {
       return;
     }
-    _rejoinTimer.scheduleTimeout();
     if (socket.isConnected && !(isJoining && _joinPush.isAwaitingReply)) {
       rejoin();
     }
