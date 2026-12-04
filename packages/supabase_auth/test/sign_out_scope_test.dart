@@ -37,9 +37,7 @@ void main() {
     events.clear();
   });
 
-  tearDown(() {
-    client.dispose();
-  });
+  tearDown(() => client.dispose());
 
   void stubOffline() {
     httpClient.stubError(ClientException('Offline'), path: '/auth/v1/logout');

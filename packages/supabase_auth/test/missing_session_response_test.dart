@@ -27,9 +27,7 @@ void main() {
       await pumpEventQueue();
     });
 
-    tearDown(() {
-      client.dispose();
-    });
+    tearDown(() => client.dispose());
 
     void expectNothingSignedIn() {
       expect(client.currentSession, isNull);
@@ -221,9 +219,7 @@ void main() {
       );
     });
 
-    tearDown(() {
-      client.dispose();
-    });
+    tearDown(() => client.dispose());
 
     Future<Session> signIn() => client.signInWithPassword(
       email: 'fake1@email.com',

@@ -2631,6 +2631,20 @@ A catalog whose `/v1/config` request fails now throws that error from the operat
 falling back to the `v1/<warehouse>` path, so a rejected token or a missing bucket surfaces as the
 error the server sent.
 
+#### Disposing awaits every client
+
+`SupabaseClient.dispose()` now also disposes the storage client, which pauses the resumable
+uploads still running and keeps their records, so a later client can continue them with
+`resumeUpload`. Every service client has a `dispose()`, and the asynchronous ones are awaited:
+
+| Before                               | After                                         |
+| ------------------------------------ | --------------------------------------------- |
+| `IcebergRestCatalog.close()`         | `IcebergRestCatalog.dispose()`                |
+| `void AuthClient.dispose()`          | `Future<void> AuthClient.dispose()`, await it |
+| no `SupabaseStorageClient.dispose()` | `await storage.dispose()`                     |
+
+A subclass of `AuthClient` that overrides `dispose` returns a `Future<void>` now.
+
 #### Storage uploads send the raw file body
 
 Uploads used to be `multipart/form-data` requests. The file is now the request body itself, with

@@ -67,7 +67,7 @@ class IcebergRestCatalog {
   /// operations.
   ///
   /// Without an [httpClient] the catalog creates its own and keeps its
-  /// connections open for reuse, so call [close] once you are done with it.
+  /// connections open for reuse, so call [dispose] once you are done with it.
   ///
   /// [accessToken] is resolved before every request, including every retry,
   /// and sent as `Authorization: Bearer <token>`. Returning `null` sends no
@@ -125,12 +125,12 @@ class IcebergRestCatalog {
   /// The client requests are sent through, resolving the access token for
   /// every request when there is an access token callback.
   ///
-  /// [close] closes only [_defaultHttpClient], since closing this client would
-  /// also close a transport that belongs to the caller.
+  /// [dispose] closes only [_defaultHttpClient], since closing this client
+  /// would also close a transport that belongs to the caller.
   // ignore: dispose-class-fields
   late final http.Client _client = _createClient();
 
-  bool _closed = false;
+  bool _disposed = false;
 
   static const Set<int> _retryableStatusCodes = {503, 520};
 
@@ -268,8 +268,8 @@ class IcebergRestCatalog {
     Map<String, String>? headers,
     Future<void>? abortSignal,
   }) async {
-    if (_closed) {
-      throw StateError('The catalog was closed');
+    if (_disposed) {
+      throw StateError('The catalog was disposed');
     }
     final uri = _buildUri(path, query);
     final isRead = method == HttpMethod.get || method == HttpMethod.head;
@@ -431,16 +431,16 @@ class IcebergRestCatalog {
       ? const {}
       : {'X-Iceberg-Access-Delegation': _accessDelegation};
 
-  /// Closes the HTTP client the catalog created for itself, after which an
-  /// operation throws a [StateError].
+  /// Closes the HTTP client the catalog created for itself, after which
+  /// an operation throws a [StateError].
   ///
   /// Does nothing when an `httpClient` was passed to the constructor, since
   /// that one belongs to the caller.
-  void close() {
+  void dispose() {
     if (_httpClient != null) {
       return;
     }
-    _closed = true;
+    _disposed = true;
     _defaultHttpClient?.close();
   }
 

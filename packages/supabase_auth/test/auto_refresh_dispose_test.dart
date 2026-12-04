@@ -52,7 +52,7 @@ void main() {
 
     await tracker.run(() async {
       final client = createClient();
-      client.dispose();
+      await client.dispose();
 
       client.startAutoRefresh();
       await Future.delayed(Duration.zero);
@@ -75,7 +75,7 @@ void main() {
         reason: 'startAutoRefresh should install a periodic timer',
       );
 
-      client.dispose();
+      await client.dispose();
     });
 
     expect(tracker.activeTimers, isEmpty);

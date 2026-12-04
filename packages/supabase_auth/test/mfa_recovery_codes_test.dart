@@ -21,9 +21,7 @@ void main() {
       );
     });
 
-    tearDown(() {
-      client.dispose();
-    });
+    tearDown(() => client.dispose());
 
     Future<void> signIn() async {
       await client.recoverSession(

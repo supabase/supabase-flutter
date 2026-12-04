@@ -321,14 +321,20 @@ class ResumableUploadRegistry {
 
   Future<void> _operations = Future.value();
 
+  /// How many of [_operations] have not completed yet.
+  int _pendingOperations = 0;
+
   /// The stored entries the last read could not use, such as those of a
   /// newer version of this package or with an upload URL on another origin,
   /// kept so that writing does not drop them.
   Map<String, Object?> _unreadable = {};
 
   Future<T> _serialize<T>(Future<T> Function() operation) {
+    _pendingOperations++;
     final result = _operations.then((_) => operation());
-    _operations = result.then((_) {}, onError: (_) {});
+    _operations = result
+        .then((_) {}, onError: (_) {})
+        .whenComplete(() => _pendingOperations--);
     return result;
   }
 
@@ -421,6 +427,22 @@ class ResumableUploadRegistry {
       return _storage.removeItem(storageKey);
     });
     await Future.wait(stopped);
+  }
+
+  /// Pauses every upload of this process, keeping the records so they can
+  /// be resumed by a later client, and waits for the records to be written.
+  Future<void> dispose() async {
+    final uploading = [
+      for (final upload in _live.values)
+        if (upload.status == ResumableUploadStatus.uploading) upload,
+    ];
+    for (final upload in uploading) {
+      upload.pause();
+    }
+    // Awaiting a future resumes in the zone it was created in, so a completed
+    // one from the fake async zone of a widget test would never resume here.
+    await Future.wait([for (final upload in uploading) upload._running]);
+    if (_pendingOperations > 0) await _operations;
   }
 
   /// Starts uploading [source] to [path] in [bucketId].

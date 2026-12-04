@@ -20,9 +20,7 @@ void main() {
     );
   });
 
-  tearDown(() {
-    client.dispose();
-  });
+  tearDown(() => client.dispose());
 
   group('hasPendingPkceFlow', () {
     test('is false before a PKCE flow starts', () async {

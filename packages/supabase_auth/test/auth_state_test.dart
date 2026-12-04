@@ -74,9 +74,7 @@ void main() {
       await pumpEventQueue();
     });
 
-    tearDown(() {
-      client.dispose();
-    });
+    tearDown(() => client.dispose());
 
     test('the first event is an AuthInitialSession without a session', () {
       expect(states, hasLength(1));

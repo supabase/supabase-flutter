@@ -58,9 +58,7 @@ void main() {
     );
   });
 
-  tearDown(() {
-    client.dispose();
-  });
+  tearDown(() => client.dispose());
 
   group('refreshing a token that is not the stored session\'s', () {
     late Session stored;

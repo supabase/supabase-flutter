@@ -300,6 +300,14 @@ class AuthClient {
   /// so a later state cannot be overtaken by an earlier write.
   Future<void> _storageWrites = Future.value();
 
+  /// How many of [_storageWrites] have not completed yet.
+  int _pendingStorageWrites = 0;
+
+  /// The zone the client was created in, which runs [_storageWrites], so that
+  /// [dispose] can await them when a widget test queued them in its fake
+  /// async zone.
+  final Zone _zone = Zone.current;
+
   /// Whether the reserved `sb_flow_id` query parameter is appended to the
   /// redirect URL of pkce flows, so a callback can be matched to the flow that
   /// started it.
@@ -2381,18 +2389,22 @@ class AuthClient {
       authLogger.fine('Not updating the persisted session, client disposed');
       return;
     }
-    _storageWrites = _storageWrites
-        .then((_) => write(storage))
-        .then(
-          (_) {},
-          onError: (Object error, StackTrace stackTrace) {
-            authLogger.warning(
-              'Could not update the persisted session',
-              error,
-              stackTrace,
-            );
-          },
-        );
+    _pendingStorageWrites++;
+    _storageWrites = _zone.run(
+      () => _storageWrites
+          .then((_) => write(storage))
+          .then(
+            (_) {},
+            onError: (Object error, StackTrace stackTrace) {
+              authLogger.warning(
+                'Could not update the persisted session',
+                error,
+                stackTrace,
+              );
+            },
+          )
+          .whenComplete(() => _pendingStorageWrites--),
+    );
   }
 
   /// Restores the session persisted by an earlier run, when there is one, and
@@ -2729,19 +2741,15 @@ class AuthClient {
     _emit(state, broadcast: false);
   }
 
-  /// Closes the auth state streams, stops auto refresh, and fails every
-  /// pending token refresh.
+  /// Closes the auth state streams, stops auto refresh, fails every pending
+  /// token refresh, and completes once the session changes made before are
+  /// persisted.
   @mustCallSuper
-  void dispose() {
+  Future<void> dispose() async {
     _isDisposed = true;
     unawaited(_onAuthStateChangeController.close());
     unawaited(_onAuthStateChangeControllerSync.close());
     unawaited(_broadcastChannelSubscription?.cancel());
-    final channel = _broadcastChannel;
-    if (channel != null) {
-      // Lets the events emitted before disposing reach the other tabs.
-      unawaited(_storageWrites.then((_) => channel.close()));
-    }
     for (final completer in _pendingRefreshes.values) {
       if (!completer.isCompleted) {
         completer.completeError(AuthException('Disposed'), StackTrace.current);
@@ -2749,6 +2757,15 @@ class AuthClient {
     }
     _pendingRefreshes.clear();
     stopAutoRefresh();
+    // Lets the events emitted before disposing reach the other tabs.
+    final closing = _storageWrites.then((_) => _broadcastChannel?.close());
+    // Awaiting a future resumes in the zone it was created in, so a completed
+    // one from the fake async zone of a widget test would never resume here.
+    if (_pendingStorageWrites > 0) {
+      await closing;
+    } else {
+      unawaited(closing);
+    }
   }
 
   /// Generates a new JWT.

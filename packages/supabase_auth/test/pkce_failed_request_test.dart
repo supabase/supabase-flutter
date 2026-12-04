@@ -30,9 +30,7 @@ void main() {
     store = PKCEVerifierStore(storage, storageKey: client.storageKey);
   });
 
-  tearDown(() {
-    client.dispose();
-  });
+  tearDown(() => client.dispose());
 
   String sentCodeChallenge(String path) =>
       httpClient.requestsTo(path).first.jsonBody['code_challenge'] as String;

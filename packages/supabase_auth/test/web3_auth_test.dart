@@ -19,9 +19,7 @@ void main() {
       );
     });
 
-    tearDown(() {
-      client.dispose();
-    });
+    tearDown(() => client.dispose());
 
     test('exchanges an Ethereum signature for a session', () async {
       final events = <AuthChangeEvent>[];
