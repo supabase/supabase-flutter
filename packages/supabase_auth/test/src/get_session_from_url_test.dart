@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:supabase_auth/supabase_auth.dart';
 import 'package:test/test.dart';
 
@@ -75,32 +77,175 @@ void main() {
       });
     }
 
+    for (final (heldUserId, expected) in [
+      (testUserId, AuthChangeEvent.userUpdated),
+      ('another-user-id', AuthChangeEvent.signedIn),
+      (null, AuthChangeEvent.signedIn),
+    ]) {
+      test(
+        'stores the user of an email_change link and emits '
+        '${expected.name} with a held session of ${heldUserId ?? 'no user'}',
+        () async {
+          final implicitClient = AuthClient(
+            url: 'https://example.supabase.co',
+            httpClient: MockSupabaseHttpClient()
+              ..stubUser(user: testUserJson(email: 'new@email.com')),
+            asyncStorage: TestAsyncStorage(),
+            flowType: AuthFlowType.implicit,
+          );
+          addTearDown(implicitClient.dispose);
+          if (heldUserId != null) {
+            await signInTestUser(implicitClient, userId: heldUserId);
+          }
+          final events = <AuthChangeEvent>[];
+          final subscription = implicitClient.onAuthStateChange.listen(
+            (state) => events.add(state.event),
+          );
+          addTearDown(subscription.cancel);
+
+          final response = await implicitClient.getSessionFromUrl(
+            _callbackUrl('3600', type: 'email_change'),
+          );
+          await pumpEventQueue();
+
+          expect(response.session.user.email, 'new@email.com');
+          expect(response.redirectType, AuthRedirectType.emailChange);
+          expect(implicitClient.currentUser?.email, 'new@email.com');
+          expect(events, [AuthChangeEvent.initialSession, expected]);
+        },
+      );
+    }
+
     test(
-      'stores the user of an email_change link and emits userUpdated',
+      'decides the email_change event against the restored session',
       () async {
+        final storage = _GatedStorage();
+        final signedIn = AuthClient(
+          url: 'https://example.supabase.co',
+          httpClient: MockSupabaseHttpClient(),
+          asyncStorage: storage,
+          persistSession: true,
+        );
+        await signInTestUser(signedIn);
+        await signedIn.dispose();
+        storage.gate = Completer<void>();
         final implicitClient = AuthClient(
           url: 'https://example.supabase.co',
           httpClient: MockSupabaseHttpClient()
             ..stubUser(user: testUserJson(email: 'new@email.com')),
-          asyncStorage: TestAsyncStorage(),
+          asyncStorage: storage,
+          persistSession: true,
+          autoRefreshToken: false,
           flowType: AuthFlowType.implicit,
         );
         addTearDown(implicitClient.dispose);
-        final event = implicitClient.onAuthStateChange
-            .firstWhere(
-              (state) => state.event != AuthChangeEvent.initialSession,
-            )
-            .then((state) => state.event);
+        final events = <AuthChangeEvent>[];
+        final subscription = implicitClient.onAuthStateChange.listen(
+          (state) => events.add(state.event),
+        );
+        addTearDown(subscription.cancel);
 
-        final response = await implicitClient.getSessionFromUrl(
+        final response = implicitClient.getSessionFromUrl(
           _callbackUrl('3600', type: 'email_change'),
         );
+        await pumpEventQueue();
+        storage.gate!.complete();
+        await response;
+        await pumpEventQueue();
 
-        expect(response.session.user.email, 'new@email.com');
         expect(implicitClient.currentUser?.email, 'new@email.com');
-        expect(await event, AuthChangeEvent.userUpdated);
+        expect(events, [
+          AuthChangeEvent.initialSession,
+          AuthChangeEvent.userUpdated,
+        ]);
       },
     );
+
+    test(
+      'does not store a session after a sign-out during the restore',
+      () async {
+        final storage = _GatedStorage();
+        final signedIn = AuthClient(
+          url: 'https://example.supabase.co',
+          httpClient: MockSupabaseHttpClient(),
+          asyncStorage: storage,
+          persistSession: true,
+        );
+        await signInTestUser(signedIn);
+        await signedIn.dispose();
+        storage.gate = Completer<void>();
+        final implicitClient = AuthClient(
+          url: 'https://example.supabase.co',
+          httpClient: MockSupabaseHttpClient()..stubUser(),
+          asyncStorage: storage,
+          persistSession: true,
+          autoRefreshToken: false,
+          flowType: AuthFlowType.implicit,
+        );
+        addTearDown(implicitClient.dispose);
+        final events = <AuthChangeEvent>[];
+        final subscription = implicitClient.onAuthStateChange.listen(
+          (state) => events.add(state.event),
+        );
+        addTearDown(subscription.cancel);
+
+        final response = implicitClient.getSessionFromUrl(_callbackUrl('3600'));
+        await pumpEventQueue();
+        final signedOut = implicitClient.signOut();
+        storage.gate!.complete();
+        await signedOut;
+        await response;
+        await pumpEventQueue();
+
+        expect(implicitClient.currentSession, isNull);
+        expect(events, [AuthChangeEvent.initialSession]);
+      },
+    );
+
+    for (final (heldUserId, expected) in [
+      (testUserId, AuthChangeEvent.userUpdated),
+      ('another-user-id', AuthChangeEvent.signedIn),
+      (null, AuthChangeEvent.signedIn),
+    ]) {
+      test('emits ${expected.name} for a PKCE email change code with a held '
+          'session of ${heldUserId ?? 'no user'}', () async {
+        final storage = TestAsyncStorage();
+        final httpClient = MockSupabaseHttpClient()
+          ..stubUser()
+          ..stubSignIn();
+        final requester = AuthClient(
+          url: 'https://example.supabase.co/auth/v1',
+          httpClient: httpClient,
+          asyncStorage: storage,
+          autoRefreshToken: false,
+        );
+        addTearDown(requester.dispose);
+        await signInTestUser(requester);
+        await requester.updateUser(UserAttributes(email: 'new@email.com'));
+        final pkceClient = AuthClient(
+          url: 'https://example.supabase.co/auth/v1',
+          httpClient: httpClient,
+          asyncStorage: storage,
+          autoRefreshToken: false,
+        );
+        addTearDown(pkceClient.dispose);
+        if (heldUserId != null) {
+          await signInTestUser(pkceClient, userId: heldUserId);
+        }
+        final events = <AuthChangeEvent>[];
+        final subscription = pkceClient.onAuthStateChange.listen(
+          (state) => events.add(state.event),
+        );
+        addTearDown(subscription.cancel);
+
+        final response = await pkceClient.exchangeCodeForSession('code');
+        await pumpEventQueue();
+
+        expect(response.redirectType, AuthRedirectType.emailChange);
+        expect(pkceClient.currentUser?.id, testUserId);
+        expect(events, [AuthChangeEvent.initialSession, expected]);
+      });
+    }
 
     group('with the pkce flow', () {
       late MockSupabaseHttpClient httpClient;
@@ -251,4 +396,14 @@ void main() {
       });
     }
   });
+}
+
+class _GatedStorage extends MemoryAuthAsyncStorage {
+  Completer<void>? gate;
+
+  @override
+  Future<String?> getItem(String key) async {
+    await gate?.future;
+    return super.getItem(key);
+  }
 }
