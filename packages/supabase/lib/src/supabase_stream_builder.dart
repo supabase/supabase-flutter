@@ -363,8 +363,19 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
       pendingChanges.add(payload);
       return;
     }
+    final limit = _limit;
+    final removesVisibleRow =
+        payload.eventType == PostgresChangeEvent.delete &&
+        limit != null &&
+        _streamData.length >= limit &&
+        _streamData
+            .take(limit)
+            .any((record) => _isTargetRecord(record: record, payload: payload));
     if (_hasSnapshot && _applyChange(payload)) {
       _addStream();
+      if (removesVisibleRow) {
+        _requestRefetch();
+      }
     }
   }
 
@@ -450,6 +461,7 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
         return;
       }
       _isFetching = false;
+      final pendingChanges = _pendingChanges;
       _pendingChanges = null;
       _failedFetches++;
       clientLogger.warning(
@@ -467,6 +479,17 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
       if (_failedFetches == 1) {
         _addException(error, stackTrace);
       }
+      if (_hasSnapshot && pendingChanges != null) {
+        var changed = false;
+        for (final change in pendingChanges) {
+          if (_applyChange(change)) {
+            changed = true;
+          }
+        }
+        if (changed) {
+          _addStream();
+        }
+      }
       _retryTimer = Timer(
         _realtimeClient.reconnectAfter(_failedFetches),
         () => unawaited(_fetchSnapshot()),
@@ -482,9 +505,18 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
     _streamData = SupabaseStreamEvent.of(data);
     final pendingChanges = _pendingChanges ?? const [];
     _pendingChanges = null;
+    final removedFromFullSnapshot =
+        data.length == _limit &&
+        pendingChanges.any(
+          (change) =>
+              change.eventType == PostgresChangeEvent.delete &&
+              data.any(
+                (record) => _isTargetRecord(record: record, payload: change),
+              ),
+        );
     pendingChanges.forEach(_applyChange);
     _addStream();
-    if (_refetchRequested) {
+    if (_refetchRequested || removedFromFullSnapshot) {
       unawaited(_fetchSnapshot());
     }
   }
