@@ -3094,9 +3094,10 @@ class AuthClient {
   /// and a token that arrives earlier is verified through the Auth server like
   /// [getUser]. A refetch that resolves the `kid` clears the wait. A token
   /// without an `alg`, or with one this client cannot verify, is verified
-  /// through the Auth server as well. A JWKS download that fails, or whose
-  /// body is not a JWK Set with a `keys` array, throws and leaves the cache
-  /// as it was.
+  /// through the Auth server as well, and so is a token whose key this client
+  /// cannot verify with, such as a key whose `alg` and `crv` disagree. A JWKS
+  /// download that fails, or whose body is not a JWK Set with a `keys` array,
+  /// throws and leaves the cache as it was.
   ///
   /// [jwt] An optional specific JWT you wish to verify, not the one you
   ///       can obtain from [currentSession].
@@ -3139,8 +3140,11 @@ class AuthClient {
         ? null
         : await _fetchJwk(keyId);
 
-    // If symmetric, missing or unsupported algorithm, fallback to getUser()
-    if (signingKey == null || algorithm == null) {
+    final boundAlgorithms = signingKey == null
+        ? const <String>{}
+        : _boundAlgorithms(signingKey);
+
+    if (signingKey == null || algorithm == null || boundAlgorithms.isEmpty) {
       await getUser(token);
       return GetClaimsResponse(
         claims: decoded.payload,
@@ -3149,10 +3153,19 @@ class AuthClient {
       );
     }
 
-    if (!_isAlgorithmCompatible(algorithm, signingKey)) {
+    if (!boundAlgorithms.contains(algorithm)) {
       throw AuthInvalidJwtException(
         'Invalid JWT: the header algorithm $algorithm does '
         'not match the signing key',
+      );
+    }
+
+    final signatureLength = _ecdsaSignatureLengths[algorithm];
+    if (signatureLength != null &&
+        decoded.signature.length != signatureLength) {
+      throw AuthInvalidJwtException(
+        'Invalid JWT signature: an $algorithm signature is '
+        '$signatureLength bytes long',
       );
     }
 
@@ -3187,33 +3200,37 @@ const _asymmetricAlgorithms = {
   'EdDSA',
 };
 
-/// Whether a token signed with [algorithm] may be verified with [key].
+/// The algorithms a token verified with [key] may name in its header.
 ///
-/// The algorithm of the key decides when it declares one, otherwise its key
-/// type and curve do.
-bool _isAlgorithmCompatible(String algorithm, JWK key) {
-  final keyAlgorithm = key.algorithm;
-  if (keyAlgorithm != null) {
-    return keyAlgorithm == algorithm;
-  }
-  return switch (key.keyType) {
-    'RSA' => const {
-      'RS256',
-      'RS384',
-      'RS512',
-      'PS256',
-      'PS384',
-      'PS512',
-    }.contains(algorithm),
+/// They are bound from the type and curve of the key, narrowed to its `alg`
+/// when it declares one. Empty when this client cannot verify with [key],
+/// including when its `alg` and curve disagree.
+Set<String> _boundAlgorithms(JWK key) {
+  final algorithms = switch (key.keyType) {
+    'RSA' => const {'RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512'},
     'EC' => switch (key['crv']) {
-      'P-256' => algorithm == 'ES256',
-      'P-384' => algorithm == 'ES384',
-      'P-521' => algorithm == 'ES512',
-      'secp256k1' => algorithm == 'ES256K',
-      _ => false,
+      'P-256' => const {'ES256'},
+      'P-384' => const {'ES384'},
+      'P-521' => const {'ES512'},
+      'secp256k1' => const {'ES256K'},
+      _ => const <String>{},
     },
-    'OKP' =>
-      algorithm == 'EdDSA' && const {'Ed25519', 'Ed448'}.contains(key['crv']),
-    _ => false,
+    'OKP' => switch (key['crv']) {
+      'Ed25519' => const {'EdDSA'},
+      _ => const <String>{},
+    },
+    _ => const <String>{},
   };
+  final keyAlgorithm = key.algorithm;
+  if (keyAlgorithm == null) {
+    return algorithms;
+  }
+  return algorithms.contains(keyAlgorithm) ? {keyAlgorithm} : const {};
 }
+
+const _ecdsaSignatureLengths = {
+  'ES256': 64,
+  'ES256K': 64,
+  'ES384': 96,
+  'ES512': 132,
+};
