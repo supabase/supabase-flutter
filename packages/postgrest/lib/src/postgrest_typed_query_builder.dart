@@ -70,6 +70,8 @@ class PostgrestTypedQueryBuilder<Row, Insert, Update> {
   ) => _with(_currentOptions._abortSignal(abortSignal));
 
   /// Sets a header on the requests built by this builder.
+  ///
+  /// See [PostgrestBuilder.setHeader] for how a `Prefer` header is merged.
   PostgrestTypedQueryBuilder<Row, Insert, Update> setHeader(
     String key,
     String value,

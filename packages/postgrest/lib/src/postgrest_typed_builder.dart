@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart' show sha256;
 import 'package:meta/meta.dart';
 import 'package:postgrest/postgrest.dart';
+import 'package:postgrest/src/postgrest_builder.dart' show withPostgrestHeader;
 import 'package:supabase_common/supabase_common.dart'
     show ClientInfoFeature, JsonFields, SortDirection, postgresTimestampLiteral;
 
@@ -190,22 +191,8 @@ extension on PostgrestRequestOptions {
   PostgrestRequestOptions _abortSignal(Future<void> abortSignal) =>
       copyWith(abortSignal: abortSignal);
 
-  PostgrestRequestOptions _header(String key, String value) {
-    if (key.toLowerCase() != 'prefer') {
-      return copyWith(headers: {...headers, key: value});
-    }
-    final merged = {...headers};
-    final preferences = <String>[];
-    for (final MapEntry(key: name, value: existing) in headers.entries) {
-      if (name.toLowerCase() == 'prefer') {
-        preferences.add(existing);
-        merged.remove(name);
-      }
-    }
-    preferences.add(value);
-    merged[key] = preferences.join(',');
-    return copyWith(headers: merged);
-  }
+  PostgrestRequestOptions _header(String key, String value) =>
+      copyWith(headers: withPostgrestHeader(headers, key, value));
 }
 
 extension on PostgrestTableRequest {
@@ -339,6 +326,8 @@ class PostgrestTypedBuilder<T> implements Future<T> {
       _with(request._abortSignal(abortSignal));
 
   /// Sets [key] to [value] in the headers of this request.
+  ///
+  /// See [PostgrestBuilder.setHeader] for how a `Prefer` header is merged.
   PostgrestTypedBuilder<T> setHeader(String key, String value) =>
       _with(request._header(key, value));
 

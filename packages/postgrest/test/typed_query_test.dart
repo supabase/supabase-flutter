@@ -1655,6 +1655,23 @@ void main() {
       );
     });
 
+    test('a Prefer from setHeader replaces one with the same name', () {
+      final upsert = client
+          .table(Books.table)
+          .setHeader('Prefer', 'tx=commit')
+          .upsert(BookInsert(id: 1, title: 'foo'))
+          .setHeader('prefer', 'tx=rollback')
+          .setHeader('Prefer', 'tx=rollback');
+
+      expect(upsert.request.options.headers, {'Prefer': 'tx=rollback'});
+    });
+
+    test('an empty Prefer from setHeader sets no Prefer', () {
+      final select = client.table(Books.table).select().setHeader('Prefer', '');
+
+      expect(select.request.options.headers, isEmpty);
+    });
+
     test('upsert names its conflict target with columns', () async {
       httpClient.stub(null);
 
