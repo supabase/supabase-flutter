@@ -71,7 +71,7 @@ void main() {
         statusCode: json['statusCode'] as int,
         requestId: json['requestId'] as String?,
         traceId: json['traceId'] as String?,
-        headers: (json['headers'] as Map).cast<String, String>(),
+        headers: (json['headers'] as Map).cast(),
         body: json['body'] as String?,
       );
 
@@ -90,6 +90,33 @@ void main() {
       expect(() => jsonEncode(json), returnsNormally);
       expect(json['details'], isA<String>());
       expect(json['details'], isNot(contains('pass')));
+    });
+
+    test('toJson writes nested details that are not JSON as text', () {
+      final exception = PostgrestApiException(
+        message: 'boom',
+        statusCode: 500,
+        details: {
+          'causes': [const FormatException('bad')],
+        },
+      );
+
+      expect(exception.toJson()['details'], {
+        'causes': ['FormatException: bad'],
+      });
+    });
+
+    test('toJson redacts credential headers', () {
+      const exception = PostgrestApiException(
+        message: 'boom',
+        statusCode: 401,
+        headers: {'set-cookie': 'session=secret', 'content-type': 'text/plain'},
+      );
+
+      expect(exception.toJson()['headers'], {
+        'set-cookie': '<redacted>',
+        'content-type': 'text/plain',
+      });
     });
 
     test('toString keeps a URL in the details PostgREST reported', () {

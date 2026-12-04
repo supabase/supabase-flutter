@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:supabase_common/supabase_common.dart';
 
 /// HTTP request or response headers.
@@ -121,16 +123,17 @@ class PostgrestApiException extends PostgrestException
   ///
   /// The error body fields use the keys [PostgrestApiException.fromJson]
   /// reads, so passing the map back with the response context rebuilds the
-  /// exception. [details] that is not a JSON value is written as text.
+  /// exception. A value in [details] that is not JSON is written as text, and
+  /// credential headers such as `set-cookie` are written as `<redacted>`.
   Map<String, dynamic> toJson() => {
     'message': message,
     'code': errorCode,
-    'details': _loggableDetails,
+    'details': jsonDecode(jsonEncode(details, toEncodable: loggableErrorText)),
     'hint': hint,
     'statusCode': statusCode,
     'requestId': requestId,
     'traceId': traceId,
-    'headers': headers,
+    'headers': headers.redacted,
     'body': body,
   };
 
