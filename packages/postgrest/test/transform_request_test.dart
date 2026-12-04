@@ -506,6 +506,81 @@ void main() {
     });
   });
 
+  group('rpc() with a non-finite double', () {
+    test('sends it as text in a POST body, at any depth', () async {
+      await client.rpc(
+        'measure',
+        params: {
+          'nan': double.nan,
+          'readings': Float64List.fromList([1.5, double.infinity]),
+          'bounds': {
+            'low': double.negativeInfinity,
+            'steps': [
+              {'value': double.nan},
+            ],
+          },
+        },
+      );
+
+      final request = httpClient.requests.single;
+      expect(request.method, 'POST');
+      expect(request.jsonBody, {
+        'nan': 'NaN',
+        'readings': [1.5, 'Infinity'],
+        'bounds': {
+          'low': '-Infinity',
+          'steps': [
+            {'value': 'NaN'},
+          ],
+        },
+      });
+    });
+
+    test(
+      'sends it as text when a read-only call falls back to a POST',
+      () async {
+        await client.rpc(
+          'measure',
+          params: {
+            'limit': double.infinity,
+            'bounds': {'high': double.infinity},
+            'cover': Uint8List.fromList([1, 2]),
+          },
+          get: true,
+        );
+
+        final request = httpClient.requests.single;
+        expect(request.method, 'POST');
+        expect(request.jsonBody, {
+          'limit': 'Infinity',
+          'bounds': {'high': 'Infinity'},
+          'cover': r'\x0102',
+        });
+      },
+    );
+
+    test('sends it as text in a GET query', () async {
+      await client.rpc(
+        'measure',
+        params: {
+          'value': double.nan,
+          'cover': Uint8List.fromList([1, 2]),
+        },
+        get: true,
+      );
+
+      final request = httpClient.requests.single;
+      expect(request.method, 'GET');
+      expect(request.queryParameters, {'value': 'NaN', 'cover': r'\x0102'});
+    });
+
+    test('sends a list of arguments with it as text', () async {
+      await client.rpc('measure', params: [double.negativeInfinity, 2.5]);
+
+      expect(httpClient.requests.single.jsonBody, ['-Infinity', 2.5]);
+    });
+  });
+
   group('range()', () {
     test('rejects an end before the start', () {
       final users = client.from('users').select();
