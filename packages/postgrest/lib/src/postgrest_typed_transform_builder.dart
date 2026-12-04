@@ -257,6 +257,11 @@ class PostgrestTypedTransformBuilder<Row, T> extends PostgrestTypedBuilder<T> {
   /// await client.table(Books.table).select().head();
   /// ```
   ///
+  /// The arguments of a function call are sent as query parameters, so the
+  /// request throws an [ArgumentError] when one of them is `null`, a list or
+  /// a map, is named like an option such as `limit`, or reads as a filter,
+  /// such as `eq.1`.
+  ///
   /// Throws a [StateError] after an insert, upsert, update or delete, which a
   /// head request cannot perform.
   PostgrestTypedBuilder<void> head() {

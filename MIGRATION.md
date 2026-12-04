@@ -1184,7 +1184,8 @@ These used to compile and send something other than what was asked for:
 - `head()` after an insert, upsert, update or delete throws a `StateError`. It used to send a
   `HEAD` request, so the write never happened. On a function call, `head()` sends the arguments
   as query parameters and throws an `ArgumentError` for any that PostgREST would read as an
-  option or a filter, such as `limit` or `eq.1`, or a `null`.
+  option or a filter, such as `limit` or `eq.1`, a `null`, or a list or map, whose query form
+  depends on the parameter type.
 - `range(from, to)` throws an `ArgumentError` when `to` is less than `from`, instead of sending a
   negative limit.
 - `maybeSingle()` on an insert, upsert, update or delete asks PostgREST for a single object, so

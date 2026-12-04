@@ -150,6 +150,32 @@ void main() {
       expect(sent('payloads'), r'eq.{"\\x0102"}');
     });
 
+    test('quotes the elements the array literal requires', () async {
+      await client.from('t').select().eq('tags', [
+        'Paris, France',
+        'Oslo',
+        'NULL',
+        '',
+        'a"b',
+        null,
+        ['x', 'y'],
+      ]);
+      expect(
+        sent('tags'),
+        r'eq.{"Paris, France",Oslo,"NULL","","a\"b",NULL,{x,y}}',
+      );
+    });
+
+    test('sends numeric arrays unquoted', () async {
+      await client.from('t').select().eq('numbers', [37, 420, 64]);
+      expect(sent('numbers'), 'eq.{37,420,64}');
+    });
+
+    test('sends a map as JSON', () async {
+      await client.from('t').select().eq('object', {'a': 1});
+      expect(sent('object'), 'eq.{"a":1}');
+    });
+
     test('quotes the text NULL and reserved characters', () async {
       await client.from('t').select().contains('tags', ['NULL', 'a,b', 'c']);
       expect(sent('tags'), 'cs.{"NULL","a,b",c}');
@@ -174,62 +200,6 @@ void main() {
       await client.rpc<void>('f', params: {'q': ''}, get: true).limit(1);
 
       expect(httpClient.requests.last.url.query, 'q=&limit=1');
-    });
-
-    test('encodes array elements as a Postgres array literal', () async {
-      await client
-          .rpc<void>(
-            'f',
-            params: {
-              'tags': [
-                'Paris, France',
-                'Oslo',
-                'NULL',
-                '',
-                'a"b',
-                null,
-                ['x', 'y'],
-              ],
-            },
-            get: true,
-          )
-          .head();
-
-      expect(
-        httpClient.requests.last.queryParameters['tags'],
-        r'{"Paris, France",Oslo,"NULL","","a\"b",NULL,{x,y}}',
-      );
-    });
-
-    test('encodes a map as JSON', () async {
-      await client
-          .rpc<void>(
-            'f',
-            params: {
-              'object': {'a': 1},
-            },
-            get: true,
-          )
-          .head();
-
-      expect(httpClient.requests.last.queryParameters['object'], '{"a":1}');
-    });
-
-    test('sends numeric arrays unquoted', () async {
-      await client
-          .rpc<void>(
-            'f',
-            params: {
-              'numbers': [37, 420, 64],
-            },
-            get: true,
-          )
-          .head();
-
-      expect(
-        httpClient.requests.last.queryParameters['numbers'],
-        '{37,420,64}',
-      );
     });
   });
 }
