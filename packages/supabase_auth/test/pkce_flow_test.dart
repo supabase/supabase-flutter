@@ -838,6 +838,27 @@ void main() {
       });
     }
 
+    test(
+      'with a flow id removes a rejected flow of the prefix used before',
+      () async {
+        await storage.setItem(legacyPrefixKey, 'verifier-old');
+        await storage.setItem(legacyPrefixSlotKey('flow-old'), 'verifier-old');
+        httpClient.stub(
+          {'error_code': 'flow_state_expired', 'msg': 'Flow state expired'},
+          path: '/token',
+          statusCode: 400,
+        );
+
+        await expectLater(
+          client.exchangeCodeForSession('auth-code', flowId: 'flow-old'),
+          throwsA(isA<AuthApiException>()),
+        );
+
+        expect(await storage.getItem(legacyPrefixSlotKey('flow-old')), isNull);
+        expect(await storage.getItem(legacyPrefixKey), isNull);
+      },
+    );
+
     test('without a flow id keeps the flow the server rejected', () async {
       final flow = await client.getOAuthSignInUrl(
         provider: OAuthProvider.google,

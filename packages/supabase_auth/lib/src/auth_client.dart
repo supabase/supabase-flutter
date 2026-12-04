@@ -832,7 +832,9 @@ class AuthClient {
     } on AuthApiException {
       // The server rejected the verifier of this very flow, so no redirect
       // can complete it. Without a flow id the verifier was only a guess.
-      if (requestedFlowId != null) await _discardPKCEFlow(requestedFlowId);
+      if (requestedFlowId != null) {
+        await pkceVerifierStore.remove(flowId: requestedFlowId);
+      }
       rethrow;
     }
 
