@@ -77,6 +77,19 @@ void main() {
     return bindings.single as Map<String, dynamic>;
   }
 
+  /// A client whose default schema is `api`.
+  SupabaseClient apiClient() {
+    final client = SupabaseClient(
+      'http://localhost:54321',
+      'sb_publishable_test',
+      postgrestOptions: const PostgrestClientOptions(schema: 'api'),
+      realtimeOptions: RealtimeClientOptions(transport: realtime.call),
+    );
+    addTearDown(client.dispose);
+    addTearDown(client.removeAllChannels);
+    return client;
+  }
+
   group('onTableChanges', () {
     test('subscribes to every event on the table in public', () async {
       await listen(channel.onTableChanges(Todos.table));
@@ -92,6 +105,22 @@ void main() {
       await listen(channel.onTableChanges(Todos.inventoryTable));
 
       expect(joinedBinding()['schema'], 'inventory');
+    });
+
+    test('subscribes in the default schema of the client', () async {
+      channel = apiClient().channel('todos');
+
+      await listen(channel.onTableChanges(Todos.table));
+
+      expect(joinedBinding()['schema'], 'api');
+    });
+
+    test('subscribes in public on a channel of the realtime client', () async {
+      channel = apiClient().realtime.channel('todos');
+
+      await listen(channel.onTableChanges(Todos.table));
+
+      expect(joinedBinding()['schema'], 'public');
     });
 
     test('sends the event and the filters', () async {
@@ -217,6 +246,16 @@ void main() {
       );
 
       expect(joinedBinding()['select'], ['title', 'id']);
+    });
+
+    test('subscribes in the default schema of the client', () async {
+      channel = apiClient().channel('todos');
+
+      await listen(
+        channel.onTableChangesOnly(Todos.table, columns: [Todos.title]),
+      );
+
+      expect(joinedBinding()['schema'], 'api');
     });
 
     test('reads the new row through the selected columns', () async {

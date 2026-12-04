@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:meta/meta.dart';
+import 'package:supabase/src/channel_default_schema.dart';
 import 'package:supabase/src/typed_postgres_change_filter.dart';
 import 'package:supabase/src/typed_selections.dart';
 import 'package:supabase/supabase.dart';
@@ -22,7 +23,9 @@ extension TypedPostgresChanges on RealtimeChannel {
   /// the payload size limit of the server, arrives as a [RealtimeException]
   /// error on the stream instead of a change.
   ///
-  /// A table without a schema is listened to in `public`. Like
+  /// A table without a schema is listened to in the `schema` of the
+  /// [PostgrestClientOptions] of the [SupabaseClient] that created the
+  /// channel with [SupabaseClient.channel], and in `public` otherwise. Like
   /// [RealtimeChannel.onPostgresChanges], this has to be called before
   /// [RealtimeChannel.subscribe].
   ///
@@ -109,7 +112,7 @@ extension TypedPostgresChanges on RealtimeChannel {
     ];
     return onPostgresChanges(
       event: event,
-      schema: table.schema ?? 'public',
+      schema: table.schema ?? defaultSchema,
       table: table.name,
       filters: changeFilters.isEmpty ? null : changeFilters,
       select: select,

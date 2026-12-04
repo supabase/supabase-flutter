@@ -13,6 +13,7 @@ import 'package:supabase_common/supabase_common.dart';
 
 import 'api_key.dart';
 import 'auth_http_client.dart';
+import 'channel_default_schema.dart';
 import 'counter.dart';
 import 'redirect_http_client.dart';
 import 'supabase_url.dart';
@@ -392,7 +393,8 @@ class SupabaseClient {
     String name, {
     RealtimeChannelConfig options = const RealtimeChannelConfig(),
   }) {
-    return realtime.channel(name, options);
+    return realtime.channel(name, options)
+      ..defaultSchema = _postgrestOptions.schema;
   }
 
   /// All Realtime channels, as an unmodifiable view.
