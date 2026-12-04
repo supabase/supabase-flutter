@@ -94,6 +94,22 @@ void main() {
       expect(joinedBinding()['schema'], 'inventory');
     });
 
+    test('subscribes in the default schema of the client', () async {
+      final apiClient = SupabaseClient(
+        'http://localhost:54321',
+        'sb_publishable_test',
+        postgrestOptions: const PostgrestClientOptions(schema: 'api'),
+        realtimeOptions: RealtimeClientOptions(transport: realtime.call),
+      );
+      addTearDown(apiClient.dispose);
+      addTearDown(apiClient.removeAllChannels);
+      channel = apiClient.channel('todos');
+
+      await listen(channel.onTableChanges(Todos.table));
+
+      expect(joinedBinding()['schema'], 'api');
+    });
+
     test('sends the event and the filters', () async {
       await listen(
         channel.onTableChanges(
