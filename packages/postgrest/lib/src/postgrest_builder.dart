@@ -135,7 +135,8 @@ String? _emptyPreferAsNull(String? prefer) =>
 /// Returns a copy of [headers] with [key] set to [value]. A `Prefer` value is
 /// merged entry by entry with the one [headers] holds, so a preference in
 /// [value] replaces only the one with the same name.
-Map<String, String> _withHeader(
+@internal
+Map<String, String> withPostgrestHeader(
   Map<String, String> headers,
   String key,
   String value,
@@ -541,7 +542,7 @@ class PostgrestBuilder<T> implements Future<T> {
   /// `return=representation` or `resolution=merge-duplicates`, are kept. A
   /// preference in [value] wins over one with the same name.
   PostgrestBuilder<T> setHeader(String key, String value) {
-    return _copyWith(headers: _withHeader(_headers, key, value));
+    return _copyWith(headers: withPostgrestHeader(_headers, key, value));
   }
 
   /// Returns a copy of this request that sends [token] as

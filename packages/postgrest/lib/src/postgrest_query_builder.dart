@@ -334,7 +334,7 @@ class PostgrestQueryBuilder {
   /// such as a `Prefer` set on the client, instead of replacing it. A
   /// preference in [value] wins over one with the same name.
   PostgrestQueryBuilder setHeader(String key, String value) {
-    final headers = _withHeader(_config.headers, key, value);
+    final headers = withPostgrestHeader(_config.headers, key, value);
     return PostgrestQueryBuilder._(_config.copyWith(headers: headers));
   }
 
