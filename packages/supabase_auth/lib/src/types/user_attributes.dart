@@ -1,5 +1,7 @@
 import 'package:collection/collection.dart';
 
+const _deepEquality = DeepCollectionEquality();
+
 /// Attributes for `AuthClient.updateUser`.
 class UserAttributes {
   UserAttributes({
@@ -55,27 +57,27 @@ class UserAttributes {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    if (other is! UserAttributes) return false;
 
-    final mapEquals = const DeepCollectionEquality().equals;
-
-    return other.email == email &&
+    return other is UserAttributes &&
+        other.runtimeType == runtimeType &&
+        other.email == email &&
         other.phone == phone &&
         other.password == password &&
         other.nonce == nonce &&
         other.currentPassword == currentPassword &&
-        mapEquals(other.data, data);
+        _deepEquality.equals(other.data, data);
   }
 
   @override
-  int get hashCode {
-    return email.hashCode ^
-        phone.hashCode ^
-        password.hashCode ^
-        nonce.hashCode ^
-        currentPassword.hashCode ^
-        data.hashCode;
-  }
+  int get hashCode => Object.hash(
+    runtimeType,
+    email,
+    phone,
+    password,
+    nonce,
+    currentPassword,
+    _deepEquality.hash(data),
+  );
 }
 
 /// Attributes for `AuthAdminApi.createUser` and
@@ -154,24 +156,23 @@ class AdminUserAttributes extends UserAttributes {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    if (other is! AdminUserAttributes) return false;
 
-    final mapEquals = const DeepCollectionEquality().equals;
-
-    return mapEquals(other.userMetadata, userMetadata) &&
-        mapEquals(other.appMetadata, appMetadata) &&
+    return super == other &&
+        other is AdminUserAttributes &&
+        _deepEquality.equals(other.userMetadata, userMetadata) &&
+        _deepEquality.equals(other.appMetadata, appMetadata) &&
         other.emailConfirm == emailConfirm &&
         other.phoneConfirm == phoneConfirm &&
         other.banDuration == banDuration;
   }
 
   @override
-  int get hashCode {
-    return super.hashCode ^
-        userMetadata.hashCode ^
-        appMetadata.hashCode ^
-        emailConfirm.hashCode ^
-        phoneConfirm.hashCode ^
-        banDuration.hashCode;
-  }
+  int get hashCode => Object.hash(
+    super.hashCode,
+    _deepEquality.hash(userMetadata),
+    _deepEquality.hash(appMetadata),
+    emailConfirm,
+    phoneConfirm,
+    banDuration,
+  );
 }

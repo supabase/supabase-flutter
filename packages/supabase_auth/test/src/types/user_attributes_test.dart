@@ -84,6 +84,32 @@ void main() {
 
       expect(withCurrentPassword, isNot(equals(withoutCurrentPassword)));
     });
+
+    test('Equal attributes with distinct data instances share a hashCode', () {
+      final first = UserAttributes(
+        email: email,
+        data: {
+          'tags': ['a', 'b'],
+        },
+      );
+      final second = UserAttributes(
+        email: email,
+        data: {
+          'tags': ['a', 'b'],
+        },
+      );
+
+      expect(first, equals(second));
+      expect(first.hashCode, second.hashCode);
+    });
+
+    test('Attributes with list data compare by content', () {
+      final first = UserAttributes(data: ['a', 'b']);
+      final second = UserAttributes(data: ['a', 'b']);
+
+      expect(first, equals(second));
+      expect(first.hashCode, second.hashCode);
+    });
   });
 
   group('Admin user attributes', () {
@@ -151,6 +177,49 @@ void main() {
 
       // assert
       expect(adminUserAttributesOne, isNot(equals(adminUserAttributesThree)));
+    });
+
+    test('Attributes with different email are not equal', () {
+      final otherEmail = AdminUserAttributes(email: 'other@supabase.com');
+
+      expect(AdminUserAttributes(email: email), isNot(equals(otherEmail)));
+    });
+
+    test('Attributes with different password are not equal', () {
+      final otherPassword = AdminUserAttributes(password: 'other');
+
+      expect(
+        AdminUserAttributes(password: password),
+        isNot(equals(otherPassword)),
+      );
+    });
+
+    test('Equal attributes with distinct map instances share a hashCode', () {
+      final first = AdminUserAttributes(
+        data: {'first_name': 'John'},
+        userMetadata: {'first_name': 'John'},
+        appMetadata: {
+          'roles': ['admin'],
+        },
+      );
+      final second = AdminUserAttributes(
+        data: {'first_name': 'John'},
+        userMetadata: {'first_name': 'John'},
+        appMetadata: {
+          'roles': ['admin'],
+        },
+      );
+
+      expect(first, equals(second));
+      expect(first.hashCode, second.hashCode);
+    });
+
+    test('Is never equal to a UserAttributes with the same fields', () {
+      final userAttributes = UserAttributes(email: email);
+      final adminUserAttributes = AdminUserAttributes(email: email);
+
+      expect(userAttributes, isNot(equals(adminUserAttributes)));
+      expect(adminUserAttributes, isNot(equals(userAttributes)));
     });
   });
 }
