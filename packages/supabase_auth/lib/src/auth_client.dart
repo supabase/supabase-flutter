@@ -1886,6 +1886,7 @@ class AuthClient {
         return session;
       }
       if (_sessionVersion != versionBeforeRefresh) rethrow;
+      if (scope == SignOutScope.others) _cancelRedirects();
       await _signOutLocally(
         scope == SignOutScope.others
             ? SignOutReason.sessionExpired

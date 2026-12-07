@@ -192,6 +192,51 @@ void main() {
       expect(httpClient.requestsTo('/logout'), isEmpty);
     });
 
+    test('with the others scope and an expired session keeps the session of '
+        'the URL from being stored', () async {
+      final releaseUser = Completer<void>();
+      httpClient.stubHandler(
+        (_) async {
+          await releaseUser.future;
+          return jsonResponse(testUserJson());
+        },
+        path: '/user',
+        times: 1,
+      );
+      final expiry = DateTime.now().subtract(const Duration(hours: 1));
+      client.signInWithSession(
+        Session.fromJson(
+          testSessionResponseJson(
+            accessToken: unsignedTestJwt({
+              'sub': testUserId,
+              'exp': expiry.millisecondsSinceEpoch ~/ 1000,
+            }),
+          )..remove('refresh_token'),
+        ),
+      );
+      final result = client.getSessionFromUrl(_tokenUrl);
+      final rejected = expectLater(
+        result,
+        throwsA(
+          isA<AuthException>().having(
+            (exception) => exception.message,
+            'message',
+            startsWith('The user signed out after the link was opened'),
+          ),
+        ),
+      );
+      await pumpEventQueue();
+
+      await expectLater(
+        client.signOut(scope: SignOutScope.others),
+        throwsA(isA<AuthSessionsNotRevokedException>()),
+      );
+      releaseUser.complete();
+      await rejected;
+
+      expect(client.currentSession, isNull);
+    });
+
     test('with the others scope stores the session of the URL', () async {
       await signInTestUser(client);
       await startOAuthFlow();
