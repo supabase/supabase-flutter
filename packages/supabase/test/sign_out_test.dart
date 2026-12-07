@@ -139,6 +139,24 @@ void main() {
     expect(realtime.joinedTopics, ['realtime:lobby']);
   });
 
+  test(
+    'keeps the channels and uploads on a sign-out without a session',
+    () async {
+      httpClient.stubSignOut();
+      await supabase.auth.signOut();
+      final channel = await subscribe('room');
+      final upload = await startUpload();
+
+      await supabase.auth.signOut();
+      await pumpEventQueue();
+
+      expect(supabase.channels, [channel]);
+      expect(await supabase.storage.resumableUploads(), hasLength(1));
+      expect(upload.status, ResumableUploadStatus.uploading);
+      await upload.cancel();
+    },
+  );
+
   test('keeps the channels and uploads on a token refresh', () async {
     final channel = await subscribe('room');
     final upload = await startUpload();

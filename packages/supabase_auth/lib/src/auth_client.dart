@@ -1699,9 +1699,10 @@ class AuthClient {
   /// retried. A server that no longer knows the current session can still
   /// hold the other sessions of the user, so that also throws, and
   /// [SignOutScope.local] signs out this device instead. When the server
-  /// rejects the refresh token, nothing is left to revoke the other sessions
-  /// with, so this device is signed out and this throws an
-  /// [AuthSessionsNotRevokedException]. Sign in again to revoke them. The
+  /// rejects the refresh with a client error other than a rate limit, nothing
+  /// is left to revoke the other sessions with, so this device is signed out
+  /// and this throws an [AuthSessionsNotRevokedException]. Sign in again to
+  /// revoke them. The
   /// reason is [SignOutReason.userInitiated] with [SignOutScope.global], and
   /// [SignOutReason.sessionExpired] with [SignOutScope.others], which did not
   /// ask to end this session. With [SignOutScope.global] the session is
@@ -1746,7 +1747,7 @@ class AuthClient {
   }
 
   /// Refreshes the expired access token of [session] so it can revoke the
-  /// sessions [scope] covers, emitting no event when the refresh fails.
+  /// sessions [scope] covers.
   ///
   /// A rejected refresh token leaves nothing to revoke the sessions with, so
   /// this device is signed out, as the user asked with [SignOutScope.global]
