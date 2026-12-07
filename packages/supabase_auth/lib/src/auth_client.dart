@@ -769,9 +769,9 @@ class AuthClient {
   /// single-use [authCode]. Without a [flowId] the verifier of the most
   /// recently started flow is used, as it always was.
   ///
-  /// When the server rejects the exchange of a [flowId], that flow's verifier
-  /// is removed. A request that got no answer, or a 5xx, keeps it so the
-  /// exchange can be retried.
+  /// When the server reports that the flow of a [flowId] expired or that its
+  /// verifier does not match, that flow's verifier is removed. Any other
+  /// failure keeps it so the exchange can be retried.
   Future<AuthSessionUrlResponse> exchangeCodeForSession(
     String authCode, {
     String? flowId,
@@ -829,19 +829,9 @@ class AuthClient {
           query: {'grant_type': 'pkce'},
         ),
       );
-    } on AuthApiException {
-      // The server rejected the verifier of this very flow, so no redirect
-      // can complete it. Without a flow id the verifier was only a guess.
-      if (requestedFlowId != null) {
-        try {
-          await pkceVerifierStore.remove(flowId: requestedFlowId);
-        } catch (error, stackTrace) {
-          authLogger.warning(
-            'Could not remove the PKCE verifier of flow $requestedFlowId',
-            error,
-            stackTrace,
-          );
-        }
+    } on AuthApiException catch (error) {
+      if (requestedFlowId != null && _rejectsFlow(error)) {
+        await _discardPKCEFlow(requestedFlowId);
       }
       rethrow;
     }
@@ -930,6 +920,12 @@ class AuthClient {
       );
     }
   }
+
+  /// Whether [error] shows that the server matched the auth code to a flow
+  /// that can no longer complete.
+  static bool _rejectsFlow(AuthApiException error) =>
+      error.errorCode == ErrorCode.flowStateExpired.code ||
+      error.errorCode == ErrorCode.badCodeVerifier.code;
 
   /// Stores [session] from a [redirectType] link and emits its event.
   ///
