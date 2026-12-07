@@ -527,11 +527,15 @@ void main() {
         throwsA(
           isA<AuthException>()
               .having(
-                (e) => e,
+                (exception) => exception,
                 'exception',
                 isNot(isA<AuthInvalidJwtException>()),
               )
-              .having((e) => e.message, 'message', 'JWT is not yet valid'),
+              .having(
+                (exception) => exception.message,
+                'message',
+                'JWT is not yet valid',
+              ),
         ),
       );
     });
@@ -544,7 +548,7 @@ void main() {
         ),
         throwsA(
           isA<AuthException>().having(
-            (e) => e.message,
+            (exception) => exception.message,
             'message',
             'JWT is not yet valid',
           ),

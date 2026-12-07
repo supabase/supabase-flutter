@@ -3284,10 +3284,13 @@ class AuthClient {
     }
 
     final notBefore = decoded.payload.notBefore;
-    if (notBefore != null &&
-        DateTime.fromMillisecondsSinceEpoch(
-          notBefore * 1000,
-        ).isAfter(clock.now().add(AuthConstants.jwtNotBeforeLeeway))) {
+    final latestNotBefore =
+        clock
+            .now()
+            .add(AuthConstants.jwtNotBeforeLeeway)
+            .millisecondsSinceEpoch ~/
+        1000;
+    if (notBefore != null && notBefore > latestNotBefore) {
       throw AuthException('JWT is not yet valid');
     }
 
