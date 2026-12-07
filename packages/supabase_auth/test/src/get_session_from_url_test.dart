@@ -221,7 +221,9 @@ void main() {
         'during the restore',
         () async {
           final restoring = await restoringClient(
-            MockSupabaseHttpClient()..stubUser(),
+            MockSupabaseHttpClient()
+              ..stubUser()
+              ..stubSignOut(),
           );
 
           final response = restoring.getSessionFromUrl(

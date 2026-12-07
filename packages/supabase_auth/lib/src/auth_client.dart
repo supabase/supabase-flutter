@@ -975,7 +975,7 @@ class AuthClient {
     Session session,
     int signOutsBefore,
   ) async {
-    _throwIfSignedOutSince(signOutsBefore);
+    _throwIfSignedOutSince(signOutsBefore, session);
     if (!_changesUser(redirectType) || _initialized.isCompleted) {
       final event = _eventOf(redirectType, session);
       _saveSession(session);
@@ -986,7 +986,7 @@ class AuthClient {
     final restoreChangesBeforeWait = _restoreSessionChanges;
     await initialized;
     if (_isDisposed) throw AuthException('Disposed');
-    _throwIfSignedOutSince(signOutsBefore);
+    _throwIfSignedOutSince(signOutsBefore, session);
     final newerChanges =
         _sessionVersion -
         versionBeforeWait -
@@ -1002,8 +1002,12 @@ class AuthClient {
     notifyAllSubscribers(event);
   }
 
-  void _throwIfSignedOutSince(int signOutsBefore) {
+  /// Throws when [signOut] removed the session since [signOutsBefore],
+  /// revoking [session], which the user then signed out of, in the
+  /// background.
+  void _throwIfSignedOutSince(int signOutsBefore, Session session) {
     if (_signOuts != signOutsBefore) {
+      unawaited(_revokeRemovedSessionOrLog(session));
       throw AuthException(
         'The user signed out after the link was opened, so the session of '
         'the link was not stored.',
@@ -1011,11 +1015,10 @@ class AuthClient {
     }
   }
 
-  /// Forgets the outcomes of earlier redirects and cancels the redirects in
-  /// flight, after [signOut] removed the session from this device.
+  /// Cancels the redirects in flight, after [signOut] removed the session
+  /// from this device.
   void _cancelRedirects() {
     _signOuts++;
-    _redirectOutcomes.clear();
   }
 
   /// Returns the kept outcome of the redirect [key], or runs [handle] and
@@ -1950,6 +1953,7 @@ class AuthClient {
   /// Removes the session and every pending PKCE verifier from this device.
   Future<void> _signOutLocally(SignOutReason reason) async {
     if (reason == SignOutReason.userInitiated) _cancelRedirects();
+    _redirectOutcomes.clear();
     _removeSession();
     notifyAllSubscribers(AuthChangeEvent.signedOut, signOutReason: reason);
     await _removePkceVerifiers();

@@ -1390,10 +1390,10 @@ A device that held no session, or another user's, still gets `signedIn`.
 
 #### A redirect is handled once and not after a sign-out
 
-`getSessionFromUrl()` exchanged a URL each time it got it, so a link delivered both as the launch
-link and on the link stream failed the second time and put an error on `onAuthStateChange`. It now
-returns the first outcome again for any of the 8 latest URLs with a `code` or an `access_token`,
-without a request or an event. Pass the code to `exchangeCodeForSession()` to retry it.
+`getSessionFromUrl()` exchanged a URL each time it got it, so a second call with the same code
+failed. It now returns the first result again, or throws the first error again, for any of the 8
+latest URLs with a `code` or an `access_token`, without a request or an event. Pass the code to
+`exchangeCodeForSession()` to retry it.
 
 A `signOut()` that removes the session from the device forgets those URLs, and a URL still in
 flight then throws an `AuthException` instead of signing the user back in.

@@ -74,7 +74,10 @@ void main() {
 
     test('after a failure throws the same error again', () async {
       final first = client.getSessionFromUrl(_codeUrl);
-      final error = await first.then<Object?>((_) => null, onError: (e) => e);
+      final error = await first.then<Object?>(
+        (_) => null,
+        onError: (Object failure) => failure,
+      );
 
       await expectLater(
         client.getSessionFromUrl(_codeUrl),
@@ -133,7 +136,8 @@ void main() {
         ..stubSignOut();
     });
 
-    test('keeps the session of the URL from being stored', () async {
+    test('keeps the session of the URL from being stored and revokes '
+        'it', () async {
       await startOAuthFlow();
       final result = client.getSessionFromUrl(_codeUrl);
       final rejected = expectLater(
@@ -156,6 +160,7 @@ void main() {
 
       expect(client.currentSession, isNull);
       expect(events, [AuthChangeEvent.initialSession]);
+      expect(httpClient.requestsTo('/logout'), hasLength(1));
     });
 
     test('with the others scope stores the session of the URL', () async {
