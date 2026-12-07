@@ -45,6 +45,10 @@ class SupabaseQuerySchema {
       httpClient: _authHttpClient,
       incrementId: _counter.increment(),
       isolate: _isolate,
+      retryEnabled: _rest.retryEnabled,
+      retryCount: _rest.retryCount,
+      retryableStatusCodes: _rest.retryableStatusCodes,
+      requestTimeout: _rest.requestTimeout,
     );
   }
 
