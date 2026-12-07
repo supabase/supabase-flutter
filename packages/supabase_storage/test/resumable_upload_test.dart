@@ -404,6 +404,31 @@ void main() {
     expect(await storage.resumableUploads(), isEmpty);
   });
 
+  test('reports only the confirmed bytes once a chunk failed', () async {
+    httpClient.stubText(
+      'Service Unavailable',
+      statusCode: 503,
+      method: HttpMethod.patch,
+    );
+    final upload = storage
+        .from('videos')
+        .resumableUploadBinary('clip.mp4', data);
+    final progress = <ResumableUploadProgress>[];
+    upload.progress.listen(progress.add);
+
+    await expectLater(upload.done, throwsA(isA<StorageApiException>()));
+
+    expect(progress.map((event) => event.bytesUploaded), contains(4));
+    expect(
+      progress.last,
+      const ResumableUploadProgress(
+        status: ResumableUploadStatus.failed,
+        bytesUploaded: 0,
+        totalBytes: 10,
+      ),
+    );
+  });
+
   test('starts over when the upload expired', () async {
     httpClient.stubHandler(
       (request) {
