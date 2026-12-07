@@ -490,7 +490,7 @@ void main() {
 
   test('carries the single request error codes on the creation', () async {
     for (final (statusCode, message, errorCode) in [
-      (409, 'The resource already exists', 'Duplicate'),
+      (409, 'The resource already exists', 'KeyAlreadyExists'),
       (413, 'Maximum size exceeded', 'EntityTooLarge'),
     ]) {
       httpClient.stubText(
@@ -531,7 +531,11 @@ void main() {
         throwsA(
           isA<StorageApiException>()
               .having((error) => error.statusCode, 'statusCode', 409)
-              .having((error) => error.errorCode, 'errorCode', 'Duplicate'),
+              .having(
+                (error) => error.errorCode,
+                'errorCode',
+                'KeyAlreadyExists',
+              ),
         ),
       );
       expect(
@@ -541,6 +545,51 @@ void main() {
       expect(await storage.resumableUploads(), isEmpty);
     },
   );
+
+  test('fails at once on a duplicate the server reports in JSON', () async {
+    for (final (index, envelope) in [
+      {
+        'statusCode': '409',
+        'code': 'KeyAlreadyExists',
+        'error': 'Duplicate',
+        'message': 'The resource already exists',
+      },
+      {
+        'statusCode': '409',
+        'error': 'Duplicate',
+        'message': 'The resource already exists',
+      },
+    ].indexed) {
+      httpClient.stub(
+        envelope,
+        statusCode: 409,
+        method: HttpMethod.patch,
+        times: 1,
+      );
+      final patchesBefore = httpClient
+          .requestsTo(uploadUrlPath, method: HttpMethod.patch)
+          .length;
+      final upload = storage
+          .from('videos')
+          .resumableUploadBinary('clip$index.mp4', data);
+
+      await expectLater(
+        upload.done,
+        throwsA(
+          isA<StorageApiException>().having(
+            (error) => error.statusCode,
+            'statusCode',
+            409,
+          ),
+        ),
+      );
+      expect(
+        httpClient.requestsTo(uploadUrlPath, method: HttpMethod.patch),
+        hasLength(patchesBefore + 1),
+      );
+      expect(await storage.resumableUploads(), isEmpty);
+    }
+  });
 
   test('requires Tus-Complete to complete the upload', () async {
     httpClient.stubHandler(

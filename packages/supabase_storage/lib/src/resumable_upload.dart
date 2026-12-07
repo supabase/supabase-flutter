@@ -892,7 +892,7 @@ class ResumableUpload {
   static bool _isRetryable(Exception error, _Step step) => switch (error) {
     StorageTransportException() => true,
     StorageApiException(statusCode: 409) =>
-      step == _Step.append && error.errorCode != _duplicateCode,
+      step == _Step.append && !_isDuplicate(error),
     StorageApiException() => _isTransient(error),
     _ => false,
   };
@@ -901,12 +901,19 @@ class ResumableUpload {
   /// [exception], so its record is worth keeping.
   static bool _isTransient(StorageApiException exception) =>
       switch (exception.statusCode) {
-        409 when exception.errorCode == _duplicateCode => false,
+        409 when _isDuplicate(exception) => false,
         408 || 409 || 429 => true,
         final statusCode => statusCode >= 500,
       };
 
-  static const _duplicateCode = 'Duplicate';
+  /// Whether [exception] reports an object that already exists, by the code
+  /// the server sends or by the `error` older servers send in its place.
+  static bool _isDuplicate(StorageApiException exception) =>
+      exception.errorCode == _duplicateCode ||
+      exception.errorCode == _legacyDuplicateCode;
+
+  static const _duplicateCode = 'KeyAlreadyExists';
+  static const _legacyDuplicateCode = 'Duplicate';
   static const _entityTooLargeCode = 'EntityTooLarge';
 
   /// The exception for an error [response] of a tus request. The tus routes

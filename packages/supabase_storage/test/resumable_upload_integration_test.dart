@@ -107,11 +107,13 @@ void main() {
     await expectLater(
       upload.done,
       throwsA(
-        isA<StorageApiException>().having(
-          (error) => error.statusCode,
-          'statusCode',
-          409,
-        ),
+        isA<StorageApiException>()
+            .having((error) => error.statusCode, 'statusCode', 409)
+            .having(
+              (error) => error.errorCode,
+              'errorCode',
+              'KeyAlreadyExists',
+            ),
       ),
     );
   });
