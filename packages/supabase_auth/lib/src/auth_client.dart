@@ -1004,10 +1004,12 @@ class AuthClient {
 
   /// Throws when [signOut] removed the session since [signOutsBefore],
   /// revoking [session], which the user then signed out of, in the
-  /// background.
+  /// background, unless a later delivery of the link stored it.
   void _throwIfSignedOutSince(int signOutsBefore, Session session) {
     if (_signOuts != signOutsBefore) {
-      unawaited(_revokeRemovedSessionOrLog(session));
+      if (_currentSession?.accessToken != session.accessToken) {
+        unawaited(_revokeRemovedSessionOrLog(session));
+      }
       throw AuthException(
         'The user signed out after the link was opened, so the session of '
         'the link was not stored.',

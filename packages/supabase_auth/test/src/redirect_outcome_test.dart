@@ -159,8 +159,37 @@ void main() {
       await pumpEventQueue();
 
       expect(client.currentSession, isNull);
-      expect(events, [AuthChangeEvent.initialSession]);
+      expect(events, [
+        AuthChangeEvent.initialSession,
+        AuthChangeEvent.signedOut,
+      ]);
       expect(httpClient.requestsTo('/logout'), hasLength(1));
+    });
+
+    test('keeps the session a later delivery of the URL stored', () async {
+      final releaseUser = Completer<void>();
+      httpClient
+        ..stubUser()
+        ..stubHandler(
+          (_) async {
+            await releaseUser.future;
+            return jsonResponse(testUserJson());
+          },
+          path: '/user',
+          times: 1,
+        );
+      final first = client.getSessionFromUrl(_tokenUrl);
+      final rejected = expectLater(first, throwsA(isA<AuthException>()));
+      await pumpEventQueue();
+
+      await client.signOut();
+      await client.getSessionFromUrl(_tokenUrl);
+      releaseUser.complete();
+      await rejected;
+      await pumpEventQueue();
+
+      expect(client.currentSession?.accessToken, 'my_access_token');
+      expect(httpClient.requestsTo('/logout'), isEmpty);
     });
 
     test('with the others scope stores the session of the URL', () async {
