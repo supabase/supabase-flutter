@@ -844,7 +844,6 @@ void main() {
 
     test('downloads a stale JWKS even while backing off', () async {
       await getClaimsAfter(Duration.zero);
-      now = now.add(const Duration(minutes: 11));
       client.jwksCachedAt = now.subtract(const Duration(minutes: 11));
 
       await getClaimsAfter(Duration.zero);
