@@ -10,7 +10,7 @@ resolution: workspace
 
 dependencies:
   web: '>=1.0.0 <2.0.0'
-  supabase: ^2.16.5
+  supabase: ^2.16.6
 
 dev_dependencies:
   build_runner: any

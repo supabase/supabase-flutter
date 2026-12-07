@@ -1,3 +1,7 @@
+## 2.16.6
+
+ - **FIX**(supabase): apply PostgrestClientOptions retry and timeout settings to from() ([#2306](https://github.com/supabase/supabase-flutter/issues/2306)). ([68624c8b](https://github.com/supabase/supabase-flutter/commit/68624c8bd08f48b1b6c864dedf79be67a5050690))
+
 ## 2.16.5
 
  - Update a dependency to the latest release.
