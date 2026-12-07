@@ -420,7 +420,7 @@ void main() {
     // exchangeCodeForSession knows the code came from an email change and can
     // emit userUpdated instead of signedIn.
     test(
-      'updateUser() with email stores the userUpdated event name',
+      'updateUser() with email stores the emailChange purpose',
       () async {
         await client.verifyOTP(
           phone: testPhone,
@@ -435,7 +435,7 @@ void main() {
         );
         expect(
           storedVerifier?.split('/').last,
-          AuthChangeEvent.userUpdated.name,
+          AuthRedirectType.emailChange.name,
         );
       },
     );

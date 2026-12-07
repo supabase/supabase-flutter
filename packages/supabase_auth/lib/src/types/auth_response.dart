@@ -187,6 +187,10 @@ enum AuthRedirectType {
   /// An email change started by `AuthClient.updateUser`, which emits
   /// [AuthChangeEvent.userUpdated].
   emailChange,
+
+  /// An identity link started by `AuthClient.getLinkIdentityUrl`, which emits
+  /// [AuthChangeEvent.userUpdated].
+  linkIdentity,
 }
 
 /// The response of `AuthAdminApi.generateLink`.

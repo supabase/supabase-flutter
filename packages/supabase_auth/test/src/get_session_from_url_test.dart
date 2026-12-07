@@ -358,6 +358,76 @@ void main() {
       });
     }
 
+    for (final (heldUserId, expected) in [
+      (testUserId, AuthChangeEvent.userUpdated),
+      ('another-user-id', AuthChangeEvent.signedIn),
+      (null, AuthChangeEvent.signedIn),
+    ]) {
+      test('emits ${expected.name} for a PKCE identity link code with a held '
+          'session of ${heldUserId ?? 'no user'}', () async {
+        final storage = TestAsyncStorage();
+        final httpClient = MockSupabaseHttpClient()
+          ..stub({
+            'url': 'https://provider.example.com',
+          }, path: '/user/identities/authorize')
+          ..stubSignIn();
+        final requester = AuthClient(
+          url: 'https://example.supabase.co/auth/v1',
+          httpClient: httpClient,
+          asyncStorage: storage,
+          autoRefreshToken: false,
+        );
+        addTearDown(requester.dispose);
+        await signInTestUser(requester);
+        final link = await requester.getLinkIdentityUrl(OAuthProvider.github);
+        final pkceClient = AuthClient(
+          url: 'https://example.supabase.co/auth/v1',
+          httpClient: httpClient,
+          asyncStorage: storage,
+          autoRefreshToken: false,
+        );
+        addTearDown(pkceClient.dispose);
+        if (heldUserId != null) {
+          await signInTestUser(pkceClient, userId: heldUserId);
+        }
+        final events = <AuthChangeEvent>[];
+        final subscription = pkceClient.onAuthStateChange.listen(
+          (state) => events.add(state.event),
+        );
+        addTearDown(subscription.cancel);
+
+        final response = await pkceClient.sessionFromUrl(
+          Uri.parse(
+            'http://localhost/callback?code=c&sb_flow_id=${link.flowId}',
+          ),
+        );
+        await pumpEventQueue();
+
+        expect(response.redirectType, AuthRedirectType.linkIdentity);
+        expect(events, [AuthChangeEvent.initialSession, expected]);
+      });
+    }
+
+    test('reads the event name an earlier version stored with a verifier, '
+        'as the purpose of the flow', () async {
+      final storage = TestAsyncStorage();
+      final pkceClient = AuthClient(
+        url: 'https://example.supabase.co/auth/v1',
+        httpClient: MockSupabaseHttpClient()..stubSignIn(),
+        asyncStorage: storage,
+        autoRefreshToken: false,
+      );
+      addTearDown(pkceClient.dispose);
+      await storage.setItem(
+        '${pkceClient.storageKey}-code-verifier',
+        'raw-code-verifier/userUpdated',
+      );
+
+      final response = await pkceClient.exchangeCodeForSession('code');
+
+      expect(response.redirectType, AuthRedirectType.emailChange);
+    });
+
     group('without acceptImplicitTokens', () {
       late MockSupabaseHttpClient httpClient;
       late AuthClient pkceClient;
