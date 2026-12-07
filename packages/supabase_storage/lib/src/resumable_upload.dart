@@ -583,6 +583,10 @@ Map<String, String> _tusHeaders(Map<String, String> headers, String? token) => {
   'x-signature': ?token,
 };
 
+/// Whether a request, retried in one trace, ended the run of an upload, by
+/// completing it or because the run was superseded, or leaves a next request.
+enum _RequestOutcome { runOver, nextRequest }
+
 enum _Step { create, resync, append }
 
 /// An upload sent in chunks with the tus protocol, that can be paused,
@@ -811,31 +815,30 @@ class ResumableUpload {
         _totalBytes = await _source.length;
         _emit();
       }
-      // Runs one request, and its retries in the same trace, returning
-      // whether the upload is over.
-      Future<bool> request() async {
+      Future<_RequestOutcome> sendWithRetries() async {
         var retrying = false;
         while (_isCurrent(generation)) {
           final abort = _abort = Completer<void>();
           try {
             switch (step) {
               case _Step.create:
-                if (await _create(abort.future)) return true;
+                if (await _create(abort.future)) return _RequestOutcome.runOver;
                 step = _Step.append;
-                return false;
+                return _RequestOutcome.nextRequest;
               case _Step.resync:
-                if (await _resync(abort.future)) return true;
+                if (await _resync(abort.future)) return _RequestOutcome.runOver;
                 step = _Step.append;
-                if (!retrying) return false;
+                if (!retrying) return _RequestOutcome.nextRequest;
+                continue;
               case _Step.append:
-                if (await _append(abort.future)) return true;
+                if (await _append(abort.future)) return _RequestOutcome.runOver;
                 retries = 0;
                 restarted = false;
                 failing = null;
-                return false;
+                return _RequestOutcome.nextRequest;
             }
           } on http.RequestAbortedException {
-            if (!_isCurrent(generation)) return true;
+            if (!_isCurrent(generation)) return _RequestOutcome.runOver;
             rethrow;
           } on Exception catch (error) {
             if (step != _Step.create && _isGone(error)) {
@@ -846,7 +849,7 @@ class ResumableUpload {
               _record = null;
               _setBytesUploaded(0);
               step = _Step.create;
-              return false;
+              return _RequestOutcome.nextRequest;
             }
             if (!_isRetryable(error, step)) rethrow;
             final elapsed = (failing ??= Stopwatch()..start()).elapsed;
@@ -865,12 +868,12 @@ class ResumableUpload {
             if (step != _Step.create) step = _Step.resync;
           }
         }
-        return true;
+        return _RequestOutcome.runOver;
       }
 
-      var isOver = false;
-      while (!isOver && _isCurrent(generation)) {
-        isOver = await TraceScope.run(request);
+      var outcome = _RequestOutcome.nextRequest;
+      while (outcome == _RequestOutcome.nextRequest && _isCurrent(generation)) {
+        outcome = await TraceScope.run(sendWithRetries);
       }
     } on Object catch (error, stackTrace) {
       if (!_isCurrent(generation)) return;

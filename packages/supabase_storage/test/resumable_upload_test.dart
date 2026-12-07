@@ -549,28 +549,47 @@ void main() {
     }
   });
 
-  test('carries the trace id of a request on a plain text error', () async {
+  group('carries the trace id of the request', () {
     const traceId = '4bf92f3577b34da6a3ce929d0e0e4736';
-    final tracedStorage = SupabaseStorageClient(
+
+    Future<void> uploadWithTrace() => SupabaseStorageClient(
       storageUrl,
       {'traceparent': '00-$traceId-00f067aa0ba902b7-00'},
       httpClient: httpClient,
-    );
-    httpClient.stubText(
-      'Maximum size exceeded',
-      statusCode: 413,
-      method: HttpMethod.post,
-      times: 1,
-    );
+    ).from('videos').resumableUploadBinary('clip.mp4', data).done;
 
-    await expectLater(
-      tracedStorage.from('videos').resumableUploadBinary('clip.mp4', data).done,
-      throwsA(
-        isA<StorageApiException>()
-            .having((error) => error.errorCode, 'errorCode', 'EntityTooLarge')
-            .having((error) => error.traceId, 'traceId', traceId),
-      ),
-    );
+    test('on a plain text error', () async {
+      httpClient.stubText(
+        'Maximum size exceeded',
+        statusCode: 413,
+        method: HttpMethod.post,
+        times: 1,
+      );
+
+      await expectLater(
+        uploadWithTrace(),
+        throwsA(
+          isA<StorageApiException>()
+              .having((error) => error.errorCode, 'errorCode', 'EntityTooLarge')
+              .having((error) => error.traceId, 'traceId', traceId),
+        ),
+      );
+    });
+
+    test('on a response the client cannot use', () async {
+      httpClient.stub(null, method: HttpMethod.post, statusCode: 201, times: 1);
+
+      await expectLater(
+        uploadWithTrace(),
+        throwsA(
+          isA<StorageException>().having(
+            (error) => error.traceId,
+            'traceId',
+            traceId,
+          ),
+        ),
+      );
+    });
   });
 
   test(
