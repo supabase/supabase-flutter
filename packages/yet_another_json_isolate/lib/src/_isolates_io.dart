@@ -32,7 +32,7 @@ class YAJsonIsolate {
     _hasStartedInitialize = true;
     await Isolate.spawn(
       _compute,
-      _receivePort.sendPort,
+      (_receivePort.sendPort, Isolate.current.controlPort),
       onExit: _receivePort.sendPort,
       onError: _receivePort.sendPort,
       debugName: debugName,
@@ -100,8 +100,11 @@ class YAJsonIsolate {
   }
 }
 
-void _compute(SendPort p) async {
+void _compute((SendPort, SendPort) ports) async {
+  final (p, parentControlPort) = ports;
   final commandPort = ReceivePort();
+  final parent = Isolate(parentControlPort)
+    ..addOnExitListener(commandPort.sendPort);
   p.send(commandPort.sendPort);
 
   await for (final event in commandPort) {
@@ -131,6 +134,7 @@ void _compute(SendPort p) async {
       break;
     }
   }
+  parent.removeOnExitListener(commandPort.sendPort);
   Isolate.exit();
 }
 
