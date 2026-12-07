@@ -888,9 +888,7 @@ class StorageFileApi {
   /// one.
   ///
   /// {@template storage_download_range}
-  /// [range] downloads only those bytes of the file. See [ByteRange]. A
-  /// range of a transformed image fails the download with an
-  /// [ArgumentError].
+  /// [range] downloads only those bytes of the file. See [ByteRange].
   /// {@endtemplate}
   /// The bytes come without a status, so a server or cache that ignores the
   /// range and answers with the whole file and status 200 fails the download
@@ -918,7 +916,6 @@ class StorageFileApi {
           queryParameters: queryParameters,
           cacheNonce: cacheNonce,
           versionId: versionId,
-          range: range,
         ).toString(),
         options: _downloadOptions(range),
         abortSignal: abortSignal,
@@ -938,24 +935,15 @@ class StorageFileApi {
   /// Builds the download URL shared by [download] and [downloadStream],
   /// selecting the render endpoint when an image transformation is requested
   /// and appending transform, [queryParameters], [cacheNonce] and [versionId]
-  /// query parameters. Throws an [ArgumentError] for a [range] of a
-  /// transformed image.
+  /// query parameters.
   Uri _downloadUri(
     String path, {
     TransformOptions? transform,
     Map<String, String>? queryParameters,
     String? cacheNonce,
     String? versionId,
-    ByteRange? range,
   }) {
     final transformationQuery = transform?.toQueryParameters ?? {};
-    if (range != null && transformationQuery.isNotEmpty) {
-      throw ArgumentError.value(
-        range,
-        'range',
-        'cannot be combined with an image transformation',
-      );
-    }
     final renderPath = transformationQuery.isNotEmpty
         ? 'render/image/authenticated'
         : 'object';
@@ -1041,7 +1029,6 @@ class StorageFileApi {
           queryParameters: queryParameters,
           cacheNonce: cacheNonce,
           versionId: versionId,
-          range: range,
         ).toString(),
         options: _downloadOptions(range),
         abortSignal: abortSignal,

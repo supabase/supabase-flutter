@@ -179,10 +179,6 @@ class StorageBucketApi {
     String id,
     List<LifecycleRule> rules,
   ) async {
-    assert(
-      rules.isNotEmpty && rules.length <= 1000,
-      'A lifecycle policy has between 1 and 1000 rules',
-    );
     final response = await storageFetch.put<Map<String, dynamic>>(
       '${_bucketUrl(id)}/lifecycle',
       {'rules': rules.map((rule) => rule.toJson()).toList()},
