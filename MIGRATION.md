@@ -564,6 +564,8 @@ explicitly:
 - [`signOut()` only throws when the sessions could not be revoked](#signout-only-throws-when-the-sessions-could-not-be-revoked),
   so a failed global sign-out keeps the user signed in on the device, unless the server rejected
   the refresh token
+- [Enrolling a phone factor without a phone throws `AuthApiException`](#enrolling-a-phone-factor-without-a-phone-throws-authapiexception),
+  so a catch of `ArgumentError` around `mfa.enroll` no longer matches
 - [`signOut()` without a session emits no event](#signout-without-a-session-emits-no-event), and
   throws for `SignOutScope.others`
 - [An expired session is kept when `autoRefreshToken` is off](#an-expired-session-is-kept-when-autorefreshtoken-is-off),
@@ -1268,6 +1270,12 @@ complete without a session.
 | `response.tokenType`            | `session.tokenType`                     |
 | `response.user`                 | `session.user`                          |
 | `response.expiresIn` (Duration) | `session.expiresIn` (seconds, nullable) |
+
+#### Enrolling a phone factor without a phone throws `AuthApiException`
+
+`mfa.enroll(factorType: FactorType.phone)` without a `phone` used to throw an `ArgumentError`
+before sending a request. Auth now rejects it with an `AuthApiException` whose `errorCode` is
+`validation_failed`.
 
 #### `admin.listUsers()` returns pagination metadata
 
