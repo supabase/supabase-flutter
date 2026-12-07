@@ -1,4 +1,5 @@
 import 'package:supabase_auth/supabase_auth.dart';
+import 'package:supabase_common/supabase_common.dart';
 import 'package:test/test.dart';
 
 import 'mocks/otp_mock_client.dart';
@@ -435,7 +436,7 @@ void main() {
         );
         expect(
           storedVerifier?.split('/').last,
-          AuthRedirectType.emailChange.name,
+          AuthRedirectType.emailChange.snakeCase,
         );
       },
     );

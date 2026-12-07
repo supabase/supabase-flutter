@@ -188,8 +188,8 @@ enum AuthRedirectType {
   /// [AuthChangeEvent.userUpdated].
   emailChange,
 
-  /// An identity link started by `AuthClient.getLinkIdentityUrl`, which emits
-  /// [AuthChangeEvent.userUpdated].
+  /// An identity link started by `AuthClient.getLinkIdentityUrl` with the
+  /// PKCE flow, which emits [AuthChangeEvent.userUpdated].
   linkIdentity,
 }
 

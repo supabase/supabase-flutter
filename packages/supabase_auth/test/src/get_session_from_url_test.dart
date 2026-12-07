@@ -294,6 +294,41 @@ void main() {
       );
 
       test(
+        'decides a PKCE identity link event against the restored session',
+        () async {
+          final httpClient = MockSupabaseHttpClient()
+            ..stub({
+              'url': 'https://provider.example.com',
+            }, path: '/user/identities/authorize')
+            ..stubSignIn();
+          late String? flowId;
+          final restoring = await restoringClient(
+            httpClient,
+            flowType: AuthFlowType.pkce,
+            beforeRestore: (signedIn) async {
+              flowId = (await signedIn.getLinkIdentityUrl(
+                OAuthProvider.github,
+              )).flowId;
+            },
+          );
+
+          final response = restoring.exchangeCodeForSession(
+            'code',
+            flowId: flowId,
+          );
+          await pumpEventQueue();
+          gate.complete();
+
+          expect((await response).redirectType, AuthRedirectType.linkIdentity);
+          await pumpEventQueue();
+          expect(events, [
+            AuthChangeEvent.initialSession,
+            AuthChangeEvent.userUpdated,
+          ]);
+        },
+      );
+
+      test(
         'throws when the restoring is disposed during the restore',
         () async {
           final restoring = await restoringClient(

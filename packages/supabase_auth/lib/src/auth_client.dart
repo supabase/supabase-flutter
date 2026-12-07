@@ -873,7 +873,7 @@ class AuthClient {
       flowId: flowId,
       verifier: purpose == AuthRedirectType.signIn
           ? codeVerifier
-          : '$codeVerifier/${purpose.name}',
+          : '$codeVerifier/${purpose.snakeCase}',
     );
     for (final evictedFlowId in evicted) {
       authLogger.warning(
@@ -890,9 +890,10 @@ class AuthClient {
     final separator = storedVerifier.indexOf('/');
     if (separator == -1) return AuthRedirectType.signIn;
     final stored = storedVerifier.substring(separator + 1);
-    for (final purpose in AuthRedirectType.values) {
-      if (purpose.name == stored) return purpose;
-    }
+    final purpose = AuthRedirectType.values
+        .where((candidate) => candidate.snakeCase == stored)
+        .firstOrNull;
+    if (purpose != null) return purpose;
     final storedEvent = AuthChangeEvent.fromValue(stored);
     if (storedEvent == AuthChangeEvent.passwordRecovery) {
       return AuthRedirectType.passwordRecovery;
