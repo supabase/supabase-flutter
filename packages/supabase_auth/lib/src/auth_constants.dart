@@ -58,4 +58,8 @@ class AuthConstants {
 
   /// The longest wait between JWKS fetches forced by an unknown key ID.
   static const jwksMaxRefetchBackoff = Duration(seconds: 16);
+
+  /// How far ahead of the local clock a locally verified JWT's `nbf` claim may
+  /// be, so a device clock that runs behind Auth's still accepts a new token.
+  static const jwtNotBeforeLeeway = Duration(seconds: 60);
 }

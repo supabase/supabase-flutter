@@ -353,12 +353,13 @@ void main() {
   });
 
   group('getClaims', () {
-    test('reads an expired token without refreshing it when allowed', () async {
+    test('refreshes an expired session first when allowExpired', () async {
       client = createClient();
       final expired = _sessionString(
         expiresAt: DateTime.now().subtract(const Duration(minutes: 5)),
       );
       client.signInWithSession(Session.fromJson(jsonDecode(expired)));
+      httpClient.stubSignIn();
 
       final response = await client.getClaims(
         null,
@@ -366,7 +367,7 @@ void main() {
       );
 
       expect(response.claims.subject, testUserId);
-      expect(httpClient.requestsTo('/token'), isEmpty);
+      expect(httpClient.requestsTo('/token'), hasLength(1));
     });
   });
 

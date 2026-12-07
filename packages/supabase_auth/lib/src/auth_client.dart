@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:clock/clock.dart';
 import 'package:collection/collection.dart';
@@ -3134,18 +3135,18 @@ class AuthClient {
   Future<JWK?> _fetchJwk(String kid) async {
     final cachedAt = _jwksCachedAt;
     final cachedJwk = _jwks?.keys.firstWhereOrNull((key) => key.keyId == kid);
-    final isForcedRefetch = cachedAt != null && cachedJwk == null;
-    if (cachedAt != null) {
-      final age = clock.now().difference(cachedAt);
-      if (cachedJwk != null && age < AuthConstants.jwksTtl) {
-        return cachedJwk;
-      }
-      final allowedAt = _jwksRefetchAllowedAt;
-      if (isForcedRefetch &&
-          allowedAt != null &&
-          clock.now().isBefore(allowedAt)) {
-        return null;
-      }
+    final isFresh =
+        cachedAt != null &&
+        clock.now().difference(cachedAt) < AuthConstants.jwksTtl;
+    if (isFresh && cachedJwk != null) {
+      return cachedJwk;
+    }
+    final isForcedRefetch = isFresh && cachedJwk == null;
+    final allowedAt = _jwksRefetchAllowedAt;
+    if (isForcedRefetch &&
+        allowedAt != null &&
+        clock.now().isBefore(allowedAt)) {
+      return null;
     }
 
     final JWKSet jwks;
@@ -3163,7 +3164,7 @@ class AuthClient {
     if (jwk != null) {
       _jwksRefetchFailures = 0;
       _jwksRefetchAllowedAt = null;
-    } else if (cachedAt != null) {
+    } else if (isForcedRefetch) {
       _backOffJwksRefetch();
     }
     return jwk;
@@ -3209,19 +3210,23 @@ class AuthClient {
   /// RSA), or the JWT header does not carry a `kid`, it always sends a
   /// request to the Auth server (similar to [getUser]) to verify the JWT.
   ///
-  /// For JWTs signed with an asymmetric algorithm (e.g. RS256 or ES256) that
+  /// For JWTs signed with RS256, ES256, ES384, ES512 or EdDSA over Ed25519 that
   /// carry a `kid`, the JWKS is fetched from the server on the first call and
-  /// cached for subsequent calls. The cache is refreshed automatically after
-  /// 10 minutes. Concurrent calls share a single JWKS request. A token whose
-  /// `kid` is not in the cache triggers a refetch. While refetches keep failing
-  /// to resolve the `kid`, the next one waits 1, 2, 4, 8 and then 16 seconds,
-  /// and a token that arrives earlier is verified through the Auth server like
+  /// cached for subsequent calls. The cache is refreshed automatically after 10
+  /// minutes. Concurrent calls share a single JWKS request. A token whose `kid`
+  /// is not in the cache triggers a refetch. While refetches keep failing to
+  /// resolve the `kid`, the next one waits 1, 2, 4, 8 and then 16 seconds, and
+  /// a token that arrives earlier is verified through the Auth server like
   /// [getUser]. A refetch that resolves the `kid` clears the wait. A token
   /// without an `alg`, or with one this client cannot verify, is verified
   /// through the Auth server as well, and so is a token whose key this client
   /// cannot verify with, such as a key whose `alg` and `crv` disagree. A JWKS
   /// download that fails, or whose body is not a JWK Set with a `keys` array,
   /// throws and leaves the cache as it was.
+  ///
+  /// The algorithm a token is verified with comes from its key, and the
+  /// token's `alg` must name it. A locally verified token whose `nbf` is more
+  /// than 60 seconds ahead of the local clock is rejected as not yet valid.
   ///
   /// [jwt] An optional specific JWT you wish to verify, not the one you
   ///       can obtain from [currentSession].
@@ -3238,15 +3243,7 @@ class AuthClient {
     String token = jwt ?? '';
 
     if (token.isEmpty) {
-      if (options?.allowExpired ?? false) {
-        final session = currentSession;
-        if (session == null) {
-          throw AuthSessionMissingException();
-        }
-        token = session.accessToken;
-      } else {
-        token = await _userAccessToken();
-      }
+      token = await _userAccessToken();
     }
 
     final decoded = decodeJwt(token);
@@ -3259,16 +3256,15 @@ class AuthClient {
     final keyId = decoded.header.keyId;
     final signingKey =
         (algorithm == null ||
-            !_asymmetricAlgorithms.contains(algorithm) ||
+            !_localAlgorithms.contains(algorithm) ||
             keyId == null)
         ? null
         : await _fetchJwk(keyId);
+    final boundAlgorithm = signingKey == null
+        ? null
+        : _boundAlgorithm(signingKey);
 
-    final boundAlgorithms = signingKey == null
-        ? const <String>{}
-        : _boundAlgorithms(signingKey);
-
-    if (signingKey == null || algorithm == null || boundAlgorithms.isEmpty) {
+    if (signingKey == null || algorithm == null || boundAlgorithm == null) {
       await getUser(token);
       return GetClaimsResponse(
         claims: decoded.payload,
@@ -3277,14 +3273,14 @@ class AuthClient {
       );
     }
 
-    if (!boundAlgorithms.contains(algorithm)) {
+    if (!_namesAlgorithm(algorithm, boundAlgorithm)) {
       throw AuthInvalidJwtException(
         'Invalid JWT: the header algorithm $algorithm does '
         'not match the signing key',
       );
     }
 
-    final signatureLength = _ecdsaSignatureLengths[algorithm];
+    final signatureLength = _ecdsaSignatureLengths[boundAlgorithm];
     if (signatureLength != null &&
         decoded.signature.length != signatureLength) {
       throw AuthInvalidJwtException(
@@ -3293,68 +3289,81 @@ class AuthClient {
       );
     }
 
+    final bool isVerified;
     try {
-      JWT.verify(
-        token,
+      isVerified = boundAlgorithm.verify(
         signingKey.publicKey,
-        checkExpiresIn: !(options?.allowExpired ?? false),
-      );
-      return GetClaimsResponse(
-        claims: decoded.payload,
-        header: decoded.header,
-        signature: decoded.signature,
+        utf8.encode('${decoded.raw.header}.${decoded.raw.payload}'),
+        Uint8List.fromList(decoded.signature),
       );
     } catch (error) {
       throw AuthInvalidJwtException('Invalid JWT signature: $error');
     }
+    if (!isVerified) {
+      throw AuthInvalidJwtException('Invalid JWT signature');
+    }
+
+    final notBefore = decoded.payload.notBefore;
+    final latestNotBefore =
+        clock
+            .now()
+            .add(AuthConstants.jwtNotBeforeLeeway)
+            .millisecondsSinceEpoch ~/
+        1000;
+    if (notBefore != null && notBefore > latestNotBefore) {
+      throw AuthException('JWT is not yet valid');
+    }
+
+    return GetClaimsResponse(
+      claims: decoded.payload,
+      header: decoded.header,
+      signature: decoded.signature,
+    );
   }
 }
 
-const _asymmetricAlgorithms = {
+/// The header algorithms [AuthClient.getClaims] verifies locally.
+const _localAlgorithms = {
   'RS256',
-  'RS384',
-  'RS512',
-  'PS256',
-  'PS384',
-  'PS512',
   'ES256',
   'ES384',
   'ES512',
-  'ES256K',
   'EdDSA',
+  'Ed25519',
 };
 
-/// The algorithms a token verified with [key] may name in its header.
+/// The algorithm a token verified with [key] is checked with.
 ///
-/// They are bound from the type and curve of the key, narrowed to its `alg`
-/// when it declares one. Empty when this client cannot verify with [key],
+/// It is bound from the type and curve of the key, and the `alg` of the key
+/// must name it when present. Null when this client cannot verify with [key],
 /// including when its `alg` and curve disagree.
-Set<String> _boundAlgorithms(JWK key) {
-  final algorithms = switch (key.keyType) {
-    'RSA' => const {'RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512'},
+JWTAlgorithm? _boundAlgorithm(JWK key) {
+  final algorithm = switch (key.keyType) {
+    'RSA' => JWTAlgorithm.RS256,
     'EC' => switch (key['crv']) {
-      'P-256' => const {'ES256'},
-      'P-384' => const {'ES384'},
-      'P-521' => const {'ES512'},
-      'secp256k1' => const {'ES256K'},
-      _ => const <String>{},
+      'P-256' => JWTAlgorithm.ES256,
+      'P-384' => JWTAlgorithm.ES384,
+      'P-521' => JWTAlgorithm.ES512,
+      _ => null,
     },
-    'OKP' => switch (key['crv']) {
-      'Ed25519' => const {'EdDSA'},
-      _ => const <String>{},
-    },
-    _ => const <String>{},
+    'OKP' when key['crv'] == 'Ed25519' => JWTAlgorithm.EdDSA,
+    _ => null,
   };
   final keyAlgorithm = key.algorithm;
-  if (keyAlgorithm == null) {
-    return algorithms;
+  if (algorithm == null || keyAlgorithm == null) {
+    return algorithm;
   }
-  return algorithms.contains(keyAlgorithm) ? {keyAlgorithm} : const {};
+  return _namesAlgorithm(keyAlgorithm, algorithm) ? algorithm : null;
 }
 
+/// Whether the `alg` value [name] names [algorithm], which for `EdDSA` over
+/// Ed25519 is either `EdDSA` or `Ed25519`.
+bool _namesAlgorithm(String name, JWTAlgorithm algorithm) =>
+    name == algorithm.name ||
+    (algorithm == JWTAlgorithm.EdDSA && name == 'Ed25519');
+
 const _ecdsaSignatureLengths = {
-  'ES256': 64,
-  'ES256K': 64,
-  'ES384': 96,
-  'ES512': 132,
+  JWTAlgorithm.ES256: 64,
+  JWTAlgorithm.ES384: 96,
+  JWTAlgorithm.ES512: 132,
 };
