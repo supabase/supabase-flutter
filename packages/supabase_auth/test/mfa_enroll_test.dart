@@ -47,11 +47,25 @@ void main() {
       expect(http.requests.single.jsonBody['issuer'], 'MyApp');
     });
 
-    test('a phone factor still requires a phone number', () async {
+    test('a phone factor leaves validating the phone to Auth', () async {
+      await client.mfa.enroll(factorType: FactorType.phone);
+
+      expect(http.requests.single.jsonBody, {'factor_type': 'phone'});
+    });
+
+    test('a factor without a friendly name leaves it out', () async {
+      await client.mfa.enroll();
+
       expect(
-        () => client.mfa.enroll(factorType: FactorType.phone),
-        throwsArgumentError,
+        (http.requests.single.jsonBody as Map).containsKey('friendly_name'),
+        isFalse,
       );
+    });
+
+    test('a factor forwards the friendly name when provided', () async {
+      await client.mfa.enroll(friendlyName: 'Work phone');
+
+      expect(http.requests.single.jsonBody['friendly_name'], 'Work phone');
     });
 
     test(

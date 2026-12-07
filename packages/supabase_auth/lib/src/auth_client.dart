@@ -592,7 +592,8 @@ class AuthClient {
   ///
   /// [data] sets [User.userMetadata] without an extra call to [updateUser]
   ///
-  /// [channel] Messaging channel to use (e.g. whatsapp or sms)
+  /// [channel] Messaging channel to use (e.g. whatsapp or sms). When it is
+  /// left out, Auth sends an SMS.
   Future<AuthResponse> signUp({
     String? email,
     String? phone,
@@ -600,7 +601,7 @@ class AuthClient {
     String? emailRedirectTo,
     Map<String, dynamic>? data,
     String? captchaToken,
-    OtpChannel channel = OtpChannel.sms,
+    OtpChannel? channel,
   }) async {
     assert(
       (email != null && phone == null) || (email == null && phone != null),
@@ -641,7 +642,7 @@ class AuthClient {
         'password': password,
         'data': data,
         'gotrue_meta_security': {'captcha_token': captchaToken},
-        'channel': channel.name,
+        'channel': ?channel?.name,
       };
       final fetchOptions = AuthRequestOptions(headers: _headers, body: body);
       response = await _fetch.requestObject(
@@ -1110,7 +1111,8 @@ class AuthClient {
   /// [captchaToken] Verification token received when the user completes the
   /// captcha on the site.
   ///
-  /// [channel] Messaging channel to use (e.g. whatsapp or sms)
+  /// [channel] Messaging channel to use (e.g. whatsapp or sms). When it is
+  /// left out, Auth sends an SMS.
   ///
   /// For phone sign-ins the returned [SignInWithOtpResponse.messageId] holds
   /// the id of the message the SMS provider sent.
@@ -1121,7 +1123,7 @@ class AuthClient {
     bool? shouldCreateUser,
     Map<String, dynamic>? data,
     String? captchaToken,
-    OtpChannel channel = OtpChannel.sms,
+    OtpChannel? channel,
   }) async {
     if (email != null) {
       final pkceFlow = await _startPKCEFlow();
@@ -1155,7 +1157,7 @@ class AuthClient {
         'data': data ?? {},
         'create_user': shouldCreateUser ?? true,
         'gotrue_meta_security': {'captcha_token': captchaToken},
-        'channel': channel.name,
+        'channel': ?channel?.name,
       };
       final fetchOptions = AuthRequestOptions(headers: _headers, body: body);
 

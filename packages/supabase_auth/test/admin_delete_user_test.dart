@@ -18,10 +18,10 @@ void main() {
     );
   });
 
-  test('deleteUser defaults to a hard delete', () async {
+  test('deleteUser leaves should_soft_delete to Auth by default', () async {
     await client.admin.deleteUser(userId);
 
-    expect(httpClient.requests.last.jsonBody, {'should_soft_delete': false});
+    expect(httpClient.requests.last.jsonBody, isEmpty);
   });
 
   test('deleteUser sends should_soft_delete when soft deleting', () async {
