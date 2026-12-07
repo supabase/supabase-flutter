@@ -772,4 +772,198 @@ void main() {
       expect(mockClient.lastRedirectTo, isNull);
     });
   });
+
+  group('a failed exchange', () {
+    late MockSupabaseHttpClient httpClient;
+    late TestAsyncStorage storage;
+    late AuthClient client;
+
+    setUp(() {
+      httpClient = MockSupabaseHttpClient();
+      storage = TestAsyncStorage();
+      client = AuthClient(
+        url: 'https://example.com',
+        httpClient: httpClient,
+        asyncStorage: storage,
+      );
+      addTearDown(client.dispose);
+    });
+
+    Future<String?> pendingVerifier(String? flowId) => PKCEVerifierStore(
+      storage,
+      storageKey: client.storageKey,
+    ).retrieve(flowId: flowId);
+
+    for (final (description, failToken, isKept) in [
+      (
+        'discards the flow the server rejected',
+        (MockSupabaseHttpClient http) => http.stub(
+          {'code': 'flow_state_expired', 'msg': 'Flow state expired'},
+          path: '/token',
+          statusCode: 400,
+        ),
+        false,
+      ),
+      (
+        'keeps the flow after a request that got no answer',
+        (MockSupabaseHttpClient http) =>
+            http.stubError(ClientException('Offline'), path: '/token'),
+        true,
+      ),
+      (
+        'discards the flow whose verifier the server rejected',
+        (MockSupabaseHttpClient http) => http.stub(
+          {'code': 'bad_code_verifier', 'msg': 'Code verifier mismatch'},
+          path: '/token',
+          statusCode: 400,
+        ),
+        false,
+      ),
+      (
+        'keeps the flow after a code the server does not know',
+        (MockSupabaseHttpClient http) => http.stub(
+          {'code': 'flow_state_not_found', 'msg': 'Flow not found'},
+          path: '/token',
+          statusCode: 404,
+        ),
+        true,
+      ),
+      (
+        'keeps the flow after a rate limit',
+        (MockSupabaseHttpClient http) => http.stub(
+          {'code': 'over_request_rate_limit', 'msg': 'Rate limited'},
+          path: '/token',
+          statusCode: 429,
+        ),
+        true,
+      ),
+      (
+        'keeps the flow after a server error',
+        (MockSupabaseHttpClient http) => http.stub(
+          {'msg': 'Service unavailable'},
+          path: '/token',
+          statusCode: 503,
+        ),
+        true,
+      ),
+    ]) {
+      test('with a flow id $description', () async {
+        final flow = await client.getOAuthSignInUrl(
+          provider: OAuthProvider.google,
+        );
+        failToken(httpClient);
+
+        await expectLater(
+          client.exchangeCodeForSession('auth-code', flowId: flow.flowId),
+          throwsA(isA<AuthException>()),
+        );
+
+        expect(
+          await pendingVerifier(flow.flowId),
+          isKept ? isNotNull : isNull,
+        );
+      });
+    }
+
+    test(
+      'with a flow id mirrors the previous flow after a rejection',
+      () async {
+        final older = await client.getOAuthSignInUrl(
+          provider: OAuthProvider.google,
+        );
+        final newer = await client.getOAuthSignInUrl(
+          provider: OAuthProvider.google,
+        );
+        httpClient.stub(
+          {'code': 'flow_state_expired', 'msg': 'Flow state expired'},
+          path: '/token',
+          statusCode: 400,
+        );
+
+        await expectLater(
+          client.exchangeCodeForSession('auth-code', flowId: newer.flowId),
+          throwsA(isA<AuthApiException>()),
+        );
+
+        expect(
+          await pendingVerifier(null),
+          await pendingVerifier(older.flowId),
+        );
+        expect(await pendingVerifier(null), isNotNull);
+      },
+    );
+
+    test(
+      'with a flow id removes a rejected flow of the prefix used before',
+      () async {
+        await storage.setItem(legacyPrefixKey, 'verifier-old');
+        await storage.setItem(legacyPrefixSlotKey('flow-old'), 'verifier-old');
+        httpClient.stub(
+          {'code': 'flow_state_expired', 'msg': 'Flow state expired'},
+          path: '/token',
+          statusCode: 400,
+        );
+
+        await expectLater(
+          client.exchangeCodeForSession('auth-code', flowId: 'flow-old'),
+          throwsA(isA<AuthApiException>()),
+        );
+
+        expect(await storage.getItem(legacyPrefixSlotKey('flow-old')), isNull);
+        expect(await storage.getItem(legacyPrefixKey), isNull);
+      },
+    );
+
+    test(
+      'with a flow id reports the rejection when the removal fails',
+      () async {
+        final failingClient = AuthClient(
+          url: 'https://example.com',
+          httpClient: httpClient,
+          asyncStorage: _FailingRemoveStorage(),
+        );
+        addTearDown(failingClient.dispose);
+        final flow = await failingClient.getOAuthSignInUrl(
+          provider: OAuthProvider.google,
+        );
+        httpClient.stub(
+          {'code': 'flow_state_expired', 'msg': 'Flow state expired'},
+          path: '/token',
+          statusCode: 400,
+        );
+
+        await expectLater(
+          failingClient.exchangeCodeForSession(
+            'auth-code',
+            flowId: flow.flowId,
+          ),
+          throwsA(isA<AuthApiException>()),
+        );
+      },
+    );
+
+    test('without a flow id keeps the flow the server rejected', () async {
+      final flow = await client.getOAuthSignInUrl(
+        provider: OAuthProvider.google,
+      );
+      httpClient.stub(
+        {'code': 'bad_code_verifier', 'msg': 'Code verifier mismatch'},
+        path: '/token',
+        statusCode: 400,
+      );
+
+      await expectLater(
+        client.exchangeCodeForSession('auth-code'),
+        throwsA(isA<AuthApiException>()),
+      );
+
+      expect(await pendingVerifier(flow.flowId), isNotNull);
+    });
+  });
+}
+
+class _FailingRemoveStorage extends MemoryAuthAsyncStorage {
+  @override
+  Future<void> removeItem(String key) =>
+      Future.error(StateError('Storage is unavailable'));
 }
