@@ -217,6 +217,10 @@ class SupabaseClient {
       httpClient: _authHttpClient,
       incrementId: _incrementId.increment(),
       isolate: _isolate,
+      retryEnabled: rest.retryEnabled,
+      retryCount: rest.retryCount,
+      retryableStatusCodes: rest.retryableStatusCodes,
+      requestTimeout: rest.requestTimeout,
     );
   }
 
