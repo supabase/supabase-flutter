@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:http/http.dart';
+import 'package:supabase_common/supabase_common.dart' show TraceScope;
 import 'package:supabase_storage/supabase_storage.dart';
 import 'package:supabase_test/supabase_test.dart';
 import 'package:test/test.dart';
@@ -43,11 +44,13 @@ class FakeTusServer {
   }
 
   final MockSupabaseHttpClient httpClient;
+  final traceScopes = <TraceScope?>[];
   int? length;
   String location = uploadUrl;
   final received = BytesBuilder();
 
   Response _create(RecordedRequest request) {
+    traceScopes.add(TraceScope.current);
     length = int.parse(request.headers['upload-length']!);
     received.clear();
     if (length == 0) {
@@ -61,6 +64,7 @@ class FakeTusServer {
   }
 
   Response _head(RecordedRequest request) {
+    traceScopes.add(TraceScope.current);
     final length = this.length;
     if (length == null) return Response('Not Found', 404);
     return Response(
@@ -75,6 +79,7 @@ class FakeTusServer {
   }
 
   Response _append(RecordedRequest request) {
+    traceScopes.add(TraceScope.current);
     final length = this.length;
     if (length == null) return Response('Not Found', 404);
     if (request.headers['upload-offset'] != '${received.length}') {
@@ -337,6 +342,36 @@ void main() {
     expect(server.received.toBytes(), data);
   });
 
+  test('sends the retries of a request in one trace scope', () async {
+    Response unavailable(RecordedRequest _) {
+      server.traceScopes.add(TraceScope.current);
+      return Response('Service Unavailable', 503);
+    }
+
+    httpClient
+      ..stubHandler(unavailable, method: HttpMethod.post, times: 1)
+      ..stubHandler(unavailable, method: HttpMethod.patch, times: 1);
+
+    await storage.from('videos').resumableUploadBinary('clip.mp4', data).done;
+
+    final [
+      failedCreate,
+      create,
+      failedChunk,
+      resync,
+      retriedChunk,
+      secondChunk,
+      thirdChunk,
+    ] = server.traceScopes;
+    expect(failedCreate, isNotNull);
+    expect(create, same(failedCreate));
+    expect(failedChunk, isNot(same(create)));
+    expect(resync, same(failedChunk));
+    expect(retriedChunk, same(failedChunk));
+    expect(secondChunk, isNot(same(retriedChunk)));
+    expect(thirdChunk, isNot(same(secondChunk)));
+  });
+
   test('keeps the record once the retries run out, to resume later', () async {
     httpClient.stubError(
       ClientException('Offline'),
@@ -512,6 +547,30 @@ void main() {
         ),
       );
     }
+  });
+
+  test('carries the trace id of a request on a plain text error', () async {
+    const traceId = '4bf92f3577b34da6a3ce929d0e0e4736';
+    final tracedStorage = SupabaseStorageClient(
+      storageUrl,
+      {'traceparent': '00-$traceId-00f067aa0ba902b7-00'},
+      httpClient: httpClient,
+    );
+    httpClient.stubText(
+      'Maximum size exceeded',
+      statusCode: 413,
+      method: HttpMethod.post,
+      times: 1,
+    );
+
+    await expectLater(
+      tracedStorage.from('videos').resumableUploadBinary('clip.mp4', data).done,
+      throwsA(
+        isA<StorageApiException>()
+            .having((error) => error.errorCode, 'errorCode', 'EntityTooLarge')
+            .having((error) => error.traceId, 'traceId', traceId),
+      ),
+    );
   });
 
   test(
