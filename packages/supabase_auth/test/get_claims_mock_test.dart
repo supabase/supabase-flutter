@@ -275,7 +275,6 @@ void main() {
   );
 
   for (final (algorithm, privateKeyPem, publicJwk, signatureLength) in [
-    (JWTAlgorithm.ES256K, _es256kPrivateKeyPem, _es256kPublicJwk, 64),
     (JWTAlgorithm.ES384, _es384PrivateKeyPem, _es384PublicJwk, 96),
     (JWTAlgorithm.ES512, _es512PrivateKeyPem, _es512PublicJwk, 132),
   ]) {
@@ -356,6 +355,203 @@ void main() {
       });
     });
   }
+
+  group('a token signed with an algorithm outside the local set', () {
+    setUp(() => mockClient.stubUser());
+
+    for (final (algorithm, privateKey) in [
+      (JWTAlgorithm.RS384, RSAPrivateKey(_rsaPrivateKeyPem)),
+      (JWTAlgorithm.RS512, RSAPrivateKey(_rsaPrivateKeyPem)),
+      (JWTAlgorithm.PS256, RSAPrivateKey(_rsaPrivateKeyPem)),
+      (JWTAlgorithm.ES256K, ECPrivateKey(_es256kPrivateKeyPem)),
+    ]) {
+      test(
+        'is verified through the Auth server for ${algorithm.name}',
+        () async {
+          mockClient.stub({
+            'keys': [
+              {..._rsaPublicJwk}..remove('alg'),
+              _es256kPublicJwk,
+            ],
+          }, path: '/.well-known/jwks.json');
+          final token = JWT({'sub': 'user-id'}, header: {'kid': _rsaKeyId})
+              .sign(
+                privateKey,
+                algorithm: algorithm,
+                expiresIn: const Duration(hours: 1),
+              );
+
+          final response = await client.getClaims(token);
+
+          expect(response.claims.subject, 'user-id');
+          expect(mockClient.requestsTo('/user'), hasLength(1));
+          expect(mockClient.requestsTo('/.well-known/jwks.json'), isEmpty);
+        },
+      );
+    }
+
+    test(
+      'is verified through the Auth server for an RSA key bound to RS384',
+      () async {
+        mockClient.stub({
+          'keys': [
+            {..._rsaPublicJwk, 'alg': 'RS384'},
+          ],
+        }, path: '/.well-known/jwks.json');
+
+        final response = await client.getClaims(_signRs256({'sub': 'user-id'}));
+
+        expect(response.claims.subject, 'user-id');
+        expect(mockClient.requestsTo('/user'), hasLength(1));
+      },
+    );
+  });
+
+  test('an RS256 token is verified with an RSA key without an alg', () async {
+    mockClient.stub({
+      'keys': [
+        {..._rsaPublicJwk}..remove('alg'),
+      ],
+    }, path: '/.well-known/jwks.json');
+
+    final response = await client.getClaims(_signRs256({'sub': 'user-id'}));
+
+    expect(response.claims.subject, 'user-id');
+    expect(mockClient.requestsTo('/user'), isEmpty);
+  });
+
+  group('an Ed25519 token', () {
+    const edKeyId = 'ed25519-test-key';
+    final privateKey = EdDSAPrivateKey(List.filled(32, 7));
+    final publicJwk = privateKey.toJWK(keyID: edKeyId)..remove('d');
+
+    String sign(Map<String, dynamic> payload, {String alg = 'EdDSA'}) {
+      return JWT(payload, header: {'kid': edKeyId, 'alg': alg}).sign(
+        privateKey,
+        algorithm: JWTAlgorithm.EdDSA,
+        expiresIn: const Duration(hours: 1),
+      );
+    }
+
+    void stubKey(Map<String, dynamic> key) {
+      mockClient.stub({
+        'keys': [key],
+      }, path: '/.well-known/jwks.json');
+    }
+
+    setUp(() => stubKey(publicJwk));
+
+    for (final (headerAlgorithm, keyAlgorithm) in [
+      ('EdDSA', 'EdDSA'),
+      ('Ed25519', 'EdDSA'),
+      ('EdDSA', 'Ed25519'),
+      ('Ed25519', 'Ed25519'),
+      ('Ed25519', null),
+    ]) {
+      test(
+        'with alg $headerAlgorithm is verified against a key with alg '
+        '$keyAlgorithm',
+        () async {
+          stubKey({...publicJwk, 'alg': keyAlgorithm});
+
+          final response = await client.getClaims(
+            sign({'sub': 'user-id'}, alg: headerAlgorithm),
+          );
+
+          expect(response.claims.subject, 'user-id');
+          expect(response.signature, hasLength(64));
+          expect(mockClient.requestsTo('/user'), isEmpty);
+        },
+      );
+    }
+
+    test('is rejected with a tampered payload', () async {
+      final parts = sign({'sub': 'user-id'}).split('.');
+      final forgedPayload = sign({'sub': 'other-user'}).split('.')[1];
+
+      await expectLater(
+        () => client.getClaims('${parts[0]}.$forgedPayload.${parts[2]}'),
+        throwsA(isA<AuthInvalidJwtException>()),
+      );
+      expect(mockClient.requestsTo('/user'), isEmpty);
+    });
+
+    test('is verified through the Auth server for an Ed448 key alg', () async {
+      stubKey({...publicJwk, 'alg': 'Ed448'});
+      mockClient.stubUser();
+
+      final response = await client.getClaims(sign({'sub': 'user-id'}));
+
+      expect(response.claims.subject, 'user-id');
+      expect(mockClient.requestsTo('/user'), hasLength(1));
+    });
+  });
+
+  test('a token with another typ is verified', () async {
+    final token =
+        JWT(
+          {'sub': 'user-id'},
+          header: {
+            'kid': _keyId,
+            'typ': 'at+jwt',
+          },
+        ).sign(
+          ECPrivateKey(_privateKeyPem),
+          algorithm: JWTAlgorithm.ES256,
+          expiresIn: const Duration(hours: 1),
+        );
+
+    final response = await client.getClaims(token);
+
+    expect(response.claims.subject, 'user-id');
+    expect(mockClient.requestsTo('/user'), isEmpty);
+  });
+
+  group('a token with an nbf claim', () {
+    String signNotBefore(Duration ahead) {
+      final notBefore = clock.now().add(ahead).millisecondsSinceEpoch ~/ 1000;
+      return _signEs256({'sub': 'user-id', 'nbf': notBefore});
+    }
+
+    test('is accepted up to 60 seconds in the future', () async {
+      final response = await client.getClaims(
+        signNotBefore(const Duration(seconds: 55)),
+      );
+
+      expect(response.claims.subject, 'user-id');
+    });
+
+    test('is rejected as not yet valid further in the future', () async {
+      await expectLater(
+        () => client.getClaims(signNotBefore(const Duration(minutes: 2))),
+        throwsA(
+          isA<AuthException>()
+              .having(
+                (e) => e,
+                'exception',
+                isNot(isA<AuthInvalidJwtException>()),
+              )
+              .having((e) => e.message, 'message', 'JWT is not yet valid'),
+        ),
+      );
+    });
+
+    test('is rejected as not yet valid with allowExpired', () async {
+      await expectLater(
+        () => client.getClaims(
+          signNotBefore(const Duration(minutes: 2)),
+          const GetClaimsOptions(allowExpired: true),
+        ),
+        throwsA(
+          isA<AuthException>().having(
+            (e) => e.message,
+            'message',
+            'JWT is not yet valid',
+          ),
+        ),
+      );
+    });
+  });
 
   group('a token whose header algorithm does not match the matched key', () {
     String withHeaderAlgorithm(String token, String algorithm) {
@@ -642,6 +838,27 @@ void main() {
       );
     });
 
+    test('downloads a stale JWKS even while backing off', () async {
+      await getClaimsAfter(Duration.zero);
+      now = now.add(const Duration(minutes: 11));
+      client.jwksCachedAt = now.subtract(const Duration(minutes: 11));
+
+      await getClaimsAfter(Duration.zero);
+
+      expect(mockClient.requestsTo('/.well-known/jwks.json'), hasLength(3));
+    });
+
+    test('does not wait after a stale JWKS lacks the kid', () async {
+      now = now.add(const Duration(minutes: 11));
+      await getClaimsAfter(Duration.zero);
+      stubRotatedKey();
+
+      await getClaimsAfter(Duration.zero);
+
+      expect(mockClient.requestsTo('/.well-known/jwks.json'), hasLength(3));
+      expect(mockClient.requestsTo('/user'), hasLength(1));
+    });
+
     test('clears the backoff once a refetch resolves the kid', () async {
       await getClaimsAfter(Duration.zero);
       await getClaimsAfter(const Duration(seconds: 1));
@@ -705,9 +922,10 @@ void main() {
 
     await client.getClaims(token);
     await client.getClaims(token);
+    await client.getClaims(token);
 
-    expect(mockClient.requestsTo('/.well-known/jwks.json'), hasLength(2));
-    expect(mockClient.requestsTo('/user'), hasLength(2));
+    expect(mockClient.requestsTo('/.well-known/jwks.json'), hasLength(3));
+    expect(mockClient.requestsTo('/user'), hasLength(3));
   });
 
   group('a token without a usable algorithm', () {

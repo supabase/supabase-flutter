@@ -160,7 +160,7 @@ class GetClaimsOptions {
 
   /// If set to `true`, the `exp` claim will not be validated against the
   /// current time. This allows you to extract claims from expired JWTs without
-  /// getting an error.
+  /// getting an error. The signature and the `nbf` claim are still checked.
   final bool allowExpired;
 }
 
