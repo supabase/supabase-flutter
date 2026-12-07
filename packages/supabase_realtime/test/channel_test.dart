@@ -1623,6 +1623,30 @@ void main() {
       await sendFuture;
     });
 
+    test('replaces a configured content type in any letter case', () async {
+      socket = RealtimeClient(
+        'ws://${mockServer.address.host}:${mockServer.port}/realtime/v1',
+        headers: {'apikey': 'supabaseKey', 'content-type': 'application/json'},
+        parameters: {'apikey': 'supabaseKey'},
+      );
+      channel = socket.channel('myTopic');
+
+      final requestFuture = mockServer.first;
+      final sendFuture = channel.httpSendBinary(
+        event: 'bin',
+        bytes: Uint8List.fromList([1, 2, 3]),
+      );
+
+      final request = await requestFuture;
+      expect(request.headers['content-type'], ['application/octet-stream']);
+
+      await request.drain<void>();
+      request.response.statusCode = 202;
+      await request.response.close();
+
+      await sendFuture;
+    });
+
     test('sends with Authorization header when access token is set', () async {
       socket = RealtimeClient(
         'ws://${mockServer.address.host}:${mockServer.port}/realtime/v1',

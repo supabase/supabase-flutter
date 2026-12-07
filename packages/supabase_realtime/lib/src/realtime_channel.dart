@@ -1069,6 +1069,7 @@ class RealtimeChannel {
 
     final headers = {
       ..._broadcastHeaders,
+      // After the configured headers, so it replaces one in any letter case.
       HttpHeader.contentType: contentType.value,
     };
 
@@ -1368,7 +1369,6 @@ class RealtimeChannel {
   }
 
   Map<String, String> get _broadcastHeaders => {
-    HttpHeader.contentType: HttpMediaType.json.value,
     if (socket.parameters['apikey'] != null)
       HttpHeader.apiKey: socket.parameters['apikey']!,
     ...socket.headers,
