@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:clock/clock.dart';
 import 'package:supabase_auth/supabase_auth.dart';
 import 'package:supabase_auth/src/auth_constants.dart';
 import 'package:supabase_auth/src/helper.dart';
@@ -115,52 +116,163 @@ void main() {
       store = PKCEVerifierStore(storage, storageKey: storageKey);
     });
 
-    test('reads a verifier stored under the prefix used before', () async {
-      await storage.setItem(legacyPrefixKey, 'verifier-old');
+    test('reads the records of the prefix used before', () async {
+      await storage.setItem(legacyPrefixIndexKey, '["flow-old"]');
       await storage.setItem(legacyPrefixSlotKey('flow-old'), 'verifier-old');
 
-      expect(await store.retrieve(), 'verifier-old');
-      expect(await store.retrieve(flowId: 'flow-old'), 'verifier-old');
+      expect(await store.newestVerifier(), 'verifier-old');
+      expect(await store.verifierOf('flow-old'), 'verifier-old');
     });
 
-    test('prefers the verifier under the current prefix', () async {
-      await storage.setItem(legacyPrefixKey, 'verifier-old');
+    test('lists the pending flows newest first', () async {
+      await storage.setItem(legacyPrefixKey, 'verifier-mirrored');
+      await storage.setItem(legacyPrefixIndexKey, '["flow-old"]');
+      await storage.setItem(legacyPrefixSlotKey('flow-old'), 'verifier-old');
+      await store.store(flowId: 'flow-one', verifier: 'verifier-one');
+      await store.store(flowId: 'flow-two', verifier: 'verifier-two');
+
+      final flows = await store.pending();
+
+      expect(flows.map((flow) => flow.verifier), [
+        'verifier-two',
+        'verifier-one',
+        'verifier-old',
+        'verifier-mirrored',
+      ]);
+    });
+
+    test('lists a verifier mirrored by an earlier version once', () async {
+      await store.store(flowId: 'flow-one', verifier: 'verifier-one');
+      await storage.setItem(legacyKey, 'verifier-one');
+
+      expect((await store.pending()).map((flow) => flow.verifier), [
+        'verifier-one',
+      ]);
+    });
+
+    test('no longer mirrors the newest flow under the legacy key', () async {
       await store.store(flowId: 'flow-one', verifier: 'verifier-one');
 
-      expect(await store.retrieve(), 'verifier-one');
+      expect(await storage.getItem(legacyKey), isNull);
     });
 
-    test('removes a spent verifier from the prefix used before', () async {
-      await storage.setItem(legacyPrefixKey, 'verifier-old');
-      await storage.setItem(legacyPrefixSlotKey('flow-old'), 'verifier-old');
-
-      await store.remove(flowId: 'flow-old');
-
-      expect(await storage.getItem(legacyPrefixSlotKey('flow-old')), isNull);
-      expect(await storage.getItem(legacyPrefixKey), isNull);
-    });
-
-    test('remove without a flow id clears the matching slot of the prefix '
-        'used before', () async {
-      await storage.setItem(legacyPrefixKey, 'verifier-old');
-      await storage.setItem(legacyPrefixIndexKey, '["flow-old","flow-other"]');
-      await storage.setItem(legacyPrefixSlotKey('flow-old'), 'verifier-old');
-      await storage.setItem(
-        legacyPrefixSlotKey('flow-other'),
-        'verifier-other',
+    test('stores the purpose and start time of a flow', () async {
+      final startedAt = DateTime.utc(2026, 12, 7, 12);
+      await withClock(
+        Clock.fixed(startedAt),
+        () => store.store(
+          flowId: 'flow-one',
+          verifier: 'verifier-one',
+          purpose: AuthRedirectType.passwordRecovery,
+        ),
       );
 
-      await store.remove();
+      final flow = await withClock(
+        Clock.fixed(startedAt),
+        () => store.retrieve('flow-one'),
+      );
 
-      expect(await storage.getItem(legacyPrefixKey), isNull);
-      expect(await storage.getItem(legacyPrefixSlotKey('flow-old')), isNull);
+      expect(flow?.verifier, 'verifier-one');
+      expect(flow?.purpose, AuthRedirectType.passwordRecovery);
+      expect(flow?.startedAt, startedAt);
+    });
+
+    test(
+      'reads the purpose of a record written by an earlier version',
+      () async {
+        await storage.setItem(
+          indexKey,
+          '["flow-recovery","flow-change","flow-link","flow-sign-in"]',
+        );
+        await storage.setItem(
+          slotKey('flow-recovery'),
+          'verifier-recovery/passwordRecovery',
+        );
+        await storage.setItem(
+          slotKey('flow-change'),
+          'verifier-change/userUpdated',
+        );
+        await storage.setItem(
+          slotKey('flow-link'),
+          'verifier-link/link_identity',
+        );
+        await storage.setItem(slotKey('flow-sign-in'), 'verifier-sign-in');
+
+        final flows = await store.pending();
+
+        expect(
+          flows.map((flow) => (flow.verifier, flow.purpose, flow.startedAt)),
+          [
+            ('verifier-sign-in', AuthRedirectType.signIn, null),
+            ('verifier-link', AuthRedirectType.linkIdentity, null),
+            ('verifier-change', AuthRedirectType.emailChange, null),
+            ('verifier-recovery', AuthRedirectType.passwordRecovery, null),
+          ],
+        );
+      },
+    );
+
+    test('removes a flow once it expired', () async {
+      final startedAt = DateTime.utc(2026, 12, 7, 12);
+      await withClock(
+        Clock.fixed(startedAt),
+        () => store.store(flowId: 'flow-one', verifier: 'verifier-one'),
+      );
+
+      final justBefore = startedAt
+          .add(AuthConstants.pkceFlowLifetime)
+          .subtract(const Duration(seconds: 1));
       expect(
-        await storage.getItem(legacyPrefixSlotKey('flow-other')),
-        'verifier-other',
+        await withClock(
+          Clock.fixed(justBefore),
+          () => store.verifierOf('flow-one'),
+        ),
+        'verifier-one',
       );
-      expect(jsonDecode(await storage.getItem(legacyPrefixIndexKey) ?? ''), [
-        'flow-other',
-      ]);
+      expect(
+        await withClock(
+          Clock.fixed(startedAt.add(AuthConstants.pkceFlowLifetime)),
+          store.pending,
+        ),
+        isEmpty,
+      );
+      expect(await storage.getItem(slotKey('flow-one')), isNull);
+      expect(await storage.getItem(indexKey), isNull);
+    });
+
+    test(
+      'removing a flow from the prefix used before clears its mirror',
+      () async {
+        await storage.setItem(legacyPrefixKey, 'verifier-old');
+        await storage.setItem(
+          legacyPrefixIndexKey,
+          '["flow-old","flow-other"]',
+        );
+        await storage.setItem(legacyPrefixSlotKey('flow-old'), 'verifier-old');
+        await storage.setItem(
+          legacyPrefixSlotKey('flow-other'),
+          'verifier-other',
+        );
+
+        await store.remove((await store.retrieve('flow-old'))!);
+
+        expect(await storage.getItem(legacyPrefixKey), isNull);
+        expect(await storage.getItem(legacyPrefixSlotKey('flow-old')), isNull);
+        expect(await store.verifierOf('flow-other'), 'verifier-other');
+        expect(jsonDecode(await storage.getItem(legacyPrefixIndexKey) ?? ''), [
+          'flow-other',
+        ]);
+      },
+    );
+
+    test('removing a mirrored verifier clears only the mirror', () async {
+      await storage.setItem(legacyKey, 'verifier-mirrored');
+      await store.store(flowId: 'flow-one', verifier: 'verifier-one');
+
+      await store.remove((await store.pending()).last);
+
+      expect(await storage.getItem(legacyKey), isNull);
+      expect(await store.verifierOf('flow-one'), 'verifier-one');
     });
 
     test('removeAll clears the keys of the prefix used before', () async {
@@ -179,25 +291,14 @@ void main() {
       await store.store(flowId: 'flow-one', verifier: 'verifier-one');
       await store.store(flowId: 'flow-two', verifier: 'verifier-two');
 
-      expect(await store.retrieve(flowId: 'flow-one'), 'verifier-one');
-      expect(await store.retrieve(flowId: 'flow-two'), 'verifier-two');
+      expect(await store.verifierOf('flow-one'), 'verifier-one');
+      expect(await store.verifierOf('flow-two'), 'verifier-two');
     });
 
-    test(
-      'mirrors the most recently started flow under the legacy key',
-      () async {
-        await store.store(flowId: 'flow-one', verifier: 'verifier-one');
-        await store.store(flowId: 'flow-two', verifier: 'verifier-two');
-
-        expect(await store.retrieve(), 'verifier-two');
-        expect(await storage.getItem(legacyKey), 'verifier-two');
-      },
-    );
-
-    test('does not fall back to the legacy key for an unknown flow', () async {
+    test('does not fall back to another flow for an unknown flow', () async {
       await store.store(flowId: 'flow-one', verifier: 'verifier-one');
 
-      expect(await store.retrieve(flowId: 'flow-unknown'), isNull);
+      expect(await store.retrieve('flow-unknown'), isNull);
     });
 
     test('evicts the oldest verifier past the concurrency limit', () async {
@@ -214,10 +315,10 @@ void main() {
       }
 
       expect(evicted, [flowIds[0], flowIds[1]]);
-      expect(await store.retrieve(flowId: flowIds[0]), isNull);
-      expect(await store.retrieve(flowId: flowIds[1]), isNull);
+      expect(await store.retrieve(flowIds[0]), isNull);
+      expect(await store.retrieve(flowIds[1]), isNull);
       for (final flowId in flowIds.skip(2)) {
-        expect(await store.retrieve(flowId: flowId), 'verifier-$flowId');
+        expect(await store.verifierOf(flowId), 'verifier-$flowId');
       }
     });
 
@@ -235,57 +336,29 @@ void main() {
       );
 
       expect(evicted, isEmpty);
-      expect(await store.retrieve(flowId: 'flow-one'), isNotNull);
+      expect(await store.retrieve('flow-one'), isNotNull);
     });
 
     test('removing a flow leaves the other pending flows alone', () async {
       await store.store(flowId: 'flow-one', verifier: 'verifier-one');
       await store.store(flowId: 'flow-two', verifier: 'verifier-two');
 
-      await store.remove(flowId: 'flow-one');
+      await store.remove((await store.retrieve('flow-one'))!);
 
-      expect(await store.retrieve(flowId: 'flow-one'), isNull);
-      expect(await store.retrieve(flowId: 'flow-two'), 'verifier-two');
-    });
-
-    test('removing a flow clears the legacy key it mirrors', () async {
-      await store.store(flowId: 'flow-one', verifier: 'verifier-one');
-
-      await store.remove(flowId: 'flow-one');
-
-      expect(await storage.getItem(legacyKey), isNull);
-    });
-
-    test('removing a flow keeps a legacy key of a newer flow', () async {
-      await store.store(flowId: 'flow-one', verifier: 'verifier-one');
-      await store.store(flowId: 'flow-two', verifier: 'verifier-two');
-
-      await store.remove(flowId: 'flow-one');
-
-      expect(await storage.getItem(legacyKey), 'verifier-two');
-    });
-
-    test('removing without a flow id also clears the owning slot', () async {
-      await store.store(flowId: 'flow-one', verifier: 'verifier-one');
-
-      await store.remove();
-
-      expect(await storage.getItem(legacyKey), isNull);
-      expect(await store.retrieve(flowId: 'flow-one'), isNull);
-      expect(await storage.getItem(indexKey), isNull);
-    });
-
-    test('removing without a flow id keeps the older flows', () async {
-      await store.store(flowId: 'flow-one', verifier: 'verifier-one');
-      await store.store(flowId: 'flow-two', verifier: 'verifier-two');
-
-      await store.remove();
-
-      expect(await store.retrieve(flowId: 'flow-two'), isNull);
-      expect(await store.retrieve(flowId: 'flow-one'), 'verifier-one');
+      expect(await store.retrieve('flow-one'), isNull);
+      expect(await store.verifierOf('flow-two'), 'verifier-two');
       expect(jsonDecode(await storage.getItem(indexKey) ?? ''), [
-        'flow-one',
+        'flow-two',
       ]);
+    });
+
+    test('removing the last flow drops the index', () async {
+      await store.store(flowId: 'flow-one', verifier: 'verifier-one');
+
+      await store.remove((await store.retrieve('flow-one'))!);
+
+      expect(await storage.getItem(slotKey('flow-one')), isNull);
+      expect(await storage.getItem(indexKey), isNull);
     });
 
     test('removeAll clears every pending verifier and the index', () async {
@@ -304,7 +377,7 @@ void main() {
       await storage.setItem(indexKey, 'not json at all');
       await store.store(flowId: 'flow-one', verifier: 'verifier-one');
 
-      expect(await store.retrieve(flowId: 'flow-one'), 'verifier-one');
+      expect(await store.verifierOf('flow-one'), 'verifier-one');
       expect(jsonDecode(await storage.getItem(indexKey) ?? ''), [
         'flow-one',
       ]);
@@ -518,8 +591,8 @@ void main() {
       );
 
       final store = PKCEVerifierStore(storage, storageKey: client.storageKey);
-      final firstVerifier = await store.retrieve(flowId: first.flowId);
-      final secondVerifier = await store.retrieve(flowId: second.flowId);
+      final firstVerifier = await store.verifierOf(first.flowId);
+      final secondVerifier = await store.verifierOf(second.flowId);
 
       expect(firstVerifier, isNotNull);
       expect(secondVerifier, isNotNull);
@@ -535,7 +608,7 @@ void main() {
       final expectedVerifier = await PKCEVerifierStore(
         storage,
         storageKey: client.storageKey,
-      ).retrieve(flowId: first.flowId);
+      ).verifierOf(first.flowId);
 
       await client.exchangeCodeForSession(
         'my-auth-code',
@@ -554,7 +627,7 @@ void main() {
       final expectedVerifier = await PKCEVerifierStore(
         storage,
         storageKey: client.storageKey,
-      ).retrieve(flowId: second.flowId);
+      ).verifierOf(second.flowId);
 
       await client.exchangeCodeForSession('my-auth-code');
 
@@ -563,7 +636,7 @@ void main() {
         await PKCEVerifierStore(
           storage,
           storageKey: client.storageKey,
-        ).retrieve(flowId: second.flowId),
+        ).verifierOf(second.flowId),
         isNull,
       );
     });
@@ -577,8 +650,8 @@ void main() {
       );
 
       final store = PKCEVerifierStore(storage, storageKey: client.storageKey);
-      final firstVerifier = await store.retrieve(flowId: first.flowId);
-      final secondVerifier = await store.retrieve(flowId: second.flowId);
+      final firstVerifier = await store.verifierOf(first.flowId);
+      final secondVerifier = await store.verifierOf(second.flowId);
 
       await client.exchangeCodeForSession(
         'first-auth-code',
@@ -668,7 +741,7 @@ void main() {
       final expectedVerifier = await PKCEVerifierStore(
         storage,
         storageKey: client.storageKey,
-      ).retrieve(flowId: first.flowId);
+      ).verifierOf(first.flowId);
 
       await client.getSessionFromUrl(
         Uri.parse(
@@ -691,9 +764,9 @@ void main() {
       await client.signOut();
 
       final store = PKCEVerifierStore(storage, storageKey: client.storageKey);
-      expect(await store.retrieve(flowId: first.flowId), isNull);
-      expect(await store.retrieve(flowId: second.flowId), isNull);
-      expect(await store.retrieve(), isNull);
+      expect(await store.verifierOf(first.flowId), isNull);
+      expect(await store.verifierOf(second.flowId), isNull);
+      expect(await store.newestVerifier(), isNull);
     });
   });
 
@@ -789,10 +862,11 @@ void main() {
       addTearDown(client.dispose);
     });
 
-    Future<String?> pendingVerifier(String? flowId) => PKCEVerifierStore(
-      storage,
-      storageKey: client.storageKey,
-    ).retrieve(flowId: flowId);
+    PKCEVerifierStore store() =>
+        PKCEVerifierStore(storage, storageKey: client.storageKey);
+
+    Future<String?> pendingVerifier(String? flowId) =>
+        store().verifierOf(flowId);
 
     for (final (description, failToken, isKept) in [
       (
@@ -866,7 +940,7 @@ void main() {
     }
 
     test(
-      'with a flow id mirrors the previous flow after a rejection',
+      'with a flow id keeps the older flows after a rejection',
       () async {
         final older = await client.getOAuthSignInUrl(
           provider: OAuthProvider.google,
@@ -885,11 +959,11 @@ void main() {
           throwsA(isA<AuthApiException>()),
         );
 
+        expect(await store().newestVerifier(), isNotNull);
         expect(
-          await pendingVerifier(null),
+          await store().newestVerifier(),
           await pendingVerifier(older.flowId),
         );
-        expect(await pendingVerifier(null), isNotNull);
       },
     );
 

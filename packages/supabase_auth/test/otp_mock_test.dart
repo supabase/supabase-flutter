@@ -1,5 +1,5 @@
+import 'package:supabase_auth/src/pkce_verifier_store.dart';
 import 'package:supabase_auth/supabase_auth.dart';
-import 'package:supabase_common/supabase_common.dart';
 import 'package:test/test.dart';
 
 import 'mocks/otp_mock_client.dart';
@@ -417,7 +417,7 @@ void main() {
     // Regression test for
     // https://github.com/supabase/supabase-flutter/issues/1398
     //
-    // The event name is persisted alongside the code verifier so that
+    // The purpose is persisted alongside the code verifier so that
     // exchangeCodeForSession knows the code came from an email change and can
     // emit userUpdated instead of signedIn.
     test(
@@ -431,12 +431,13 @@ void main() {
 
         await client.updateUser(UserAttributes(email: testEmail));
 
-        final storedVerifier = await asyncStorage.getItem(
-          '${client.storageKey}-code-verifier',
+        final store = PKCEVerifierStore(
+          asyncStorage,
+          storageKey: client.storageKey,
         );
         expect(
-          storedVerifier?.split('/').last,
-          AuthRedirectType.emailChange.snakeCase,
+          (await store.pending()).single.purpose,
+          AuthRedirectType.emailChange,
         );
       },
     );

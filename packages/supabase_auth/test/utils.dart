@@ -1,4 +1,5 @@
 import 'package:dotenv/dotenv.dart';
+import 'package:supabase_auth/src/pkce_verifier_store.dart';
 import 'package:supabase_auth/supabase_auth.dart';
 import 'package:supabase_common/testing.dart';
 
@@ -59,3 +60,13 @@ String getAnonToken(DotEnv env) =>
     env['SUPABASE_AUTH_TOKEN'] ?? env['GOTRUE_TOKEN'] ?? localStackAnonKey;
 
 class TestAsyncStorage extends MemoryAuthAsyncStorage {}
+
+extension PKCEVerifierStoreVerifiers on PKCEVerifierStore {
+  /// The verifier of the most recently started pending flow.
+  Future<String?> newestVerifier() async =>
+      (await pending()).firstOrNull?.verifier;
+
+  /// The verifier of the pending flow [flowId].
+  Future<String?> verifierOf(String? flowId) async =>
+      flowId == null ? null : (await retrieve(flowId))?.verifier;
+}

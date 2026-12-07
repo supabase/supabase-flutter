@@ -468,7 +468,7 @@ void main() {
     Future<void> expectVerifiersRemoved() async {
       final store = PKCEVerifierStore(storage, storageKey: client.storageKey);
       for (final flowId in flowIds) {
-        expect(await store.retrieve(flowId: flowId), isNull);
+        expect(await store.verifierOf(flowId), isNull);
       }
     }
 

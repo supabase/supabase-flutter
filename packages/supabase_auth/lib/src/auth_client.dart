@@ -27,6 +27,9 @@ part 'auth_mfa_api.dart';
 part 'auth_mfa_recovery_codes_api.dart';
 part 'auth_passkey_api.dart';
 
+/// What [AuthFetch.requestWithResponse] resolves to.
+typedef _FetchResult = ({dynamic body, Response response, DateTime sentAt});
+
 /// Holds the current session and a [version] that changes whenever the
 /// stored session stops being the one a pending request started from.
 ///
@@ -117,8 +120,8 @@ String? _sessionIdOf(Session session) {
 /// Set [AuthClient.acceptImplicitTokens] to let [getSessionFromUrl] store the
 /// tokens of a link that carries an `access_token`.
 ///
-/// Set [AuthClient.appendPkceFlowIdToRedirects] to match a pkce callback to the
-/// flow that started it when several flows can be pending at once.
+/// Set [AuthClient.appendPkceFlowIdToRedirects] to name the flow a pkce
+/// callback belongs to in its URL, instead of trying the pending flows.
 ///
 /// [retryOptions] configures how a token refresh that never reached the
 /// service, or that the service answered with a 5xx, is retried. Another
@@ -320,8 +323,10 @@ class AuthClient {
   /// redirect URL of pkce flows, so a callback can be matched to the flow that
   /// started it.
   ///
-  /// Only needed for flows that hand back no flow id, such as email OTP,
-  /// password recovery and email change. Elsewhere pass the
+  /// Without it a callback is exchanged by trying the verifiers of the pending
+  /// flows newest first, which costs a request per newer pending flow. The
+  /// parameter only matters for flows that hand back no flow id, such as
+  /// email OTP, password recovery and email change. Elsewhere pass the
   /// [OAuthResponse.flowId] of [getOAuthSignInUrl] or [getLinkIdentityUrl], or
   /// the [SSOResponse.flowId] of [getSSOSignInUrl], to [exchangeCodeForSession]
   /// instead.
@@ -771,23 +776,18 @@ class AuthClient {
   /// session is stored. When the client signs in or out during that wait,
   /// this throws an [AuthException] and the session is not stored.
   ///
-  /// When several PKCE flows are pending at the same time, pass the [flowId] of
-  /// the flow the [authCode] belongs to, so the code is exchanged with the code
-  /// verifier that flow created. [getOAuthSignInUrl] and [getLinkIdentityUrl]
-  /// return it as [OAuthResponse.flowId], [getSSOSignInUrl] as
-  /// [SSOResponse.flowId], and with
-  /// [appendPkceFlowIdToRedirects] enabled it also arrives on the callback URL
-  /// as the reserved `sb_flow_id` query parameter, which [getSessionFromUrl]
-  /// reads for you.
+  /// Without a [flowId] the verifiers of the pending PKCE flows are tried
+  /// newest first, moving on while the server answers that the verifier does
+  /// not match the code. A flow expires an hour after it started.
   ///
-  /// When a [flowId] is given but its stored verifier is gone, because it was
-  /// evicted, already used, or created on another device, this throws instead
-  /// of trying another flow's verifier: a mismatched verifier would spend the
-  /// single-use [authCode]. Without a [flowId] the verifier of the most
-  /// recently started flow is used, as it always was.
-  ///
-  /// When the server reports that the flow of a [flowId] expired or that its
-  /// verifier does not match, that flow's verifier is removed. Any other
+  /// With a [flowId] only the verifier of that flow is used, and this throws
+  /// when it is gone, because it expired, was evicted, already used, or created
+  /// on another device. [getOAuthSignInUrl] and [getLinkIdentityUrl] return it
+  /// as [OAuthResponse.flowId], [getSSOSignInUrl] as [SSOResponse.flowId], and
+  /// with [appendPkceFlowIdToRedirects] enabled it also arrives on the callback
+  /// URL as the reserved `sb_flow_id` query parameter, which
+  /// [getSessionFromUrl] reads for you. The flow is removed when the server
+  /// reports that it expired or that its verifier does not match. Any other
   /// failure keeps it so the exchange can be retried.
   Future<AuthSessionUrlResponse> exchangeCodeForSession(
     String authCode, {
@@ -817,34 +817,14 @@ class AuthClient {
       );
     }
 
-    final codeVerifierRawString = await pkceVerifierStore.retrieve(
-      flowId: requestedFlowId,
-    );
-    if (codeVerifierRawString == null) {
-      throw AuthException('Code verifier could not be found in local storage.');
-    }
-    final codeVerifier = codeVerifierRawString.split('/').first;
-    final redirectType = _purposeOf(codeVerifierRawString);
-
-    final ({dynamic body, Response response, DateTime sentAt}) response;
-    try {
-      response = await _fetch.requestWithResponse(
-        '$_url/token',
-        HttpMethod.post,
-        options: AuthRequestOptions(
-          headers: _headers,
-          body: {'auth_code': authCode, 'code_verifier': codeVerifier},
-          query: {'grant_type': 'pkce'},
-        ),
-      );
-    } on AuthApiException catch (error) {
-      if (requestedFlowId != null && _rejectsFlow(error)) {
-        await _discardPKCEFlow(requestedFlowId);
-      }
-      rethrow;
-    }
-
-    await pkceVerifierStore.remove(flowId: requestedFlowId);
+    final (:flow, :response) = requestedFlowId == null
+        ? await _exchangeWithPendingFlows(pkceVerifierStore, authCode)
+        : await _exchangeWithFlow(
+            pkceVerifierStore,
+            authCode,
+            flowId: requestedFlowId,
+          );
+    final redirectType = flow.purpose;
 
     final session = _sessionFromResponse(response);
     if (storeSession) {
@@ -854,13 +834,85 @@ class AuthClient {
     return AuthSessionUrlResponse(session: session, redirectType: redirectType);
   }
 
+  /// Exchanges [authCode] with the verifier of the pending flow [flowId] and
+  /// removes the flow when the exchange succeeds or the server rejects the
+  /// flow.
+  Future<({PendingPKCEFlow flow, _FetchResult response})> _exchangeWithFlow(
+    PKCEVerifierStore pkceVerifierStore,
+    String authCode, {
+    required String flowId,
+  }) async {
+    final flow = await pkceVerifierStore.retrieve(flowId);
+    if (flow == null) {
+      throw AuthException('Code verifier could not be found in local storage.');
+    }
+    final _FetchResult response;
+    try {
+      response = await _requestPKCESession(authCode, flow.verifier);
+    } on AuthApiException catch (error) {
+      if (_rejectsFlow(error)) {
+        await _discardPKCEFlow(flowId);
+      }
+      rethrow;
+    }
+    await pkceVerifierStore.remove(flow);
+    return (flow: flow, response: response);
+  }
+
+  /// Exchanges [authCode] with the verifiers of the pending flows, newest
+  /// first, moving on to the next older flow while the server rejects the
+  /// verifier with [ErrorCode.badCodeVerifier]. The server keeps the code
+  /// until an exchange succeeds, so a wrong verifier does not spend it.
+  ///
+  /// Removes the flow that succeeds. A failure removes none of them.
+  Future<({PendingPKCEFlow flow, _FetchResult response})>
+  _exchangeWithPendingFlows(
+    PKCEVerifierStore pkceVerifierStore,
+    String authCode,
+  ) async {
+    final flows = await pkceVerifierStore.pending();
+    if (flows.isEmpty) {
+      throw AuthException('Code verifier could not be found in local storage.');
+    }
+    late AuthApiException rejection;
+    late StackTrace rejectionStackTrace;
+    for (final flow in flows) {
+      try {
+        final response = await _requestPKCESession(authCode, flow.verifier);
+        await pkceVerifierStore.remove(flow);
+        return (flow: flow, response: response);
+      } on AuthApiException catch (error, stackTrace) {
+        if (error.statusCode != 400 ||
+            error.errorCode != ErrorCode.badCodeVerifier.code) {
+          rethrow;
+        }
+        rejection = error;
+        rejectionStackTrace = stackTrace;
+      }
+    }
+    Error.throwWithStackTrace(rejection, rejectionStackTrace);
+  }
+
+  Future<_FetchResult> _requestPKCESession(
+    String authCode,
+    String codeVerifier,
+  ) => _fetch.requestWithResponse(
+    '$_url/token',
+    HttpMethod.post,
+    options: AuthRequestOptions(
+      headers: _headers,
+      body: {'auth_code': authCode, 'code_verifier': codeVerifier},
+      query: {'grant_type': 'pkce'},
+    ),
+  );
+
   /// Starts a PKCE flow by generating a code verifier and persisting it in a
   /// slot of its own, and returns the derived code challenge together with the
   /// id of the flow it belongs to.
   ///
-  /// Returns `null` when the client is not using the PKCE flow. A [purpose]
-  /// other than [AuthRedirectType.signIn] is appended to the stored verifier,
-  /// so [exchangeCodeForSession] can tell which event the code emits.
+  /// Returns `null` when the client is not using the PKCE flow. The [purpose]
+  /// is stored with the verifier and decides the event the flow emits once
+  /// [exchangeCodeForSession] completes it.
   Future<({String codeChallenge, String flowId})?> _startPKCEFlow({
     AuthRedirectType purpose = AuthRedirectType.signIn,
   }) async {
@@ -871,9 +923,8 @@ class AuthClient {
     final flowId = PKCEVerifierStore.generateFlowId();
     final evicted = await _pkceVerifierStore!.store(
       flowId: flowId,
-      verifier: purpose == AuthRedirectType.signIn
-          ? codeVerifier
-          : '$codeVerifier/${purpose.snakeCase}',
+      verifier: codeVerifier,
+      purpose: purpose,
     );
     for (final evictedFlowId in evicted) {
       authLogger.warning(
@@ -882,26 +933,6 @@ class AuthClient {
       );
     }
     return (codeChallenge: generatePKCEChallenge(codeVerifier), flowId: flowId);
-  }
-
-  /// The purpose stored with a code verifier by [_startPKCEFlow], or by an
-  /// earlier version, which stored the name of the event instead.
-  static AuthRedirectType _purposeOf(String storedVerifier) {
-    final separator = storedVerifier.indexOf('/');
-    if (separator == -1) return AuthRedirectType.signIn;
-    final stored = storedVerifier.substring(separator + 1);
-    final purpose = AuthRedirectType.values
-        .where((candidate) => candidate.snakeCase == stored)
-        .firstOrNull;
-    if (purpose != null) return purpose;
-    final storedEvent = AuthChangeEvent.fromValue(stored);
-    if (storedEvent == AuthChangeEvent.passwordRecovery) {
-      return AuthRedirectType.passwordRecovery;
-    }
-    if (storedEvent == AuthChangeEvent.userUpdated) {
-      return AuthRedirectType.emailChange;
-    }
-    return AuthRedirectType.signIn;
   }
 
   /// Sends [request], the request that hands the code challenge of the PKCE
@@ -933,7 +964,7 @@ class AuthClient {
   /// complete, logging instead of throwing when the storage fails.
   Future<void> _discardPKCEFlow(String flowId) async {
     try {
-      await _pkceVerifierStore!.discard(flowId: flowId);
+      await _pkceVerifierStore!.discard(flowId);
     } catch (error, stackTrace) {
       authLogger.warning(
         'Could not discard the PKCE verifier of flow $flowId',

@@ -23,6 +23,9 @@ class AuthConstants {
   /// another flow beyond this evicts the oldest pending verifier.
   static const int pkceMaxConcurrentFlows = 5;
 
+  /// How long after it started a pending PKCE flow can still be completed.
+  static const pkceFlowLifetime = Duration(hours: 1);
+
   /// The margin to use when checking if a token is expired.
   static const expiryMargin = Duration(seconds: 30);
 

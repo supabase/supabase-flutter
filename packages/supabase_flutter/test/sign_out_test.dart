@@ -58,7 +58,7 @@ void main() {
       storage.items.keys,
       containsAll([
         'sb-localhost-auth-token',
-        'sb-localhost-auth-token-code-verifier',
+        'sb-localhost-auth-token-flows-code-verifier',
         'sb-localhost-resumable-uploads',
       ]),
     );
