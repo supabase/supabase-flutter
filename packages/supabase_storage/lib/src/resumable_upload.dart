@@ -583,6 +583,10 @@ Map<String, String> _tusHeaders(Map<String, String> headers, String? token) => {
   'x-signature': ?token,
 };
 
+/// Whether a request, retried in one trace, ended the run of an upload, by
+/// completing it or because the run was superseded, or leaves a next request.
+enum _RequestOutcome { runOver, nextRequest }
+
 enum _Step { create, resync, append }
 
 /// An upload sent in chunks with the tus protocol, that can be paused,
@@ -811,51 +815,64 @@ class ResumableUpload {
         _totalBytes = await _source.length;
         _emit();
       }
-      while (_isCurrent(generation)) {
-        final abort = _abort = Completer<void>();
-        try {
-          switch (step) {
-            case _Step.create:
-              if (await _create(abort.future)) return;
-              step = _Step.append;
-            case _Step.resync:
-              if (await _resync(abort.future)) return;
-              step = _Step.append;
-            case _Step.append:
-              if (await _append(abort.future)) return;
-              retries = 0;
-              restarted = false;
-              failing = null;
-          }
-        } on http.RequestAbortedException {
-          if (!_isCurrent(generation)) return;
-          rethrow;
-        } on Exception catch (error) {
-          if (step != _Step.create && _isGone(error)) {
-            if (restarted) rethrow;
-            restarted = true;
-            storageLogger.fine('Resumable upload $id expired, starting over');
-            await _registry._remove(id);
-            _record = null;
-            _setBytesUploaded(0);
-            step = _Step.create;
-            continue;
-          }
-          if (!_isRetryable(error, step)) rethrow;
-          final elapsed = (failing ??= Stopwatch()..start()).elapsed;
-          final delays = _registry.options.retryDelays;
-          if (retries >= delays.length ||
-              elapsed + delays[retries] > _registry.options.retryTimeout) {
+      Future<_RequestOutcome> sendWithRetries() async {
+        final startedWithChunk = step == _Step.append;
+        while (_isCurrent(generation)) {
+          final abort = _abort = Completer<void>();
+          try {
+            switch (step) {
+              case _Step.create:
+                if (await _create(abort.future)) return _RequestOutcome.runOver;
+                step = _Step.append;
+                return _RequestOutcome.nextRequest;
+              case _Step.resync:
+                if (await _resync(abort.future)) return _RequestOutcome.runOver;
+                step = _Step.append;
+                if (!startedWithChunk) return _RequestOutcome.nextRequest;
+                continue;
+              case _Step.append:
+                if (await _append(abort.future)) return _RequestOutcome.runOver;
+                retries = 0;
+                restarted = false;
+                failing = null;
+                return _RequestOutcome.nextRequest;
+            }
+          } on http.RequestAbortedException {
+            if (!_isCurrent(generation)) return _RequestOutcome.runOver;
             rethrow;
+          } on Exception catch (error) {
+            if (step != _Step.create && _isGone(error)) {
+              if (restarted) rethrow;
+              restarted = true;
+              storageLogger.fine('Resumable upload $id expired, starting over');
+              await _registry._remove(id);
+              _record = null;
+              _setBytesUploaded(0);
+              step = _Step.create;
+              return _RequestOutcome.nextRequest;
+            }
+            if (!_isRetryable(error, step)) rethrow;
+            final elapsed = (failing ??= Stopwatch()..start()).elapsed;
+            final delays = _registry.options.retryDelays;
+            if (retries >= delays.length ||
+                elapsed + delays[retries] > _registry.options.retryTimeout) {
+              rethrow;
+            }
+            final delay = delays[retries++];
+            storageLogger.fine(
+              'Retrying resumable upload $id in $delay after: '
+              '${error.runtimeType}',
+            );
+            await Future.any([Future<void>.delayed(delay), abort.future]);
+            if (step != _Step.create) step = _Step.resync;
           }
-          final delay = delays[retries++];
-          storageLogger.fine(
-            'Retrying resumable upload $id in $delay after: '
-            '${error.runtimeType}',
-          );
-          await Future.any([Future<void>.delayed(delay), abort.future]);
-          if (step != _Step.create) step = _Step.resync;
         }
+        return _RequestOutcome.runOver;
+      }
+
+      var outcome = _RequestOutcome.nextRequest;
+      while (outcome == _RequestOutcome.nextRequest && _isCurrent(generation)) {
+        outcome = await TraceScope.run(sendWithRetries);
       }
     } on Object catch (error, stackTrace) {
       if (!_isCurrent(generation)) return;
@@ -935,6 +952,7 @@ class ResumableUpload {
       statusCode: exception.statusCode,
       errorCode: errorCode,
       requestId: exception.requestId,
+      traceId: exception.traceId,
       headers: exception.headers,
       body: exception.body,
     );
@@ -984,6 +1002,7 @@ class ResumableUpload {
       throw StorageException(
         'Storage created the resumable upload without a Location header',
         requestId: response.headers.requestId,
+        traceId: response.request?.headers.traceId,
       );
     }
     var uploadUrl = endpoint.resolve(location);
@@ -1039,6 +1058,7 @@ class ResumableUpload {
         'Storage received every byte of resumable upload $id but did not '
         'store the object',
         requestId: response.headers.requestId,
+        traceId: response.request?.headers.traceId,
       );
     }
     await _complete(response);
@@ -1084,6 +1104,7 @@ class ResumableUpload {
         'Storage received every byte of resumable upload $id but did not '
         'confirm it as complete',
         requestId: response.headers.requestId,
+        traceId: response.request?.headers.traceId,
       );
     }
     return false;
@@ -1101,6 +1122,7 @@ class ResumableUpload {
       throw StorageException(
         'Storage answered resumable upload $id without an Upload-Offset',
         requestId: response.headers.requestId,
+        traceId: response.request?.headers.traceId,
       );
     }
     return offset;
