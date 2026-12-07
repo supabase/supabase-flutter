@@ -1,3 +1,7 @@
+## 2.1.2
+
+ - **FIX**(yet_another_json_isolate): exit the JSON isolate when the isolate that created it exits ([#2305](https://github.com/supabase/supabase-flutter/issues/2305)). ([bea2919c](https://github.com/supabase/supabase-flutter/commit/bea2919c8a6e99bd09c43e1859d7bf3be62721b1))
+
 ## 2.1.1
 
  - **FIX**: raise min Dart SDK to 3.4.0 across all packages ([#1409](https://github.com/supabase/supabase-flutter/issues/1409)). ([311f883f](https://github.com/supabase/supabase-flutter/commit/311f883f73406b60a0e95ea05e3444a4bab80c5a))

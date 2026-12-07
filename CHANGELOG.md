@@ -3,6 +3,43 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## 2026-12-07
+
+### Changes
+
+---
+
+Packages with breaking changes:
+
+ - There are no breaking changes in this release.
+
+Packages with other changes:
+
+ - [`supabase` - `v2.16.6`](#supabase---v2166)
+ - [`yet_another_json_isolate` - `v2.1.2`](#yet_another_json_isolate---v212)
+ - [`supabase_flutter` - `v2.18.4`](#supabase_flutter---v2184)
+ - [`functions_client` - `v2.7.2`](#functions_client---v272)
+ - [`postgrest` - `v2.9.2`](#postgrest---v292)
+
+Packages with dependency updates only:
+
+> Packages listed below depend on other packages in this workspace that have had changes. Their versions have been incremented to bump the minimum dependency versions of the packages they depend upon in this project.
+
+ - `supabase_flutter` - `v2.18.4`
+ - `functions_client` - `v2.7.2`
+ - `postgrest` - `v2.9.2`
+
+---
+
+#### `supabase` - `v2.16.6`
+
+ - **FIX**(supabase): apply PostgrestClientOptions retry and timeout settings to from() ([#2306](https://github.com/supabase/supabase-flutter/issues/2306)). ([68624c8b](https://github.com/supabase/supabase-flutter/commit/68624c8bd08f48b1b6c864dedf79be67a5050690))
+
+#### `yet_another_json_isolate` - `v2.1.2`
+
+ - **FIX**(yet_another_json_isolate): exit the JSON isolate when the isolate that created it exits ([#2305](https://github.com/supabase/supabase-flutter/issues/2305)). ([bea2919c](https://github.com/supabase/supabase-flutter/commit/bea2919c8a6e99bd09c43e1859d7bf3be62721b1))
+
+
 ## 2026-10-12
 
 ### Changes
