@@ -1713,18 +1713,16 @@ class AuthClient {
   ///
   /// Without a session, [SignOutScope.local] and [SignOutScope.global] clear
   /// what is left on this device, such as the pending PKCE verifiers, and emit
-  /// no event. [SignOutScope.others] throws an [AuthSessionMissingException].
+  /// [AuthChangeEvent.signedOut], so the app can rely on the event to show its
+  /// signed out state. [SignOutScope.others] throws an
+  /// [AuthSessionMissingException].
   Future<void> signOut({SignOutScope scope = SignOutScope.local}) async {
     authLogger.fine('Signing out user with scope: ${scope.name}');
 
     if (scope == SignOutScope.local) {
       final session = _currentSession;
-      if (session == null) {
-        await _clearSignedOutState();
-        return;
-      }
       await _signOutLocally(SignOutReason.userInitiated);
-      await _revokeRemovedSession(session);
+      if (session != null) await _revokeRemovedSession(session);
       return;
     }
 
@@ -1734,7 +1732,7 @@ class AuthClient {
     }
     if (session == null) {
       if (scope == SignOutScope.others) throw AuthSessionMissingException();
-      await _clearSignedOutState();
+      await _signOutLocally(SignOutReason.userInitiated);
       return;
     }
     await _revokeSessions(session, scope);
@@ -1770,7 +1768,7 @@ class AuthClient {
       }
       refreshed = await _refreshAccessToken(refreshToken);
     } on AuthException catch (error) {
-      if (_isTransientRefreshFailure(error)) {
+      if (_isTransientSignOutRefreshFailure(error)) {
         // The server rejects an expired access token, so the sessions could
         // not be revoked with it.
         if (session.isExpiredWithoutMargin) rethrow;
@@ -1847,13 +1845,6 @@ class AuthClient {
   Future<void> _signOutLocally(SignOutReason reason) async {
     _removeSession();
     notifyAllSubscribers(AuthChangeEvent.signedOut, signOutReason: reason);
-    await _removePkceVerifiers();
-  }
-
-  /// Clears what a signed out device can still hold, such as a sign-in in
-  /// flight and the pending PKCE verifiers, without emitting an event.
-  Future<void> _clearSignedOutState() async {
-    _removeSession();
     await _removePkceVerifiers();
   }
 
@@ -2272,6 +2263,19 @@ class AuthClient {
     ),
     _ => false,
   };
+
+  /// Whether the refresh before a sign-out may get past [error], so the
+  /// session is kept.
+  ///
+  /// Unlike [_isTransientRefreshFailure], any client error from the auth
+  /// service other than a rate limit rejects the refresh token, so sign-out
+  /// does not keep a session the user asked to end.
+  static bool _isTransientSignOutRefreshFailure(Object error) =>
+      switch (error) {
+        AuthRetryableException() || AuthUnknownException() => true,
+        AuthApiException(:final statusCode) => statusCode == 429,
+        _ => false,
+      };
 
   /// Generates a new JWT.
   /// [refreshToken] A valid refresh token that was returned on login.

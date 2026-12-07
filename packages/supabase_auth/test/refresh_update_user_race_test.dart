@@ -17,6 +17,7 @@ void main() {
   late String rotatedAccessToken;
   late Map<String, dynamic> refreshedUser;
   late String? refreshErrorCode;
+  late int refreshErrorStatusCode;
   late List<AuthChangeEvent> events;
 
   setUp(() {
@@ -24,6 +25,7 @@ void main() {
     releaseUpdate = Completer<void>()..complete();
     refreshedUser = testUserJson();
     refreshErrorCode = null;
+    refreshErrorStatusCode = 400;
     rotatedAccessToken = unsignedTestJwt({
       'sub': testUserId,
       'role': 'authenticated',
@@ -39,7 +41,7 @@ void main() {
           if (refreshErrorCode case final code?) {
             return jsonResponse(
               {'code': code, 'msg': 'Refresh failed'},
-              statusCode: 400,
+              statusCode: refreshErrorStatusCode,
               headers: {'x-sb-api-version': '2024-01-01'},
             );
           }
@@ -269,7 +271,8 @@ void main() {
 
     test('global still signs out on this device when the refresh fails '
         'after an overlapping updateUser', () async {
-      refreshErrorCode = 'unexpected_failure';
+      refreshErrorCode = 'over_request_rate_limit';
+      refreshErrorStatusCode = 429;
       await withClock(
         Clock(() => now),
         () => overlapUpdateUser(
