@@ -566,8 +566,7 @@ explicitly:
   the refresh token
 - [Enrolling a phone factor without a phone throws `AuthApiException`](#enrolling-a-phone-factor-without-a-phone-throws-authapiexception),
   so a catch of `ArgumentError` around `mfa.enroll` no longer matches
-- [`signOut()` without a session emits no event](#signout-without-a-session-emits-no-event), and
-  throws for `SignOutScope.others`
+- [`signOut()` with `SignOutScope.others` throws without a session](#signout-with-signoutscopeothers-throws-without-a-session)
 - [An expired session is kept when `autoRefreshToken` is off](#an-expired-session-is-kept-when-autorefreshtoken-is-off),
   so a non-null `currentSession` is no longer guaranteed to be valid
 - [Session expiry follows the time the device received the session](#session-expiry-follows-the-time-the-device-received-the-session),
@@ -1429,19 +1428,11 @@ server until it expires, so catch it where an unawaited `signOut()` would otherw
 unhandled error. Where you sign out globally, handle the exception, for example by offering a retry
 or falling back to a local sign-out.
 
-#### `signOut()` without a session emits no event
+#### `signOut()` with `SignOutScope.others` throws without a session
 
-With no session on the device, `signOut()` used to emit `AuthSignedOut` for every scope but
-`SignOutScope.others`, which returned without doing anything.
-
-- With `SignOutScope.local` and `SignOutScope.global`, `signOut()` clears what is left on the
-  device, such as pending PKCE verifiers, and returns without emitting `AuthSignedOut`, since no
-  session was removed.
-- With `SignOutScope.others`, `signOut()` throws an `AuthSessionMissingException`, since there is
-  no session to revoke the other sessions with.
-
-If a listener on `onAuthStateChange` resets your UI on `AuthSignedOut`, and you call `signOut()`
-when there may be no session, reset the UI where you call `signOut()` as well.
+With no session on the device, `signOut(scope: SignOutScope.others)` used to return without doing
+anything. It now throws an `AuthSessionMissingException`, since there is no session to revoke the
+other sessions with.
 
 #### `FlutterWebAuth2OAuthLauncher` reports cancel and exchange failures without throwing
 

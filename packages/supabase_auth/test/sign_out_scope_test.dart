@@ -70,13 +70,13 @@ void main() {
     events.clear();
   }
 
-  void stubRateLimitedRefresh() {
+  void stubRateLimitedRefresh({int statusCode = 429}) {
     httpClient.stub(
       {'code': 'over_request_rate_limit', 'msg': 'Too many requests'},
       method: HttpMethod.post,
       path: '/auth/v1/token',
       query: {'grant_type': 'refresh_token'},
-      statusCode: 429,
+      statusCode: statusCode,
     );
   }
 
@@ -103,14 +103,13 @@ void main() {
     );
   }
 
-  Matcher throwsSessionsNotRevoked(SignOutScope scope) => throwsA(
+  Matcher throwsSessionsNotRevoked(
+    SignOutScope scope, {
+    String errorCode = 'refresh_token_not_found',
+  }) => throwsA(
     isA<AuthSessionsNotRevokedException>()
         .having((error) => error.scope, 'scope', scope)
-        .having(
-          (error) => error.cause.errorCode,
-          'cause.errorCode',
-          'refresh_token_not_found',
-        ),
+        .having((error) => error.cause.errorCode, 'cause.errorCode', errorCode),
   );
 
   void stubLogoutAnswer(int statusCode, String? errorCode) {
@@ -463,6 +462,7 @@ void main() {
       ];
       await pumpEventQueue();
       events.clear();
+      signOutReasons.clear();
     });
 
     Future<void> expectVerifiersRemoved() async {
@@ -473,11 +473,12 @@ void main() {
     }
 
     for (final scope in [SignOutScope.local, SignOutScope.global]) {
-      test('${scope.name} succeeds without emitting an event', () async {
+      test('${scope.name} succeeds and emits a sign-out', () async {
         await client.signOut(scope: scope);
         await pumpEventQueue();
 
-        expect(events, isEmpty);
+        expect(events, [AuthChangeEvent.signedOut]);
+        expect(signOutReasons, [SignOutReason.userInitiated]);
         expect(httpClient.requests, isEmpty);
         await expectVerifiersRemoved();
       });
@@ -555,25 +556,27 @@ void main() {
       expect(client.currentSession, isNull);
     });
 
-    test(
-      'throws and keeps an expired session that cannot be refreshed',
-      () async {
-        await restoreExpiredSession();
-        final session = client.currentSession;
-        stubRateLimitedRefresh();
-        stubExpiredTokenRejected();
+    for (final statusCode in [302, 429]) {
+      test(
+        'throws and keeps an expired session whose refresh got a $statusCode',
+        () async {
+          await restoreExpiredSession();
+          final session = client.currentSession;
+          stubRateLimitedRefresh(statusCode: statusCode);
+          stubExpiredTokenRejected();
 
-        await expectLater(
-          () => client.signOut(scope: SignOutScope.global),
-          throwsA(isA<AuthApiException>()),
-        );
-        await pumpEventQueue();
+          await expectLater(
+            () => client.signOut(scope: SignOutScope.global),
+            throwsA(isA<AuthApiException>()),
+          );
+          await pumpEventQueue();
 
-        expect(client.currentSession, session);
-        expect(events, isEmpty);
-        expect(httpClient.requestsTo('/auth/v1/logout'), isEmpty);
-      },
-    );
+          expect(client.currentSession, session);
+          expect(events, isEmpty);
+          expect(httpClient.requestsTo('/auth/v1/logout'), isEmpty);
+        },
+      );
+    }
 
     for (final statusCode in [401, 403, 404]) {
       test('throws on a $statusCode without an error code', () async {
@@ -707,6 +710,27 @@ void main() {
 
         expect(client.currentSession, isNull);
         expect(events, [AuthChangeEvent.signedOut]);
+        expect(signOutReasons, [SignOutReason.userInitiated]);
+        expect(httpClient.requestsTo('/auth/v1/logout'), isEmpty);
+      },
+    );
+
+    test(
+      'signs out and throws when the refresh got an unknown client error',
+      () async {
+        await restoreExpiredSession();
+        stubRejectedRefresh('unknown_code');
+
+        await expectLater(
+          () => client.signOut(scope: SignOutScope.global),
+          throwsSessionsNotRevoked(
+            SignOutScope.global,
+            errorCode: 'unknown_code',
+          ),
+        );
+        await pumpEventQueue();
+
+        expect(client.currentSession, isNull);
         expect(signOutReasons, [SignOutReason.userInitiated]);
         expect(httpClient.requestsTo('/auth/v1/logout'), isEmpty);
       },
@@ -861,6 +885,28 @@ void main() {
 
         expect(client.currentSession, isNull);
         expect(events, [AuthChangeEvent.signedOut]);
+        expect(signOutReasons, [SignOutReason.sessionExpired]);
+        expect(httpClient.requestsTo('/auth/v1/logout'), isEmpty);
+      },
+    );
+
+    test(
+      'signs out as expired and throws when the refresh got an unknown '
+      'client error',
+      () async {
+        await restoreExpiredSession();
+        stubRejectedRefresh('unknown_code');
+
+        await expectLater(
+          () => client.signOut(scope: SignOutScope.others),
+          throwsSessionsNotRevoked(
+            SignOutScope.others,
+            errorCode: 'unknown_code',
+          ),
+        );
+        await pumpEventQueue();
+
+        expect(client.currentSession, isNull);
         expect(signOutReasons, [SignOutReason.sessionExpired]);
         expect(httpClient.requestsTo('/auth/v1/logout'), isEmpty);
       },

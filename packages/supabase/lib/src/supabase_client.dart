@@ -257,6 +257,10 @@ class SupabaseClient {
   @experimental
   final List<SupabaseClientInterceptor> interceptors;
   StreamSubscription<AuthState>? _authStateSubscription;
+
+  /// Whether the last auth event left a session, so a sign-out without one,
+  /// which removes no user, keeps the channels and resumable uploads.
+  bool _hasSession = false;
   final AsyncJsonCodec _jsonCodec;
   final bool _ownsJsonCodec;
 
@@ -607,10 +611,14 @@ class SupabaseClient {
   }
 
   void _listenForAuthEvents() {
+    _hasSession = auth.currentSession != null;
     // ignore: invalid_use_of_internal_member
     _authStateSubscription = auth.onAuthStateChangeSync.listen(
       (data) {
+        final hadSession = _hasSession;
+        _hasSession = data.session != null;
         if (data.event == AuthChangeEvent.signedOut) {
+          if (!hadSession) return;
           _forgetSignedOutUser();
         }
         unawaited(
