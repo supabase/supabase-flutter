@@ -26,9 +26,9 @@ class PendingPKCEFlow {
   /// Which kind of redirect completes the flow, deciding the event it emits.
   final AuthRedirectType purpose;
 
-  /// When the flow started, `null` for a record written before start times
-  /// were stored.
-  final DateTime? startedAt;
+  /// When the flow started, or when it was first read for a record written
+  /// before start times were stored.
+  final DateTime startedAt;
 
   final String _prefix;
 
@@ -36,11 +36,8 @@ class PendingPKCEFlow {
   /// used before slots existed.
   final String? _flowId;
 
-  bool get _isExpired {
-    final startedAt = this.startedAt;
-    return startedAt != null &&
-        !clock.now().isBefore(startedAt.add(AuthConstants.pkceFlowLifetime));
-  }
+  bool get _isExpired =>
+      !clock.now().isBefore(startedAt.add(AuthConstants.pkceFlowLifetime));
 }
 
 /// Stores PKCE code verifiers in a separate slot per flow, so several flows can
@@ -139,12 +136,10 @@ class PKCEVerifierStore {
     }
 
     return _serialize(() async {
-      final record = jsonEncode({
-        'verifier': verifier,
-        'purpose': purpose.snakeCase,
-        'started_at': clock.now().toUtc().toIso8601String(),
-      });
-      await _storage.setItem(_slotKeyOf(storageKey, flowId), record);
+      await _storage.setItem(
+        _slotKeyOf(storageKey, flowId),
+        _encodeRecord(verifier, purpose, clock.now()),
+      );
 
       final indexKey = _indexKeyOf(storageKey);
       final index = await _readIndex(indexKey);
@@ -256,6 +251,9 @@ class PKCEVerifierStore {
   /// Reads the flow in the slot [flowId] under [prefix], or under the key used
   /// before slots existed when [flowId] is `null`, removing it when it
   /// expired.
+  ///
+  /// A record written before start times were stored is given the time it is
+  /// first read as its start, so it expires like any other.
   Future<PendingPKCEFlow?> _readFlow(String prefix, {String? flowId}) async {
     final key = flowId == null
         ? _mirrorKey(prefix)
@@ -264,10 +262,18 @@ class PKCEVerifierStore {
     if (record == null) {
       return null;
     }
+    var startedAt = record.startedAt;
+    if (startedAt == null) {
+      startedAt = clock.now();
+      await _storage.setItem(
+        key,
+        _encodeRecord(record.verifier, record.purpose, startedAt),
+      );
+    }
     final flow = PendingPKCEFlow._(
       verifier: record.verifier,
       purpose: record.purpose,
-      startedAt: record.startedAt,
+      startedAt: startedAt,
       prefix: prefix,
       flowId: flowId,
     );
@@ -291,6 +297,16 @@ class PKCEVerifierStore {
       await _storage.setItem(indexKey, jsonEncode(index));
     }
   }
+
+  static String _encodeRecord(
+    String verifier,
+    AuthRedirectType purpose,
+    DateTime startedAt,
+  ) => jsonEncode({
+    'verifier': verifier,
+    'purpose': purpose.snakeCase,
+    'started_at': startedAt.toUtc().toIso8601String(),
+  });
 
   /// The purposes of the names an earlier version stored after the verifier:
   /// the purpose itself, or before that the name of the event.

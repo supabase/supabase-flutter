@@ -200,17 +200,35 @@ void main() {
 
         final flows = await store.pending();
 
-        expect(
-          flows.map((flow) => (flow.verifier, flow.purpose, flow.startedAt)),
-          [
-            ('verifier-sign-in', AuthRedirectType.signIn, null),
-            ('verifier-link', AuthRedirectType.linkIdentity, null),
-            ('verifier-change', AuthRedirectType.emailChange, null),
-            ('verifier-recovery', AuthRedirectType.passwordRecovery, null),
-          ],
-        );
+        expect(flows.map((flow) => (flow.verifier, flow.purpose)), [
+          ('verifier-sign-in', AuthRedirectType.signIn),
+          ('verifier-link', AuthRedirectType.linkIdentity),
+          ('verifier-change', AuthRedirectType.emailChange),
+          ('verifier-recovery', AuthRedirectType.passwordRecovery),
+        ]);
       },
     );
+
+    test('expires a record written by an earlier version an hour after it '
+        'was first read', () async {
+      final firstRead = DateTime.utc(2026, 12, 7, 12);
+      await storage.setItem(indexKey, '["flow-one"]');
+      await storage.setItem(slotKey('flow-one'), 'verifier-one');
+      await storage.setItem(legacyKey, 'verifier-mirrored');
+
+      final flows = await withClock(Clock.fixed(firstRead), store.pending);
+      expect(flows.map((flow) => flow.startedAt), [firstRead, firstRead]);
+
+      expect(
+        await withClock(
+          Clock.fixed(firstRead.add(AuthConstants.pkceFlowLifetime)),
+          store.pending,
+        ),
+        isEmpty,
+      );
+      expect(await storage.getItem(slotKey('flow-one')), isNull);
+      expect(await storage.getItem(legacyKey), isNull);
+    });
 
     test('removes a flow once it expired', () async {
       final startedAt = DateTime.utc(2026, 12, 7, 12);

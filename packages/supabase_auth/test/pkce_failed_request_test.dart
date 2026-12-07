@@ -230,7 +230,7 @@ void main() {
       final verifier = await store.newestVerifier();
       expect(verifier, isNotNull);
       expect(
-        generatePKCEChallenge(verifier!.split('/').first),
+        generatePKCEChallenge(verifier!),
         httpClient
             .requestsTo(path, method: method)
             .single
