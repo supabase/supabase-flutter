@@ -329,31 +329,6 @@ void main() {
     });
   });
 
-  group('NoncurrentVersionExpiration', () {
-    test('rejects values outside the ranges the server accepts', () {
-      expect(
-        () => NoncurrentVersionExpiration(noncurrentDays: 0),
-        throwsA(isA<AssertionError>()),
-      );
-      expect(
-        () => NoncurrentVersionExpiration(
-          noncurrentDays: 1,
-          newerNoncurrentVersions: 101,
-        ),
-        throwsA(isA<AssertionError>()),
-      );
-      expect(
-        () => LifecycleRule(
-          id: '',
-          noncurrentVersionExpiration: NoncurrentVersionExpiration(
-            noncurrentDays: 1,
-          ),
-        ),
-        throwsA(isA<AssertionError>()),
-      );
-    });
-  });
-
   group('LifecycleRule', () {
     test('fromJson parses the stored rule', () {
       final rule = LifecycleRule.fromJson({

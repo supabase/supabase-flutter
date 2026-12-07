@@ -115,12 +115,7 @@ class NoncurrentVersionExpiration {
   const NoncurrentVersionExpiration({
     required this.noncurrentDays,
     this.newerNoncurrentVersions,
-  }) : assert(noncurrentDays >= 1, 'noncurrentDays must be at least 1'),
-       assert(
-         newerNoncurrentVersions == null ||
-             (newerNoncurrentVersions >= 1 && newerNoncurrentVersions <= 100),
-         'newerNoncurrentVersions must be between 1 and 100',
-       );
+  });
 
   factory NoncurrentVersionExpiration.fromJson(Map<String, dynamic> json) {
     return NoncurrentVersionExpiration(
@@ -157,10 +152,7 @@ class LifecycleRule {
     required this.noncurrentVersionExpiration,
     this.id,
     this.status = LifecycleRuleStatus.enabled,
-  }) : assert(
-         id == null || (id.length >= 1 && id.length <= 255),
-         'id must be between 1 and 255 characters',
-       );
+  });
 
   factory LifecycleRule.fromJson(Map<String, dynamic> json) {
     return LifecycleRule(

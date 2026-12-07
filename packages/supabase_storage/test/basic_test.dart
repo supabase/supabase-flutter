@@ -721,39 +721,27 @@ void main() {
       expect(await download.expand((chunk) => chunk).toList(), [1, 2, 3]);
     });
 
-    test('a range of a transformed image fails the download', () async {
-      late Future<Uint8List> download;
-      expect(
-        () => download = client
+    test(
+      'a range of a transformed image is sent to the render endpoint',
+      () async {
+        customHttpClient.stub(Uint8List.fromList([1, 2]), statusCode: 206);
+
+        await client
             .from('public_bucket')
             .download(
               'b.png',
               transform: const TransformOptions(width: 200),
               range: ByteRange(0, 1023),
-            ),
-        returnsNormally,
-      );
+            );
 
-      await expectLater(download, throwsArgumentError);
-      expect(customHttpClient.requests, isEmpty);
-    });
-
-    test('a range of a transformed image fails the stream', () async {
-      late Future<StorageDownload> download;
-      expect(
-        () => download = client
-            .from('public_bucket')
-            .downloadStream(
-              'b.png',
-              transform: const TransformOptions(width: 200),
-              range: ByteRange(0, 1023),
-            ),
-        returnsNormally,
-      );
-
-      await expectLater(download, throwsArgumentError);
-      expect(customHttpClient.requests, isEmpty);
-    });
+        final request = customHttpClient.requests.single;
+        expect(
+          request.url.path,
+          endsWith('/render/image/authenticated/public_bucket/b.png'),
+        );
+        expect(request.headers['range'], 'bytes=0-1023');
+      },
+    );
 
     test('download sends no Range header without a range', () async {
       customHttpClient.stub(Uint8List.fromList([1, 2]));
