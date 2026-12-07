@@ -887,14 +887,22 @@ By default a link is an auth callback when its query or fragment holds `error`,
 app. If your app uses those parameters in links of its own, such as
 `myapp://invite?code=X`, pass `detectSessionInUriPredicate`, for example to
 tell the auth callbacks apart by the redirect URL they arrive on. On the web
-the predicate receives the URL of the page, so check only its parameters there,
-such as the `sb` marker:
+the predicate receives the URL of the page, so check its auth parameters there,
+leaving out any your app uses itself. The `sb` marker also catches the first
+link of an email change, which carries a `message`:
 
 ```dart file
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-const _authParameters = {'code', 'error_description', 'sb'};
+const _authParameters = {
+  'code',
+  'access_token',
+  'error',
+  'error_code',
+  'error_description',
+  'sb',
+};
 
 bool _isAuthCallback(Uri uri) {
   if (!kIsWeb) return uri.host == 'login-callback';
