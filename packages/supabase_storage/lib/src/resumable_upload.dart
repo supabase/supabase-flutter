@@ -816,7 +816,7 @@ class ResumableUpload {
         _emit();
       }
       Future<_RequestOutcome> sendWithRetries() async {
-        var retrying = false;
+        final startedWithChunk = step == _Step.append;
         while (_isCurrent(generation)) {
           final abort = _abort = Completer<void>();
           try {
@@ -828,7 +828,7 @@ class ResumableUpload {
               case _Step.resync:
                 if (await _resync(abort.future)) return _RequestOutcome.runOver;
                 step = _Step.append;
-                if (!retrying) return _RequestOutcome.nextRequest;
+                if (!startedWithChunk) return _RequestOutcome.nextRequest;
                 continue;
               case _Step.append:
                 if (await _append(abort.future)) return _RequestOutcome.runOver;
@@ -864,7 +864,6 @@ class ResumableUpload {
               '${error.runtimeType}',
             );
             await Future.any([Future<void>.delayed(delay), abort.future]);
-            retrying = true;
             if (step != _Step.create) step = _Step.resync;
           }
         }

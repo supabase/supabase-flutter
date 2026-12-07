@@ -372,6 +372,40 @@ void main() {
     expect(thirdChunk, isNot(same(secondChunk)));
   });
 
+  test(
+    'sends the first chunk after a retried resync in a scope of its own',
+    () async {
+      httpClient.stubError(
+        ClientException('Offline'),
+        method: HttpMethod.patch,
+        times: 3,
+      );
+      final upload = storage
+          .from('videos')
+          .resumableUploadBinary('clip.mp4', data);
+      await expectLater(
+        upload.done,
+        throwsA(isA<StorageTransportException>()),
+      );
+      server.traceScopes.clear();
+      httpClient.stubHandler(
+        (_) {
+          server.traceScopes.add(TraceScope.current);
+          return Response('Service Unavailable', 503);
+        },
+        method: HttpMethod.head,
+        times: 1,
+      );
+
+      await (await storage.resumeUploadBinary(upload.id, data)).done;
+
+      final [failedResync, resync, firstChunk, ...] = server.traceScopes;
+      expect(failedResync, isNotNull);
+      expect(resync, same(failedResync));
+      expect(firstChunk, isNot(same(resync)));
+    },
+  );
+
   test('keeps the record once the retries run out, to resume later', () async {
     httpClient.stubError(
       ClientException('Offline'),
