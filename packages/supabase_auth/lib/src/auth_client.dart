@@ -593,7 +593,8 @@ class AuthClient {
   ///
   /// [data] sets [User.userMetadata] without an extra call to [updateUser]
   ///
-  /// [channel] Messaging channel to use (e.g. whatsapp or sms)
+  /// [channel] Messaging channel to use (e.g. whatsapp or sms). When it is
+  /// left out, Auth sends an SMS.
   Future<AuthResponse> signUp({
     String? email,
     String? phone,
@@ -601,7 +602,7 @@ class AuthClient {
     String? emailRedirectTo,
     Map<String, dynamic>? data,
     String? captchaToken,
-    OtpChannel channel = OtpChannel.sms,
+    OtpChannel? channel,
   }) async {
     assert(
       (email != null && phone == null) || (email == null && phone != null),
@@ -642,7 +643,7 @@ class AuthClient {
         'password': password,
         'data': data,
         'gotrue_meta_security': {'captcha_token': captchaToken},
-        'channel': channel.name,
+        'channel': ?channel?.name,
       };
       final fetchOptions = AuthRequestOptions(headers: _headers, body: body);
       response = await _fetch.requestObject(
@@ -769,6 +770,10 @@ class AuthClient {
   /// of trying another flow's verifier: a mismatched verifier would spend the
   /// single-use [authCode]. Without a [flowId] the verifier of the most
   /// recently started flow is used, as it always was.
+  ///
+  /// When the server reports that the flow of a [flowId] expired or that its
+  /// verifier does not match, that flow's verifier is removed. Any other
+  /// failure keeps it so the exchange can be retried.
   Future<AuthSessionUrlResponse> exchangeCodeForSession(
     String authCode, {
     String? flowId,
@@ -815,15 +820,23 @@ class AuthClient {
         ? AuthRedirectType.emailChange
         : AuthRedirectType.signIn;
 
-    final response = await _fetch.requestWithResponse(
-      '$_url/token',
-      HttpMethod.post,
-      options: AuthRequestOptions(
-        headers: _headers,
-        body: {'auth_code': authCode, 'code_verifier': codeVerifier},
-        query: {'grant_type': 'pkce'},
-      ),
-    );
+    final ({dynamic body, Response response, DateTime sentAt}) response;
+    try {
+      response = await _fetch.requestWithResponse(
+        '$_url/token',
+        HttpMethod.post,
+        options: AuthRequestOptions(
+          headers: _headers,
+          body: {'auth_code': authCode, 'code_verifier': codeVerifier},
+          query: {'grant_type': 'pkce'},
+        ),
+      );
+    } on AuthApiException catch (error) {
+      if (requestedFlowId != null && _rejectsFlow(error)) {
+        await _discardPKCEFlow(requestedFlowId);
+      }
+      rethrow;
+    }
 
     await pkceVerifierStore.remove(flowId: requestedFlowId);
 
@@ -909,6 +922,12 @@ class AuthClient {
       );
     }
   }
+
+  /// Whether [error] shows that the server matched the auth code to a flow
+  /// that can no longer complete.
+  static bool _rejectsFlow(AuthApiException error) =>
+      error.errorCode == ErrorCode.flowStateExpired.code ||
+      error.errorCode == ErrorCode.badCodeVerifier.code;
 
   /// Stores [session] from a [redirectType] link and emits its event.
   ///
@@ -1093,7 +1112,8 @@ class AuthClient {
   /// [captchaToken] Verification token received when the user completes the
   /// captcha on the site.
   ///
-  /// [channel] Messaging channel to use (e.g. whatsapp or sms)
+  /// [channel] Messaging channel to use (e.g. whatsapp or sms). When it is
+  /// left out, Auth sends an SMS.
   ///
   /// For phone sign-ins the returned [SignInWithOtpResponse.messageId] holds
   /// the id of the message the SMS provider sent.
@@ -1104,7 +1124,7 @@ class AuthClient {
     bool? shouldCreateUser,
     Map<String, dynamic>? data,
     String? captchaToken,
-    OtpChannel channel = OtpChannel.sms,
+    OtpChannel? channel,
   }) async {
     if (email != null) {
       final pkceFlow = await _startPKCEFlow();
@@ -1138,7 +1158,7 @@ class AuthClient {
         'data': data ?? {},
         'create_user': shouldCreateUser ?? true,
         'gotrue_meta_security': {'captcha_token': captchaToken},
-        'channel': channel.name,
+        'channel': ?channel?.name,
       };
       final fetchOptions = AuthRequestOptions(headers: _headers, body: body);
 

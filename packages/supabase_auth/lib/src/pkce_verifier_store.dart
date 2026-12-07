@@ -212,7 +212,8 @@ class PKCEVerifierStore {
   }
 
   /// Drops the verifier of [flowId], a flow that no redirect will complete,
-  /// because its request failed or already returned a session.
+  /// because its request failed, already returned a session, or its exchange
+  /// was rejected. Slots under the prefix used before are dropped too.
   ///
   /// When the flow is the one mirrored under the legacy key, the mirror goes
   /// back to the most recently started flow that is still pending, so an
@@ -221,23 +222,31 @@ class PKCEVerifierStore {
       _serialize(() => _discard(flowId: flowId));
 
   Future<void> _discard({required String flowId}) async {
-    final slotKey = _slotKey(flowId);
+    for (final prefix in _prefixes) {
+      await _discardUnder(prefix, flowId: flowId);
+    }
+  }
+
+  Future<void> _discardUnder(String prefix, {required String flowId}) async {
+    final slotKey = _slotKeyOf(prefix, flowId);
     final verifier = await _storage.getItem(slotKey);
     await _storage.removeItem(slotKey);
-    final index = await _readIndex(_indexKey);
+    final indexKey = _indexKeyOf(prefix);
+    final index = await _readIndex(indexKey);
     final remaining = index.where((id) => id != flowId).toList();
-    await _writeIndex(_indexKey, index, remaining);
+    await _writeIndex(indexKey, index, remaining);
 
-    if (verifier == null || verifier != await _storage.getItem(_legacyKey)) {
+    final mirrorKey = _mirrorKey(prefix);
+    if (verifier == null || verifier != await _storage.getItem(mirrorKey)) {
       return;
     }
     final previous = remaining.isEmpty
         ? null
-        : await _storage.getItem(_slotKey(remaining.last));
+        : await _storage.getItem(_slotKeyOf(prefix, remaining.last));
     if (previous == null) {
-      await _storage.removeItem(_legacyKey);
+      await _storage.removeItem(mirrorKey);
     } else {
-      await _storage.setItem(_legacyKey, previous);
+      await _storage.setItem(mirrorKey, previous);
     }
   }
 

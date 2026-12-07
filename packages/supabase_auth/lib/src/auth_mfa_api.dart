@@ -65,28 +65,18 @@ class AuthMFAApi {
     String? friendlyName,
     String? phone,
   }) async {
-    final body = <String, dynamic>{
-      'friendly_name': friendlyName,
-      'factor_type': factorType.snakeCase,
-    };
-
-    if (factorType == FactorType.totp) {
-      if (issuer != null) {
-        body['issuer'] = issuer;
-      }
-    } else if (factorType == FactorType.phone) {
-      if (phone == null) {
-        throw ArgumentError(
-          'Invalid arguments, expected a phone for the phone factor type.',
-        );
-      }
-      body['phone'] = phone;
-    } else {
+    if (factorType != FactorType.totp && factorType != FactorType.phone) {
       throw ArgumentError(
         'Invalid arguments, unsupported factor type for enroll: '
         '${factorType.name}.',
       );
     }
+    final body = {
+      'friendly_name': ?friendlyName,
+      'factor_type': factorType.snakeCase,
+      if (factorType == FactorType.totp) 'issuer': ?issuer,
+      if (factorType == FactorType.phone) 'phone': ?phone,
+    };
 
     final json = await _fetch.requestObject(
       '${_client._url}/factors',

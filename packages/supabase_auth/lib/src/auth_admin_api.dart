@@ -140,16 +140,16 @@ class AuthAdminApi {
   ///  [id] is the user id of the user you want to remove.
   ///
   /// When [shouldSoftDelete] is `true` the user is soft deleted, keeping their
-  /// record and any associated data while marking the user as deleted. It
-  /// defaults to `false`, which permanently removes the user.
+  /// record and any associated data while marking the user as deleted.
+  /// Otherwise the user is permanently removed.
   ///
   /// This function should only be called on a server. Never expose your
   /// `secret` key on the client.
-  Future<void> deleteUser(String id, {bool shouldSoftDelete = false}) async {
+  Future<void> deleteUser(String id, {bool? shouldSoftDelete}) async {
     validateUuid(id);
     final options = AuthRequestOptions(
       headers: _headers,
-      body: {'should_soft_delete': shouldSoftDelete},
+      body: {'should_soft_delete': ?shouldSoftDelete},
     );
     await _fetch.request(
       '$_url/admin/users/$id',

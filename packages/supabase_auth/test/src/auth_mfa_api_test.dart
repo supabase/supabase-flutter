@@ -103,7 +103,13 @@ void main() {
           factorType: FactorType.phone,
           friendlyName: 'MyPhone',
         ),
-        throwsArgumentError,
+        throwsA(
+          isA<AuthApiException>().having(
+            (error) => error.errorCode,
+            'errorCode',
+            'validation_failed',
+          ),
+        ),
       );
     });
 

@@ -736,6 +736,36 @@ void main() {
     );
   });
 
+  group('Default channel', () {
+    late MockSupabaseHttpClient httpClient;
+    late AuthClient client;
+
+    setUp(() {
+      httpClient = MockSupabaseHttpClient()..stub(testUserJson());
+      client = AuthClient(
+        url: 'https://example.com',
+        httpClient: httpClient,
+        asyncStorage: TestAsyncStorage(),
+      );
+    });
+
+    test('signInWithOtp() leaves the channel to Auth', () async {
+      await client.signInWithOtp(phone: testPhone);
+
+      final body = httpClient.requests.single.jsonBody as Map;
+      expect(body['phone'], testPhone);
+      expect(body.containsKey('channel'), isFalse);
+    });
+
+    test('signUp() leaves the channel to Auth', () async {
+      await client.signUp(phone: testPhone, password: testPassword);
+
+      final body = httpClient.requests.single.jsonBody as Map;
+      expect(body['phone'], testPhone);
+      expect(body.containsKey('channel'), isFalse);
+    });
+  });
+
   group('Channel Types Tests', () {
     late AuthClient client;
     late ChannelMockClient mockClient;
@@ -750,11 +780,6 @@ void main() {
         httpClient: mockClient,
         asyncStorage: asyncStorage,
       );
-    });
-
-    test('signInWithOtp() uses sms channel by default', () async {
-      await client.signInWithOtp(phone: testPhone);
-      expect(mockClient.lastChannelUsed, 'sms');
     });
 
     test('signInWithOtp() with whatsapp channel', () async {
@@ -772,14 +797,6 @@ void main() {
         channel: OtpChannel.whatsapp,
       );
       expect(mockClient.lastChannelUsed, 'whatsapp');
-    });
-
-    test('signUp() uses sms channel by default', () async {
-      await client.signUp(
-        phone: testPhone,
-        password: testPassword,
-      );
-      expect(mockClient.lastChannelUsed, 'sms');
     });
 
     test('resend() with sms type sets channel to sms', () async {
