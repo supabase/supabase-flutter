@@ -296,6 +296,11 @@ class AuthClient {
   /// persisted.
   Future<void> get initialized => _initialized.future;
 
+  /// How often the session changed through the restore, or through an email
+  /// change link that waited for it. A link still waiting for [initialized]
+  /// does not count these as newer than its own session.
+  int _restoreSessionChanges = 0;
+
   /// The storage writes that have not completed yet, run one after the other
   /// so a later state cannot be overtaken by an earlier write.
   Future<void> _storageWrites = Future.value();
@@ -742,7 +747,12 @@ class AuthClient {
   /// Emits [AuthChangeEvent.signedIn], unless the code was issued by
   /// [resetPasswordForEmail], which emits [AuthChangeEvent.passwordRecovery],
   /// or by an email change through [updateUser], which emits
-  /// [AuthChangeEvent.userUpdated].
+  /// [AuthChangeEvent.userUpdated] when this client already held a session
+  /// of that user, and [AuthChangeEvent.signedIn] otherwise.
+  ///
+  /// An email change code waits for [initialized] before its session is
+  /// stored. When the client signs in or out during that wait, this throws an
+  /// [AuthException] and the session is not stored.
   ///
   /// When several PKCE flows are pending at the same time, pass the [flowId] of
   /// the flow the [authCode] belongs to, so the code is exchanged with the code
@@ -818,8 +828,7 @@ class AuthClient {
 
     final session = _sessionFromResponse(response);
     if (storeSession) {
-      _saveSession(session);
-      notifyAllSubscribers(_eventOf(redirectType));
+      await _storeRedirectSession(redirectType, session);
     }
 
     return AuthSessionUrlResponse(session: session, redirectType: redirectType);
@@ -900,12 +909,66 @@ class AuthClient {
     }
   }
 
-  /// The event emitted once the session a redirect issued is stored.
-  static AuthChangeEvent _eventOf(AuthRedirectType redirectType) =>
+  /// Stores [session] from a [redirectType] link and emits its event.
+  ///
+  /// An email change link waits for [initialized] first, so its event is
+  /// decided against the session restored from storage rather than against
+  /// none. A sign-in or sign-out during that wait is newer than [session],
+  /// which is then not stored, and this throws. The restore, and other email
+  /// change links that waited for it, do not count as newer.
+  Future<void> _storeRedirectSession(
+    AuthRedirectType redirectType,
+    Session session,
+  ) async {
+    if (redirectType != AuthRedirectType.emailChange ||
+        _initialized.isCompleted) {
+      final event = _eventOf(redirectType, session);
+      _saveSession(session);
+      notifyAllSubscribers(event);
+      return;
+    }
+    final versionBeforeWait = _sessionVersion;
+    final restoreChangesBeforeWait = _restoreSessionChanges;
+    await initialized;
+    if (_isDisposed) throw AuthException('Disposed');
+    final newerChanges =
+        _sessionVersion -
+        versionBeforeWait -
+        (_restoreSessionChanges - restoreChangesBeforeWait);
+    if (newerChanges != 0) {
+      throw AuthException(
+        'The client signed in or out while the email change link waited for '
+        'the restored session, so the session of the link was not stored.',
+      );
+    }
+    final event = _eventOf(redirectType, session);
+    _countAsRestoreChange(() => _saveSession(session));
+    notifyAllSubscribers(event);
+  }
+
+  /// Runs [change], counting the session changes it makes in
+  /// [_restoreSessionChanges].
+  T _countAsRestoreChange<T>(T Function() change) {
+    final versionBefore = _sessionVersion;
+    final result = change();
+    _restoreSessionChanges += _sessionVersion - versionBefore;
+    return result;
+  }
+
+  /// The event that saving [session] from a [redirectType] link emits, read
+  /// before [session] replaces the current one.
+  ///
+  /// An email change updates the user only on a client that already held a
+  /// session of that user. On a client without one, or with another user's,
+  /// the link signs [session] in.
+  AuthChangeEvent _eventOf(AuthRedirectType redirectType, Session session) =>
       switch (redirectType) {
         AuthRedirectType.signIn => AuthChangeEvent.signedIn,
         AuthRedirectType.passwordRecovery => AuthChangeEvent.passwordRecovery,
-        AuthRedirectType.emailChange => AuthChangeEvent.userUpdated,
+        AuthRedirectType.emailChange =>
+          _currentSession?.user.id == session.user.id
+              ? AuthChangeEvent.userUpdated
+              : AuthChangeEvent.signedIn,
       };
 
   /// Caps untrusted input echoed back in an exception message to the longest
@@ -1464,7 +1527,12 @@ class AuthClient {
   /// When the session is stored, [AuthChangeEvent.signedIn] is emitted, except
   /// for a password recovery link, which emits
   /// [AuthChangeEvent.passwordRecovery], and an email change confirmation link,
-  /// which emits [AuthChangeEvent.userUpdated].
+  /// which emits [AuthChangeEvent.userUpdated] when this client already held a
+  /// session of that user.
+  ///
+  /// An email change link waits for [initialized] before its session is
+  /// stored. When the client signs in or out during that wait, this throws an
+  /// [AuthException] and the session is not stored.
   ///
   /// With [storeSession] set to `false` the session is only returned: it is
   /// not stored and no event is emitted. A `code` is still exchanged, so it
@@ -1584,8 +1652,7 @@ class AuthClient {
     };
 
     if (storeSession) {
-      _saveSession(session);
-      notifyAllSubscribers(_eventOf(redirectType));
+      await _storeRedirectSession(redirectType, session);
     }
 
     return AuthSessionUrlResponse(session: session, redirectType: redirectType);
@@ -2511,6 +2578,18 @@ class AuthClient {
       }
       return nothing;
     }
+    return _countAsRestoreChange(
+      () => _applyPersistedSession(persisted, fromLegacyKey: fromLegacyKey),
+    );
+  }
+
+  /// Makes the session held by [persisted] the current one, for
+  /// [_readPersistedSession].
+  ({String? expired, bool discarded}) _applyPersistedSession(
+    String? persisted, {
+    required bool fromLegacyKey,
+  }) {
+    const nothing = (expired: null, discarded: false);
     Session? session;
     if (persisted != null) {
       session = _decodePersistedSession(persisted);

@@ -68,7 +68,7 @@ void main() {
 
   group('Deep Link with an implicit token with the implicit flow', () {
     late final MockSupabaseHttpClient getUserHttpClient;
-    late final Future<AuthState> userUpdatedState;
+    late final Future<AuthState> signedInState;
 
     setUp(() async {
       getUserHttpClient = createGetUserHttpClient('new@email.com');
@@ -91,16 +91,16 @@ void main() {
         ),
       );
 
-      // The link confirms an email change, so it emits `userUpdated` rather
-      // than `signedIn`.
-      userUpdatedState = Supabase.instance.client.auth.onAuthStateChange
-          .firstWhere((state) => state.event == AuthChangeEvent.userUpdated)
+      // The link confirms an email change, but the app held no session, so
+      // it signs the user in rather than updating a held user.
+      signedInState = Supabase.instance.client.auth.onAuthStateChange
+          .firstWhere((state) => state.event == AuthChangeEvent.signedIn)
           .timeout(const Duration(seconds: 5));
     });
 
     test('Implicit token in the fragment triggers `getSessionFromUrl` and '
         'updates the current user', () async {
-      final state = await userUpdatedState;
+      final state = await signedInState;
       expect(state.session?.user.email, 'new@email.com');
       expect(getUserHttpClient.requests.length, 1);
       expect(getUserHttpClient.requests.last.url.path, endsWith('/user'));

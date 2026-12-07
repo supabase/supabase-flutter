@@ -1367,7 +1367,10 @@ Confirming an email or phone change now emits `AuthChangeEvent.userUpdated` inst
 
 The session is still saved and `currentSession` still updates. Check any `onAuthStateChange`
 listener that expects the email-change confirmation to arrive as `signedIn`, and handle
-`userUpdated` there instead. You can also branch on the `redirectType` of the response of
+`userUpdated` there instead. A link passed to `getSessionFromUrl()`, or its code passed to
+`exchangeCodeForSession()`, on a device that held no session, or another user's, still emits
+`signedIn`, since it signs that device in. An email change confirmed through `verifyOTP()`
+always emits `userUpdated`. You can also branch on the `redirectType` of the response of
 `getSessionFromUrl()` or `exchangeCodeForSession()`, which is `AuthRedirectType.emailChange` for
 these, see below.
 

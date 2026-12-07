@@ -1,10 +1,16 @@
+import 'dart:async';
+
 import 'package:supabase_auth/supabase_auth.dart';
 import 'package:test/test.dart';
 
 import '../utils.dart';
 
-Uri _callbackUrl(String expiresIn, {String? type}) => Uri.parse(
-  'http://localhost/callback#access_token=my_access_token'
+Uri _callbackUrl(
+  String expiresIn, {
+  String? type,
+  String accessToken = 'my_access_token',
+}) => Uri.parse(
+  'http://localhost/callback#access_token=$accessToken'
   '&expires_in=$expiresIn'
   '&refresh_token=my_refresh_token'
   '&token_type=bearer'
@@ -75,32 +81,270 @@ void main() {
       });
     }
 
-    test(
-      'stores the user of an email_change link and emits userUpdated',
-      () async {
-        final implicitClient = AuthClient(
+    for (final (heldUserId, expected) in [
+      (testUserId, AuthChangeEvent.userUpdated),
+      ('another-user-id', AuthChangeEvent.signedIn),
+      (null, AuthChangeEvent.signedIn),
+    ]) {
+      test(
+        'stores the user of an email_change link and emits '
+        '${expected.name} with a held session of ${heldUserId ?? 'no user'}',
+        () async {
+          final implicitClient = AuthClient(
+            url: 'https://example.supabase.co',
+            httpClient: MockSupabaseHttpClient()
+              ..stubUser(user: testUserJson(email: 'new@email.com')),
+            asyncStorage: TestAsyncStorage(),
+            flowType: AuthFlowType.implicit,
+          );
+          addTearDown(implicitClient.dispose);
+          if (heldUserId != null) {
+            await signInTestUser(implicitClient, userId: heldUserId);
+          }
+          final events = <AuthChangeEvent>[];
+          final subscription = implicitClient.onAuthStateChange.listen(
+            (state) => events.add(state.event),
+          );
+          addTearDown(subscription.cancel);
+
+          final response = await implicitClient.getSessionFromUrl(
+            _callbackUrl('3600', type: 'email_change'),
+          );
+          await pumpEventQueue();
+
+          expect(response.session.user.email, 'new@email.com');
+          expect(response.redirectType, AuthRedirectType.emailChange);
+          expect(implicitClient.currentUser?.email, 'new@email.com');
+          expect(events, [AuthChangeEvent.initialSession, expected]);
+        },
+      );
+    }
+
+    group('while the session is restored', () {
+      late _GatedStorage storage;
+      late Completer<void> gate;
+      late List<AuthChangeEvent> events;
+
+      Future<AuthClient> restoringClient(
+        MockSupabaseHttpClient httpClient, {
+        AuthFlowType flowType = AuthFlowType.implicit,
+        Future<void> Function(AuthClient)? beforeRestore,
+      }) async {
+        storage = _GatedStorage();
+        final signedIn = AuthClient(
           url: 'https://example.supabase.co',
-          httpClient: MockSupabaseHttpClient()
-            ..stubUser(user: testUserJson(email: 'new@email.com')),
-          asyncStorage: TestAsyncStorage(),
-          flowType: AuthFlowType.implicit,
+          httpClient: httpClient,
+          asyncStorage: storage,
+          persistSession: true,
+          autoRefreshToken: false,
         );
-        addTearDown(implicitClient.dispose);
-        final event = implicitClient.onAuthStateChange
-            .firstWhere(
-              (state) => state.event != AuthChangeEvent.initialSession,
-            )
-            .then((state) => state.event);
+        await signInTestUser(signedIn);
+        await beforeRestore?.call(signedIn);
+        await signedIn.dispose();
+        gate = Completer<void>();
+        storage.gate = gate;
+        final restoring = AuthClient(
+          url: 'https://example.supabase.co',
+          httpClient: httpClient,
+          asyncStorage: storage,
+          persistSession: true,
+          autoRefreshToken: false,
+          flowType: flowType,
+        );
+        addTearDown(restoring.dispose);
+        events = [];
+        final subscription = restoring.onAuthStateChange.listen(
+          (state) => events.add(state.event),
+          onError: (_) {},
+        );
+        addTearDown(subscription.cancel);
+        return restoring;
+      }
 
-        final response = await implicitClient.getSessionFromUrl(
-          _callbackUrl('3600', type: 'email_change'),
+      test(
+        'decides the email_change event against the restored session',
+        () async {
+          final restoring = await restoringClient(
+            MockSupabaseHttpClient()
+              ..stubUser(user: testUserJson(email: 'new@email.com')),
+          );
+
+          final response = restoring.getSessionFromUrl(
+            _callbackUrl('3600', type: 'email_change'),
+          );
+          await pumpEventQueue();
+          gate.complete();
+          await response;
+          await pumpEventQueue();
+
+          expect(restoring.currentUser?.email, 'new@email.com');
+          expect(events, [
+            AuthChangeEvent.initialSession,
+            AuthChangeEvent.userUpdated,
+          ]);
+        },
+      );
+
+      test('stores a sign-in link without waiting for the restore', () async {
+        final restoring = await restoringClient(
+          MockSupabaseHttpClient()..stubUser(),
         );
 
-        expect(response.session.user.email, 'new@email.com');
-        expect(implicitClient.currentUser?.email, 'new@email.com');
-        expect(await event, AuthChangeEvent.userUpdated);
-      },
-    );
+        final response = await restoring.getSessionFromUrl(
+          _callbackUrl('3600', accessToken: 'link_token'),
+        );
+
+        expect(gate.isCompleted, isFalse);
+        expect(
+          restoring.currentSession?.accessToken,
+          response.session.accessToken,
+        );
+        gate.complete();
+        await restoring.initialized;
+        expect(restoring.currentSession?.accessToken, 'link_token');
+      });
+
+      test(
+        'throws and does not store an email_change session after a sign-out '
+        'during the restore',
+        () async {
+          final restoring = await restoringClient(
+            MockSupabaseHttpClient()..stubUser(),
+          );
+
+          final response = restoring.getSessionFromUrl(
+            _callbackUrl('3600', type: 'email_change'),
+          );
+          await pumpEventQueue();
+          final rejected = expectLater(response, throwsA(isA<AuthException>()));
+          final signedOut = restoring.signOut();
+          gate.complete();
+          await signedOut;
+
+          await rejected;
+          expect(restoring.currentSession, isNull);
+          expect(events, isNot(contains(AuthChangeEvent.userUpdated)));
+        },
+      );
+
+      test(
+        'stores every email_change link handled during the restore',
+        () async {
+          final restoring = await restoringClient(
+            MockSupabaseHttpClient()..stubUser(),
+          );
+
+          final first = restoring.getSessionFromUrl(
+            _callbackUrl('3600', type: 'email_change', accessToken: 'a1'),
+          );
+          final second = restoring.getSessionFromUrl(
+            _callbackUrl('3600', type: 'email_change', accessToken: 'a2'),
+          );
+          await pumpEventQueue();
+          gate.complete();
+          await first;
+          await second;
+          await pumpEventQueue();
+
+          expect(restoring.currentSession?.accessToken, 'a2');
+          expect(events, [
+            AuthChangeEvent.initialSession,
+            AuthChangeEvent.userUpdated,
+            AuthChangeEvent.userUpdated,
+          ]);
+        },
+      );
+
+      test(
+        'decides a PKCE email change event against the restored session',
+        () async {
+          final httpClient = MockSupabaseHttpClient()
+            ..stubUser()
+            ..stubSignIn();
+          final restoring = await restoringClient(
+            httpClient,
+            flowType: AuthFlowType.pkce,
+            beforeRestore: (signedIn) =>
+                signedIn.updateUser(UserAttributes(email: 'new@email.com')),
+          );
+
+          final response = restoring.exchangeCodeForSession('code');
+          await pumpEventQueue();
+          gate.complete();
+
+          expect((await response).redirectType, AuthRedirectType.emailChange);
+          await pumpEventQueue();
+          expect(events, [
+            AuthChangeEvent.initialSession,
+            AuthChangeEvent.userUpdated,
+          ]);
+        },
+      );
+
+      test(
+        'throws when the restoring is disposed during the restore',
+        () async {
+          final restoring = await restoringClient(
+            MockSupabaseHttpClient()..stubUser(),
+          );
+
+          final response = restoring.getSessionFromUrl(
+            _callbackUrl('3600', type: 'email_change'),
+          );
+          await pumpEventQueue();
+          await restoring.dispose();
+          gate.complete();
+
+          await expectLater(response, throwsA(isA<AuthException>()));
+          expect(restoring.currentSession, isNull);
+        },
+      );
+    });
+
+    for (final (heldUserId, expected) in [
+      (testUserId, AuthChangeEvent.userUpdated),
+      ('another-user-id', AuthChangeEvent.signedIn),
+      (null, AuthChangeEvent.signedIn),
+    ]) {
+      test('emits ${expected.name} for a PKCE email change code with a held '
+          'session of ${heldUserId ?? 'no user'}', () async {
+        final storage = TestAsyncStorage();
+        final httpClient = MockSupabaseHttpClient()
+          ..stubUser()
+          ..stubSignIn();
+        final requester = AuthClient(
+          url: 'https://example.supabase.co/auth/v1',
+          httpClient: httpClient,
+          asyncStorage: storage,
+          autoRefreshToken: false,
+        );
+        addTearDown(requester.dispose);
+        await signInTestUser(requester);
+        await requester.updateUser(UserAttributes(email: 'new@email.com'));
+        final pkceClient = AuthClient(
+          url: 'https://example.supabase.co/auth/v1',
+          httpClient: httpClient,
+          asyncStorage: storage,
+          autoRefreshToken: false,
+        );
+        addTearDown(pkceClient.dispose);
+        if (heldUserId != null) {
+          await signInTestUser(pkceClient, userId: heldUserId);
+        }
+        final events = <AuthChangeEvent>[];
+        final subscription = pkceClient.onAuthStateChange.listen(
+          (state) => events.add(state.event),
+        );
+        addTearDown(subscription.cancel);
+
+        final response = await pkceClient.exchangeCodeForSession('code');
+        await pumpEventQueue();
+
+        expect(response.redirectType, AuthRedirectType.emailChange);
+        expect(pkceClient.currentUser?.id, testUserId);
+        expect(events, [AuthChangeEvent.initialSession, expected]);
+      });
+    }
 
     group('with the pkce flow', () {
       late MockSupabaseHttpClient httpClient;
@@ -251,4 +495,17 @@ void main() {
       });
     }
   });
+}
+
+/// Holds back the next read until [gate] completes.
+class _GatedStorage extends MemoryAuthAsyncStorage {
+  Completer<void>? gate;
+
+  @override
+  Future<String?> getItem(String key) async {
+    final pending = gate;
+    gate = null;
+    await pending?.future;
+    return super.getItem(key);
+  }
 }
