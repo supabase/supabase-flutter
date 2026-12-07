@@ -752,9 +752,9 @@ void main() {
       );
     });
 
-    test('signInWithOtp() uses sms channel by default', () async {
+    test('signInWithOtp() leaves the channel to Auth by default', () async {
       await client.signInWithOtp(phone: testPhone);
-      expect(mockClient.lastChannelUsed, 'sms');
+      expect(mockClient.lastRequestBody, isNot(contains('channel')));
     });
 
     test('signInWithOtp() with whatsapp channel', () async {
@@ -774,12 +774,12 @@ void main() {
       expect(mockClient.lastChannelUsed, 'whatsapp');
     });
 
-    test('signUp() uses sms channel by default', () async {
+    test('signUp() leaves the channel to Auth by default', () async {
       await client.signUp(
         phone: testPhone,
         password: testPassword,
       );
-      expect(mockClient.lastChannelUsed, 'sms');
+      expect(mockClient.lastRequestBody, isNot(contains('channel')));
     });
 
     test('resend() with sms type sets channel to sms', () async {

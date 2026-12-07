@@ -600,7 +600,7 @@ class AuthClient {
     String? emailRedirectTo,
     Map<String, dynamic>? data,
     String? captchaToken,
-    OtpChannel channel = OtpChannel.sms,
+    OtpChannel? channel,
   }) async {
     assert(
       (email != null && phone == null) || (email == null && phone != null),
@@ -641,7 +641,7 @@ class AuthClient {
         'password': password,
         'data': data,
         'gotrue_meta_security': {'captcha_token': captchaToken},
-        'channel': channel.name,
+        'channel': ?channel?.name,
       };
       final fetchOptions = AuthRequestOptions(headers: _headers, body: body);
       response = await _fetch.requestObject(
@@ -1103,7 +1103,7 @@ class AuthClient {
     bool? shouldCreateUser,
     Map<String, dynamic>? data,
     String? captchaToken,
-    OtpChannel channel = OtpChannel.sms,
+    OtpChannel? channel,
   }) async {
     if (email != null) {
       final pkceFlow = await _startPKCEFlow();
@@ -1137,7 +1137,7 @@ class AuthClient {
         'data': data ?? {},
         'create_user': shouldCreateUser ?? true,
         'gotrue_meta_security': {'captcha_token': captchaToken},
-        'channel': channel.name,
+        'channel': ?channel?.name,
       };
       final fetchOptions = AuthRequestOptions(headers: _headers, body: body);
 
