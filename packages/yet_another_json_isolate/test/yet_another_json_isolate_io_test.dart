@@ -24,11 +24,16 @@ void main() {
 
     test('exits when the isolate that created it exits', () async {
       const debugName = 'yajson-parent-exit-test';
+      final wasServing = (await Service.getInfo()).serverUri != null;
       final info = await Service.controlWebServer(
         enable: true,
         silenceOutput: true,
       );
-      final serverUri = info.serverWebSocketUri!;
+      if (!wasServing) {
+        addTearDown(() => Service.controlWebServer(silenceOutput: true));
+      }
+      final serverUri = info.serverWebSocketUri;
+      if (serverUri == null) fail('The VM service is not available.');
       final service = await vmServiceConnectUri(serverUri.toString());
       addTearDown(service.dispose);
 
