@@ -2268,13 +2268,14 @@ class AuthClient {
   /// Whether the refresh before a sign-out may get past [error], so the
   /// session is kept.
   ///
-  /// Unlike [_isTransientRefreshFailure], any client error from the auth
-  /// service other than a rate limit rejects the refresh token, so sign-out
-  /// does not keep a session the user asked to end.
+  /// Unlike [_isTransientRefreshFailure], any 4xx from the auth service other
+  /// than a rate limit rejects the refresh token, so sign-out does not keep a
+  /// session the user asked to end.
   static bool _isTransientSignOutRefreshFailure(Object error) =>
       switch (error) {
         AuthRetryableException() || AuthUnknownException() => true,
-        AuthApiException(:final statusCode) => statusCode == 429,
+        AuthApiException(:final statusCode) =>
+          statusCode < 400 || statusCode >= 500 || statusCode == 429,
         _ => false,
       };
 

@@ -617,7 +617,8 @@ class SupabaseClient {
       (data) {
         final hadSession = _hasSession;
         _hasSession = data.session != null;
-        if (data.event == AuthChangeEvent.signedOut && hadSession) {
+        if (data.event == AuthChangeEvent.signedOut) {
+          if (!hadSession) return;
           _forgetSignedOutUser();
         }
         unawaited(

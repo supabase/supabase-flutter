@@ -70,13 +70,13 @@ void main() {
     events.clear();
   }
 
-  void stubRateLimitedRefresh() {
+  void stubRateLimitedRefresh({int statusCode = 429}) {
     httpClient.stub(
       {'code': 'over_request_rate_limit', 'msg': 'Too many requests'},
       method: HttpMethod.post,
       path: '/auth/v1/token',
       query: {'grant_type': 'refresh_token'},
-      statusCode: 429,
+      statusCode: statusCode,
     );
   }
 
@@ -556,25 +556,27 @@ void main() {
       expect(client.currentSession, isNull);
     });
 
-    test(
-      'throws and keeps an expired session that cannot be refreshed',
-      () async {
-        await restoreExpiredSession();
-        final session = client.currentSession;
-        stubRateLimitedRefresh();
-        stubExpiredTokenRejected();
+    for (final statusCode in [302, 429]) {
+      test(
+        'throws and keeps an expired session whose refresh got a $statusCode',
+        () async {
+          await restoreExpiredSession();
+          final session = client.currentSession;
+          stubRateLimitedRefresh(statusCode: statusCode);
+          stubExpiredTokenRejected();
 
-        await expectLater(
-          () => client.signOut(scope: SignOutScope.global),
-          throwsA(isA<AuthApiException>()),
-        );
-        await pumpEventQueue();
+          await expectLater(
+            () => client.signOut(scope: SignOutScope.global),
+            throwsA(isA<AuthApiException>()),
+          );
+          await pumpEventQueue();
 
-        expect(client.currentSession, session);
-        expect(events, isEmpty);
-        expect(httpClient.requestsTo('/auth/v1/logout'), isEmpty);
-      },
-    );
+          expect(client.currentSession, session);
+          expect(events, isEmpty);
+          expect(httpClient.requestsTo('/auth/v1/logout'), isEmpty);
+        },
+      );
+    }
 
     for (final statusCode in [401, 403, 404]) {
       test('throws on a $statusCode without an error code', () async {

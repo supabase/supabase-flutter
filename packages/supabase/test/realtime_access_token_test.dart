@@ -64,6 +64,14 @@ void main() {
     expect(await realtimeToken(), apiKey);
   });
 
+  test('keeps its token on a sign-out without a session', () async {
+    await supabase.realtime.setAccessToken('custom-token');
+
+    await supabase.auth.signOut();
+
+    expect(await realtimeToken(), 'custom-token');
+  });
+
   test('follows the aal2 session of a verified MFA challenge', () async {
     await signInTestUser(supabase.auth, claims: {'aal': 'aal1'});
     final aal2Token = accessTokenWith({'aal': 'aal2'});
