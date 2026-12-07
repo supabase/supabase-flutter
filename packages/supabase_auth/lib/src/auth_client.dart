@@ -304,6 +304,16 @@ class AuthClient {
   /// does not count these as newer than its own session.
   int _restoreSessionChanges = 0;
 
+  /// How often [signOut] removed the session from this device. A redirect
+  /// that started before one of them does not store its session.
+  int _signOuts = 0;
+
+  /// The outcomes of the latest redirects that carried a code or tokens, by
+  /// that value, so a redirect delivered twice is handled once.
+  final _redirectOutcomes = <String, Future<AuthSessionUrlResponse>>{};
+
+  static const _redirectOutcomesKept = 8;
+
   /// The storage writes that have not completed yet, run one after the other
   /// so a later state cannot be overtaken by an earlier write.
   Future<void> _storageWrites = Future.value();
@@ -799,6 +809,7 @@ class AuthClient {
     String? flowId,
     bool storeSession = true,
   }) async {
+    final signOutsBefore = _signOuts;
     final pkceVerifierStore = _pkceVerifierStore;
     if (pkceVerifierStore == null) {
       throw AuthException(
@@ -848,7 +859,7 @@ class AuthClient {
 
     final session = _sessionFromResponse(response);
     if (storeSession) {
-      await _storeRedirectSession(redirectType, session);
+      await _storeRedirectSession(redirectType, session, signOutsBefore);
     }
 
     return AuthSessionUrlResponse(session: session, redirectType: redirectType);
@@ -956,10 +967,15 @@ class AuthClient {
   /// against none. A sign-in or sign-out during that wait is newer than
   /// [session], which is then not stored, and this throws. The restore, and
   /// other such links that waited for it, do not count as newer.
+  ///
+  /// When [signOut] removed the session since [signOutsBefore], the user
+  /// signed out after the link was opened, so this throws instead.
   Future<void> _storeRedirectSession(
     AuthRedirectType redirectType,
     Session session,
+    int signOutsBefore,
   ) async {
+    _throwIfSignedOutSince(signOutsBefore);
     if (!_changesUser(redirectType) || _initialized.isCompleted) {
       final event = _eventOf(redirectType, session);
       _saveSession(session);
@@ -970,6 +986,7 @@ class AuthClient {
     final restoreChangesBeforeWait = _restoreSessionChanges;
     await initialized;
     if (_isDisposed) throw AuthException('Disposed');
+    _throwIfSignedOutSince(signOutsBefore);
     final newerChanges =
         _sessionVersion -
         versionBeforeWait -
@@ -983,6 +1000,42 @@ class AuthClient {
     final event = _eventOf(redirectType, session);
     _countAsRestoreChange(() => _saveSession(session));
     notifyAllSubscribers(event);
+  }
+
+  void _throwIfSignedOutSince(int signOutsBefore) {
+    if (_signOuts != signOutsBefore) {
+      throw AuthException(
+        'The user signed out after the link was opened, so the session of '
+        'the link was not stored.',
+      );
+    }
+  }
+
+  /// Forgets the outcomes of earlier redirects and cancels the redirects in
+  /// flight, after [signOut] removed the session from this device.
+  void _cancelRedirects() {
+    _signOuts++;
+    _redirectOutcomes.clear();
+  }
+
+  /// Returns the kept outcome of the redirect [key], or runs [handle] and
+  /// keeps its outcome when it stores the session, forgetting the oldest
+  /// outcome beyond [_redirectOutcomesKept].
+  Future<AuthSessionUrlResponse> _redirectOutcome(
+    String key,
+    Future<AuthSessionUrlResponse> Function() handle, {
+    required bool storeSession,
+  }) {
+    final kept = _redirectOutcomes[key];
+    if (kept != null) return kept;
+    if (!storeSession) return handle();
+    final outcome = handle();
+    _redirectOutcomes[key] = outcome;
+    if (_redirectOutcomes.length > _redirectOutcomesKept) {
+      final oldest = _redirectOutcomes.keys.first;
+      _redirectOutcomes.removeWhere((existing, _) => existing == oldest);
+    }
+    return outcome;
   }
 
   /// Runs [change], counting the session changes it makes in
@@ -1596,6 +1649,16 @@ class AuthClient {
   /// With [storeSession] set to `false` the session is only returned: it is
   /// not stored and no event is emitted. A `code` is still exchanged, so it
   /// and its code verifier cannot be used again.
+  ///
+  /// A URL with the `code` or `access_token` of one of the 8 latest such URLs
+  /// that stored their session returns that URL's result or throws its error
+  /// again, without a request or an event, so a link the platform delivers
+  /// twice is handled once. To retry a code after a failure, pass it to
+  /// [exchangeCodeForSession].
+  ///
+  /// A [signOut] that removes the session from this device forgets those
+  /// URLs, and a URL still in flight then throws an [AuthException] instead
+  /// of storing its session.
   Future<AuthSessionUrlResult> getSessionFromUrl(
     Uri url, {
     bool storeSession = true,
@@ -1632,19 +1695,27 @@ class AuthClient {
 
     final authCode = parameters['code'];
     if (authCode != null) {
-      return await _exchangeCodeForSession(
-        authCode,
-        flowId: parameters[pkceFlowIdParam],
+      return await _redirectOutcome(
+        'code:$authCode',
         storeSession: storeSession,
+        () => _exchangeCodeForSession(
+          authCode,
+          flowId: parameters[pkceFlowIdParam],
+          storeSession: storeSession,
+        ),
       );
     }
 
     final accessToken = parameters['access_token'];
     if (accessToken != null) {
-      return await _sessionFromImplicitTokens(
-        accessToken,
-        parameters,
+      return await _redirectOutcome(
+        'access_token:$accessToken',
         storeSession: storeSession,
+        () => _sessionFromImplicitTokens(
+          accessToken,
+          parameters,
+          storeSession: storeSession,
+        ),
       );
     }
 
@@ -1659,6 +1730,7 @@ class AuthClient {
     Map<String, String> parameters, {
     required bool storeSession,
   }) async {
+    final signOutsBefore = _signOuts;
     if (!acceptImplicitTokens) {
       throw AuthException(
         'The URL carries the tokens of an implicit flow, which a client '
@@ -1705,7 +1777,7 @@ class AuthClient {
     };
 
     if (storeSession) {
-      await _storeRedirectSession(redirectType, session);
+      await _storeRedirectSession(redirectType, session, signOutsBefore);
     }
 
     return AuthSessionUrlResponse(session: session, redirectType: redirectType);
@@ -1877,6 +1949,7 @@ class AuthClient {
 
   /// Removes the session and every pending PKCE verifier from this device.
   Future<void> _signOutLocally(SignOutReason reason) async {
+    if (reason == SignOutReason.userInitiated) _cancelRedirects();
     _removeSession();
     notifyAllSubscribers(AuthChangeEvent.signedOut, signOutReason: reason);
     await _removePkceVerifiers();
