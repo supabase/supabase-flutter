@@ -24,5 +24,7 @@ const Set<String> authCallbackParameters = {
   'error_code',
   'error_description',
   'type',
+  'message',
+  'sb',
   pkceFlowIdParam,
 };

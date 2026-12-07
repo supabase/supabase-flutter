@@ -133,7 +133,7 @@ void main() {
       },
     );
 
-    test('Parsing invalid URL should throw', () async {
+    test('A URL without a result is no auth redirect', () async {
       const expiresIn = 12345;
       const refreshToken = 'my_refresh_token';
       const tokenType = 'my_token_type';
@@ -142,9 +142,9 @@ void main() {
       final urlWithoutAccessToken = Uri.parse(
         'http://my-callback-url.com/welcome#expires_in=$expiresIn&refresh_token=$refreshToken&token_type=$tokenType&provider_token=$providerToken',
       );
-      await expectLater(
-        client.getSessionFromUrl(urlWithoutAccessToken),
-        throwsA(anything),
+      expect(
+        await client.getSessionFromUrl(urlWithoutAccessToken),
+        isA<AuthSessionUrlNotAuthRedirect>(),
       );
     });
 
@@ -159,10 +159,9 @@ void main() {
       await expectLater(
         client.getSessionFromUrl(urlWithoutAccessToken),
         throwsA(
-          isA<AuthApiException>()
+          isA<AuthException>()
               .having((e) => e.message, 'message', errorMessage)
-              .having((e) => e.statusCode, 'statusCode', 401)
-              .having((e) => e.errorCode, 'errorCode', 'unauthorized_client'),
+              .having((e) => e.errorCode, 'errorCode', '401'),
         ),
       );
     });

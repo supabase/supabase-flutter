@@ -13,6 +13,7 @@ class FlutterAuthClientOptions extends AuthClientOptions {
     super.persistSession = true,
     super.storageKey,
     super.appendPkceFlowIdToRedirects,
+    super.acceptImplicitTokens,
     super.retryOptions,
     super.requestTimeout,
     this.detectSessionInUri = true,
@@ -29,34 +30,23 @@ class FlutterAuthClientOptions extends AuthClientOptions {
   /// `supabase_flutter_web_auth` package.
   final OAuthLauncher oauthLauncher;
 
-  /// If true, the client will start the deep link observer and obtain sessions
-  /// when a valid URI is detected.
+  /// If true, the client listens for deep links, and on the web reads the URL
+  /// of the page, and passes every auth redirect to
+  /// [AuthClient.getSessionFromUrl].
   ///
-  /// With [AuthFlowType.pkce], the default, a link only signs the user in
-  /// when it carries the `code` of a flow started on this device, and a link
-  /// with an `access_token` is left to the app. With [AuthFlowType.implicit]
-  /// a link with an `access_token` signs in the account the token belongs to,
-  /// whoever sent the link, so an attacker can send the user a link that signs
-  /// the app in to the attacker's account.
+  /// A failure is reported on [AuthClient.onAuthStateChange]. A link with an
+  /// `access_token` fails unless [acceptImplicitTokens] is on.
   final bool detectSessionInUri;
 
-  /// An optional predicate that decides whether an incoming deep link should be
-  /// treated as an auth callback and exchanged for a session.
+  /// An optional predicate that decides whether an incoming deep link is an
+  /// auth redirect.
   ///
-  /// When null, only links the auth server redirects to are treated as auth
-  /// callbacks, by their parameters in the query or the fragment: an
-  /// `access_token` with [AuthFlowType.implicit], at least two of `error`,
-  /// `error_code` and `error_description`, or a `code` while a PKCE flow
-  /// started by this client is waiting for it. A `code` link that carries the
-  /// `sb_flow_id` parameter the client appends to its redirects is always
-  /// treated as one. Other links, such as `myapp://invite?code=X` when no
-  /// sign-in is pending, are left to the app.
-  ///
-  /// Provide a custom predicate to disambiguate links when your app uses those
-  /// same parameters for other purposes, or to restrict detection to specific
-  /// redirect paths. With [AuthFlowType.pkce] a link with an `access_token`
-  /// that the predicate claims is rejected and reported as an
-  /// [AuthPKCEGrantCodeExchangeException] on [AuthClient.onAuthStateChange].
+  /// When null, a link is an auth redirect when its query or fragment holds
+  /// `error`, `error_code`, `error_description`, `message`, `code`,
+  /// `access_token`, or the `sb` marker the auth server adds to its
+  /// redirects. Provide a predicate when your app uses those parameters for
+  /// links of its own, such as `myapp://invite?code=X`, for example by
+  /// matching the path of your redirect URL.
   final bool Function(Uri uri)? detectSessionInUriPredicate;
 
   @override
@@ -67,6 +57,7 @@ class FlutterAuthClientOptions extends AuthClientOptions {
     bool? persistSession,
     String? storageKey,
     bool? appendPkceFlowIdToRedirects,
+    bool? acceptImplicitTokens,
     SupabaseRetryOptions? retryOptions,
     Duration? requestTimeout,
     bool? detectSessionInUri,
@@ -81,6 +72,7 @@ class FlutterAuthClientOptions extends AuthClientOptions {
       storageKey: storageKey ?? this.storageKey,
       appendPkceFlowIdToRedirects:
           appendPkceFlowIdToRedirects ?? this.appendPkceFlowIdToRedirects,
+      acceptImplicitTokens: acceptImplicitTokens ?? this.acceptImplicitTokens,
       retryOptions: retryOptions ?? this.retryOptions,
       requestTimeout: requestTimeout ?? this.requestTimeout,
       detectSessionInUri: detectSessionInUri ?? this.detectSessionInUri,

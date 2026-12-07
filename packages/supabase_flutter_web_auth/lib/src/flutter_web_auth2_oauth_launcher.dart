@@ -80,7 +80,11 @@ class FlutterWebAuth2OAuthLauncher extends OAuthLauncher {
           'The authentication callback does not match redirectTo.',
         );
       }
-      await client.getSessionFromUrl(callback);
+      if (await client.getSessionFromUrl(callback) is! AuthSessionUrlResponse) {
+        throw const AuthException(
+          'The authentication callback carries no session.',
+        );
+      }
     } on AuthException catch (error, stackTrace) {
       // ignore: invalid_use_of_internal_member
       client.notifyException(error, stackTrace);

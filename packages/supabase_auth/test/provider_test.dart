@@ -27,6 +27,7 @@ void main() {
         'apikey': anonToken,
       },
       flowType: AuthFlowType.implicit,
+      acceptImplicitTokens: true,
     );
   });
   group('Provider sign in', () {
@@ -113,7 +114,9 @@ void main() {
 
       final url =
           'http://my-callback-url.com/welcome#access_token=$accessToken&expires_in=$expiresIn&refresh_token=$refreshToken&token_type=$tokenType&provider_token=$providerToken&provider_refresh_token=$providerRefreshToken';
-      final response = await client.getSessionFromUrl(Uri.parse(url));
+      final response =
+          await client.getSessionFromUrl(Uri.parse(url))
+              as AuthSessionUrlResponse;
       expect(response.session.accessToken, accessToken);
       expect(response.session.expiresIn, expiresIn);
       expect(response.session.refreshToken, refreshToken);
@@ -132,7 +135,9 @@ void main() {
 
       final url =
           'http://my-callback-url.com?page=welcome&foo=bar#access_token=$accessToken&expires_in=$expiresIn&refresh_token=$refreshToken&token_type=$tokenType&provider_token=$providerToken&provider_refresh_token=$providerRefreshToken';
-      final response = await client.getSessionFromUrl(Uri.parse(url));
+      final response =
+          await client.getSessionFromUrl(Uri.parse(url))
+              as AuthSessionUrlResponse;
       expect(response.session.accessToken, accessToken);
       expect(response.session.expiresIn, expiresIn);
       expect(response.session.refreshToken, refreshToken);
@@ -185,10 +190,12 @@ void main() {
           await client.getSessionFromUrl(Uri.parse(url));
         },
         throwsA(
-          isA<AuthApiException>()
-              .having((e) => e.errorCode, 'errorCode', 'access_denied')
-              .having((e) => e.statusCode, 'statusCode', 403)
-              .having((e) => e.message, 'message', 'access_denied'),
+          allOf(
+            isA<AuthException>()
+                .having((e) => e.errorCode, 'errorCode', '403')
+                .having((e) => e.message, 'message', 'access_denied'),
+            isNot(isA<SupabaseApiException>()),
+          ),
         ),
       );
     });

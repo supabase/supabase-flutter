@@ -113,8 +113,9 @@ String? _sessionIdOf(Session session) {
 /// others.
 ///
 /// Set [flowType] to [AuthFlowType.implicit] to perform old implicit auth flow.
-/// With the default [AuthFlowType.pkce], [getSessionFromUrl] rejects the
-/// tokens of an implicit flow link.
+///
+/// Set [AuthClient.acceptImplicitTokens] to let [getSessionFromUrl] store the
+/// tokens of a link that carries an `access_token`.
 ///
 /// Set [AuthClient.appendPkceFlowIdToRedirects] to match a pkce callback to the
 /// flow that started it when several flows can be pending at once.
@@ -143,6 +144,7 @@ class AuthClient {
     String? storageKey,
     AuthFlowType flowType = AuthFlowType.pkce,
     this.appendPkceFlowIdToRedirects = false,
+    this.acceptImplicitTokens = false,
     this.retryOptions = const SupabaseRetryOptions(count: 8),
     Duration? requestTimeout,
   }) : _url = url ?? AuthConstants.defaultAuthUrl,
@@ -329,6 +331,18 @@ class AuthClient {
   /// against the full URL: an entry without a wildcard stops matching once the
   /// parameter is appended, and the redirect falls back to your Site URL.
   final bool appendPkceFlowIdToRedirects;
+
+  /// Whether [getSessionFromUrl] stores the session of a URL that carries an
+  /// `access_token`, whatever the [AuthFlowType] of this client.
+  ///
+  /// The server sends these tokens for a flow that started without a code
+  /// challenge, such as the implicit flow, an invite, or a link generated
+  /// through the admin API. Nothing ties them to a flow started on this
+  /// device, so anyone can send the user a link with the tokens of their own
+  /// account and sign the app in to it. Defaults to false, which makes
+  /// [getSessionFromUrl] throw for such a URL. Turn it on with
+  /// [AuthFlowType.implicit], or when the app receives such links.
+  final bool acceptImplicitTokens;
 
   /// Receive a notification every time an auth event happens.
   ///
@@ -847,12 +861,6 @@ class AuthClient {
 
     return AuthSessionUrlResponse(session: session, redirectType: redirectType);
   }
-
-  /// Whether a PKCE flow started by this client is waiting for its code, so
-  /// that [exchangeCodeForSession] without a flow id finds a code verifier.
-  @internal
-  Future<bool> hasPendingPkceFlow() async =>
-      await _pkceVerifierStore?.retrieve() != null;
 
   /// Starts a PKCE flow by generating a code verifier and persisting it in a
   /// slot of its own, and returns the derived code challenge together with the
@@ -1543,7 +1551,22 @@ class AuthClient {
     return session;
   }
 
-  /// Gets the session data from a magic link or oauth2 callback URL
+  /// Gets the session from an auth redirect URL, such as a magic link or an
+  /// OAuth callback.
+  ///
+  /// The query and the fragment are read as one set of parameters, the
+  /// fragment winning, and the first of these that matches decides the
+  /// result:
+  ///
+  /// 1. `error`, `error_code` or `error_description`: throws an
+  ///    [AuthException] with `error_code` as its [AuthException.errorCode].
+  /// 2. `message`: returns an [AuthSessionUrlEmailChangePending].
+  /// 3. `code`: exchanges the code like [exchangeCodeForSession], with the
+  ///    `sb_flow_id` parameter as the flow id.
+  /// 4. `access_token`: throws unless [acceptImplicitTokens] is on, and
+  ///    otherwise stores the session of the tokens.
+  /// 5. `sb`, the marker of an auth redirect: throws.
+  /// 6. Otherwise returns an [AuthSessionUrlNotAuthRedirect].
   ///
   /// When the session is stored, [AuthChangeEvent.signedIn] is emitted, except
   /// for a password recovery link, which emits
@@ -1558,28 +1581,16 @@ class AuthClient {
   /// With [storeSession] set to `false` the session is only returned: it is
   /// not stored and no event is emitted. A `code` is still exchanged, so it
   /// and its code verifier cannot be used again.
-  ///
-  /// With [AuthFlowType.pkce] only a URL with a `code` is exchanged, and a
-  /// URL with the `access_token` of an implicit flow throws an
-  /// [AuthPKCEGrantCodeExchangeException]. With [AuthFlowType.implicit] the
-  /// tokens in the URL are stored whoever sent the link, so a link from an
-  /// attacker signs the user in to the attacker's account.
-  Future<AuthSessionUrlResponse> getSessionFromUrl(
-    Uri originUrl, {
+  Future<AuthSessionUrlResult> getSessionFromUrl(
+    Uri url, {
     bool storeSession = true,
   }) async {
-    var url = originUrl;
-    if (originUrl.hasQuery) {
-      final decoded = originUrl.toString().replaceAll('#', '&');
-      url = Uri.parse(decoded);
-    } else {
-      final decoded = originUrl.toString().replaceAll('#', '?');
-      url = Uri.parse(decoded);
-    }
-
     final Map<String, String> parameters;
     try {
-      parameters = url.queryParameters;
+      parameters = {
+        ...Uri.splitQueryString(url.query),
+        ...Uri.splitQueryString(url.fragment),
+      };
     } on FormatException {
       throw AuthException(
         'The callback URL contains a parameter that is not valid '
@@ -1591,22 +1602,17 @@ class AuthClient {
     final errorCode = parameters['error_code'];
     final error = parameters['error'];
     if (error != null || errorDescription != null || errorCode != null) {
-      final message =
-          errorDescription ??
-          error ??
-          'Error in URL with unspecified error_description';
-      // `error_code` carries either a numeric HTTP status (older links) or a
-      // code such as `otp_expired`. Only the numeric form is a status, so fall
-      // back to the `error` parameter for the code in that case.
-      final statusCode = int.tryParse(errorCode ?? '');
-      if (statusCode != null) {
-        throw AuthApiException(
-          message,
-          statusCode: statusCode,
-          errorCode: error,
-        );
-      }
-      throw AuthException(message, errorCode: errorCode ?? error);
+      throw AuthException(
+        errorDescription ??
+            error ??
+            'Error in URL with unspecified error_description',
+        errorCode: errorCode ?? error,
+      );
+    }
+
+    final message = parameters['message'];
+    if (message != null) {
+      return AuthSessionUrlEmailChangePending(message: message);
     }
 
     final authCode = parameters['code'];
@@ -1618,25 +1624,36 @@ class AuthClient {
       );
     }
 
-    if (_flowType == AuthFlowType.pkce) {
-      throw AuthPKCEGrantCodeExchangeException(
-        parameters.containsKey('access_token')
-            ? 'The URL carries the tokens of an implicit flow, which a client '
-                  'using the pkce flow does not accept.'
-            : 'No code detected in query parameters.',
+    final accessToken = parameters['access_token'];
+    if (accessToken != null) {
+      return await _sessionFromImplicitTokens(
+        accessToken,
+        parameters,
+        storeSession: storeSession,
       );
     }
 
-    final accessToken = parameters['access_token'];
+    if (parameters.containsKey('sb')) {
+      throw AuthException('The auth redirect carries no code and no tokens.');
+    }
+    return const AuthSessionUrlNotAuthRedirect();
+  }
+
+  Future<AuthSessionUrlResponse> _sessionFromImplicitTokens(
+    String accessToken,
+    Map<String, String> parameters, {
+    required bool storeSession,
+  }) async {
+    if (!acceptImplicitTokens) {
+      throw AuthException(
+        'The URL carries the tokens of an implicit flow, which a client '
+        'without acceptImplicitTokens does not accept.',
+      );
+    }
     final expiresIn = parameters['expires_in'];
     final refreshToken = parameters['refresh_token'];
     final tokenType = parameters['token_type'];
-    final providerToken = parameters['provider_token'];
-    final providerRefreshToken = parameters['provider_refresh_token'];
 
-    if (accessToken == null) {
-      throw AuthException('No access_token detected.');
-    }
     if (expiresIn == null) {
       throw AuthException('No expires_in detected.');
     }
@@ -1657,8 +1674,8 @@ class AuthClient {
     }
 
     final session = Session(
-      providerToken: providerToken,
-      providerRefreshToken: providerRefreshToken,
+      providerToken: parameters['provider_token'],
+      providerRefreshToken: parameters['provider_refresh_token'],
       accessToken: accessToken,
       expiresIn: expiresInSeconds,
       refreshToken: refreshToken,

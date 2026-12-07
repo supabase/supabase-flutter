@@ -260,4 +260,26 @@ void main() {
     await error;
     expect(Supabase.instance.client.auth.currentSession, isNull);
   });
+
+  test(
+    'a callback without a session is emitted on onAuthStateChange',
+    () async {
+      FlutterWebAuth2Platform.instance = FakeFlutterWebAuth2(
+        'io.supabase.flutter://callback',
+      );
+      final error = expectLater(
+        Supabase.instance.client.auth.onAuthStateChange,
+        emitsThrough(emitsError(isA<AuthException>())),
+      );
+
+      final launched = await Supabase.instance.client.auth.signInWithOAuth(
+        OAuthProvider.github,
+        redirectTo: 'io.supabase.flutter://callback',
+      );
+
+      expect(launched, isTrue);
+      await error;
+      expect(pkceHttpClient.requestsTo('/token'), isEmpty);
+    },
+  );
 }

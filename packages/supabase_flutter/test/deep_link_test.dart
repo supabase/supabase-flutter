@@ -87,6 +87,7 @@ void main() {
         httpClient: getUserHttpClient,
         authOptions: FlutterAuthClientOptions(
           authFlowType: AuthFlowType.implicit,
+          acceptImplicitTokens: true,
           asyncStorage: MockAsyncStorage(),
         ),
       );
@@ -252,10 +253,10 @@ void main() {
   });
 
   group('Deep Link with error query parameter', () {
-    late final Completer<AuthApiException> errorCompleter;
+    late final Completer<AuthException> errorCompleter;
 
     setUp(() async {
-      errorCompleter = Completer<AuthApiException>();
+      errorCompleter = Completer<AuthException>();
 
       mockAppLink(
         mockMethodChannel: false,
@@ -275,20 +276,20 @@ void main() {
       Supabase.instance.client.auth.onAuthStateChange.listen(
         (_) {},
         onError: (error) {
-          if (error is AuthApiException && !errorCompleter.isCompleted) {
+          if (error is AuthException && !errorCompleter.isCompleted) {
             errorCompleter.complete(error);
           }
         },
       );
     });
 
-    test('Error query parameter triggers `getSessionFromUrl` and surfaces an '
-        'AuthApiException', () async {
+    test('Error query parameter triggers `getSessionFromUrl` and surfaces '
+        'error_code as the error code', () async {
       final exception = await errorCompleter.future.timeout(
         const Duration(seconds: 5),
       );
-      expect(exception.errorCode, 'access_denied');
-      expect(exception.statusCode, 403);
+      expect(exception.errorCode, '403');
+      expect(exception.message, 'access_denied');
     });
   });
   group('Deep Link with an error redirect from the auth server', () {
@@ -384,45 +385,62 @@ void main() {
     }
 
     for (final link in [
-      'com.supabase://invite?code=X',
-      'com.supabase://invite#code=X',
-      'com.supabase://form?error=1',
-      'com.supabase://form?error_description=Invalid+input',
-      'com.supabase://form#error_code=E42',
+      'com.supabase://invite?token=X',
+      'com.supabase://form?status=failed',
+      'com.supabase://page#section',
     ]) {
-      test('$link is ignored when no PKCE flow is pending', () async {
+      test('$link is ignored', () async {
         await expectIgnored(link);
       });
     }
 
     for (final link in [
-      'com.supabase://login-callback#access_token=A&refresh_token=R'
-          '&expires_in=3600&token_type=bearer',
-      'com.supabase://login-callback?access_token=A&refresh_token=R'
-          '&expires_in=3600&token_type=bearer',
+      'com.supabase://invite?code=X',
+      'com.supabase://invite#code=X',
     ]) {
-      test('$link is ignored with the PKCE flow', () async {
-        final logged = Logger.root.onRecord.firstWhere(
-          (record) =>
-              record.message ==
-              'A client using the pkce flow does not accept the access_token '
-                  'of a deeplink',
-        );
+      test(
+        '$link is claimed by default when no PKCE flow is pending',
+        () async {
+          final httpClient = createPkceHttpClient();
+          mockNativeAppLinks(launchLink: link);
+          await Supabase.initialize(
+            url: supabaseUrl,
+            publishableKey: supabaseKey,
+            httpClient: httpClient,
+            authOptions: FlutterAuthClientOptions(
+              asyncStorage: MockAsyncStorage(),
+            ),
+          );
 
-        await expectIgnored(link);
-
-        expect(
-          (await logged.timeout(const Duration(seconds: 5))).level,
-          Level.INFO,
-        );
-      });
+          expect(
+            (await nextAuthException()).message,
+            'Code verifier could not be found in local storage.',
+          );
+          expect(httpClient.requests, isEmpty);
+        },
+      );
     }
 
-    test('a link with a code received later is ignored when no PKCE flow is '
-        'pending', () async {
+    test('a link with only the sb marker is reported', () async {
+      mockNativeAppLinks(launchLink: 'com.supabase://callback#sb');
+      await Supabase.initialize(
+        url: supabaseUrl,
+        publishableKey: supabaseKey,
+        authOptions: FlutterAuthClientOptions(
+          asyncStorage: MockAsyncStorage(),
+        ),
+      );
+
+      expect(await nextAuthException(), isA<AuthException>());
+    });
+
+    test('a pending email change link changes nothing', () async {
       final httpClient = createPkceHttpClient();
-      final errors = <Object>[];
-      mockNativeAppLinks();
+      final events = <AuthChangeEvent>[];
+      mockNativeAppLinks(
+        launchLink:
+            'com.supabase://callback#message=Confirmation+link+accepted&sb',
+      );
       await Supabase.initialize(
         url: supabaseUrl,
         publishableKey: supabaseKey,
@@ -431,42 +449,66 @@ void main() {
           asyncStorage: MockAsyncStorage(),
         ),
       );
+      final errors = <Object>[];
       final subscription = Supabase.instance.client.auth.onAuthStateChange
-          .listen((_) {}, onError: errors.add);
+          .listen((state) => events.add(state.event), onError: errors.add);
       addTearDown(subscription.cancel);
-      await pumpEventQueue();
-
-      await sendAppLink('com.supabase://invite?code=X');
       await pumpEventQueue();
 
       expect(httpClient.requests, isEmpty);
       expect(errors, isEmpty);
+      expect(events, [AuthChangeEvent.initialSession]);
     });
 
-    test('a code is exchanged once a PKCE flow is pending', () async {
-      final httpClient = createPkceHttpClient();
-      final asyncStorage = MockAsyncStorage();
-      mockNativeAppLinks();
+    for (final link in [
+      'com.supabase://login-callback#access_token=A&refresh_token=R'
+          '&expires_in=3600&token_type=bearer',
+      'com.supabase://login-callback?access_token=A&refresh_token=R'
+          '&expires_in=3600&token_type=bearer',
+    ]) {
+      test('$link is rejected without acceptImplicitTokens', () async {
+        final httpClient = createGetUserHttpClient('attacker@email.com');
+        mockNativeAppLinks(launchLink: link);
+        await Supabase.initialize(
+          url: supabaseUrl,
+          publishableKey: supabaseKey,
+          httpClient: httpClient,
+          authOptions: FlutterAuthClientOptions(
+            asyncStorage: MockAsyncStorage(),
+          ),
+        );
+
+        expect(
+          (await nextAuthException()).message,
+          'The URL carries the tokens of an implicit flow, which a client '
+          'without acceptImplicitTokens does not accept.',
+        );
+        expect(httpClient.requests, isEmpty);
+        expect(Supabase.instance.client.auth.currentSession, isNull);
+      });
+    }
+
+    test('an access_token link is stored with the PKCE flow and '
+        'acceptImplicitTokens', () async {
+      mockNativeAppLinks(
+        launchLink:
+            'com.supabase://login-callback#access_token=A&refresh_token=R'
+            '&expires_in=3600&token_type=bearer&type=invite',
+      );
       await Supabase.initialize(
         url: supabaseUrl,
         publishableKey: supabaseKey,
-        httpClient: httpClient,
-        authOptions: FlutterAuthClientOptions(asyncStorage: asyncStorage),
+        httpClient: createGetUserHttpClient('invited@email.com'),
+        authOptions: FlutterAuthClientOptions(
+          asyncStorage: MockAsyncStorage(),
+          acceptImplicitTokens: true,
+        ),
       );
-      await pumpEventQueue();
 
-      await sendAppLink('com.supabase://invite?code=X');
-      await pumpEventQueue();
-      expect(httpClient.requests, isEmpty);
-
-      await asyncStorage.setItem(
-        '${defaultPersistSessionKey(supabaseUrl)}-code-verifier',
-        'raw-code-verifier',
-      );
-      await sendAppLink('com.supabase://callback?code=my-code');
-      await pumpEventQueue();
-
-      expect(httpClient.requests.single.jsonBody['auth_code'], 'my-code');
+      final signedIn = await Supabase.instance.client.auth.onAuthStateChange
+          .firstWhere((state) => state.event == AuthChangeEvent.signedIn)
+          .timeout(const Duration(seconds: 5));
+      expect(signedIn.session?.user.email, 'invited@email.com');
     });
 
     test(
@@ -513,8 +555,8 @@ void main() {
       );
     });
 
-    test('an access_token link the custom predicate claims is rejected with '
-        'the PKCE flow', () async {
+    test('an access_token link the custom predicate claims is rejected '
+        'without acceptImplicitTokens', () async {
       final httpClient = createGetUserHttpClient('attacker@email.com');
       mockNativeAppLinks(
         launchLink:
@@ -531,10 +573,7 @@ void main() {
         ),
       );
 
-      expect(
-        await nextAuthException(),
-        isA<AuthPKCEGrantCodeExchangeException>(),
-      );
+      expect(await nextAuthException(), isA<AuthException>());
       expect(httpClient.requests, isEmpty);
       expect(Supabase.instance.client.auth.currentSession, isNull);
     });

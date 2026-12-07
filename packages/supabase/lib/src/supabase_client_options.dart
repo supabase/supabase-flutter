@@ -52,6 +52,7 @@ class AuthClientOptions {
     this.storageKey,
     this.authFlowType = AuthFlowType.pkce,
     this.appendPkceFlowIdToRedirects = false,
+    this.acceptImplicitTokens = false,
     this.retryOptions = const SupabaseRetryOptions(count: 8),
     this.requestTimeout,
   });
@@ -123,6 +124,15 @@ class AuthClientOptions {
   /// [AuthClient.appendPkceFlowIdToRedirects].
   final bool appendPkceFlowIdToRedirects;
 
+  /// Whether `AuthClient.getSessionFromUrl` stores the session of a URL that
+  /// carries an `access_token`, such as an invite or a link of the implicit
+  /// flow.
+  ///
+  /// Anyone can send the user such a link with the tokens of their own
+  /// account, so turn it on only with [AuthFlowType.implicit] or when the app
+  /// receives such links, see [AuthClient.acceptImplicitTokens].
+  final bool acceptImplicitTokens;
+
   /// Returns a copy with the given fields replaced.
   AuthClientOptions copyWith({
     bool? autoRefreshToken,
@@ -131,6 +141,7 @@ class AuthClientOptions {
     String? storageKey,
     AuthFlowType? authFlowType,
     bool? appendPkceFlowIdToRedirects,
+    bool? acceptImplicitTokens,
     SupabaseRetryOptions? retryOptions,
     Duration? requestTimeout,
   }) {
@@ -142,6 +153,7 @@ class AuthClientOptions {
       authFlowType: authFlowType ?? this.authFlowType,
       appendPkceFlowIdToRedirects:
           appendPkceFlowIdToRedirects ?? this.appendPkceFlowIdToRedirects,
+      acceptImplicitTokens: acceptImplicitTokens ?? this.acceptImplicitTokens,
       retryOptions: retryOptions ?? this.retryOptions,
       requestTimeout: requestTimeout ?? this.requestTimeout,
     );

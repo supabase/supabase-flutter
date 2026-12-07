@@ -81,8 +81,8 @@ JwtPayload decodeJwtPayload(String token) {
 /// survive untouched. A fragment stays at the end of the URL.
 ///
 /// An occurrence already in the fragment is dropped too, because
-/// `getSessionFromUrl` folds the fragment into the query parameters, where a
-/// stale copy parsed after the appended one would win.
+/// `getSessionFromUrl` reads the fragment as well, where a stale copy would
+/// win over the appended one.
 @internal
 String appendPKCEFlowIdToRedirect(String redirectTo, String flowId) {
   final fragmentIndex = redirectTo.indexOf('#');

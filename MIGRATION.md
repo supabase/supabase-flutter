@@ -1395,9 +1395,39 @@ flows, and never `null`:
 | Any other sign-in or link | `type` or `null`  | `null`               | `AuthRedirectType.signIn`           |
 
 ```dart
-final response = await supabase.auth.getSessionFromUrl(Uri.base);
-if (response.redirectType == AuthRedirectType.passwordRecovery) {
+final result = await supabase.auth.getSessionFromUrl(Uri.base);
+if (result case AuthSessionUrlResponse(
+  redirectType: AuthRedirectType.passwordRecovery,
+)) {
   // Show the form that sets a new password.
+}
+```
+
+#### `getSessionFromUrl()` returns an `AuthSessionUrlResult`
+
+`getSessionFromUrl()` threw for a URL that is not an auth redirect, and for the first of the two
+confirmation links of an email change, which carries a `message`. It now returns a sealed
+`AuthSessionUrlResult`:
+
+| URL                                      | Before  | After                              |
+| ---------------------------------------- | ------- | ---------------------------------- |
+| An auth redirect with a `code` or tokens | session | `AuthSessionUrlResponse`           |
+| The first link of an email change        | throws  | `AuthSessionUrlEmailChangePending` |
+| A URL without auth parameters            | throws  | `AuthSessionUrlNotAuthRedirect`    |
+
+An error redirect still throws, and `error_code` is now always the `errorCode` of the
+`AuthException`, also when it is a number. It used to become the `statusCode` of an
+`AuthApiException`.
+
+```dart
+final result = await supabase.auth.getSessionFromUrl(Uri.base);
+switch (result) {
+  case AuthSessionUrlResponse(:final session):
+    print('Signed in as ${session.user.email}');
+  case AuthSessionUrlEmailChangePending(:final message):
+    print(message);
+  case AuthSessionUrlNotAuthRedirect():
+    break;
 }
 ```
 
@@ -1452,18 +1482,13 @@ if (!launched) {
 }
 ```
 
-#### Deep links are only exchanged when they are auth redirects
+#### Deep links with a `message` or the `sb` marker are auth redirects
 
-`supabase_flutter` used to treat every deep link with a `code`, `error`, `error_code` or
-`error_description` parameter as an auth callback, so an app link such as `myapp://invite?code=X`
-started a code exchange and put an error on `onAuthStateChange`. By default it now takes a link
-only when it has an `access_token` with the implicit flow, at least two of the three error
-parameters, or a `code` while a PKCE flow started on this device waits for it. A `code` link with
-the `sb_flow_id` parameter that `appendPkceFlowIdToRedirects` adds is always taken.
-
-A link with a `code` but no pending flow, such as a magic link opened on another device, is now
-left to your app instead of surfacing an `AuthException`. To take a link the default skips, pass a
-`detectSessionInUriPredicate`:
+`supabase_flutter` treated a deep link as an auth callback when it had a `code`, `error`,
+`error_code`, `error_description` or `access_token`. It now also takes a link with a `message`,
+which the first confirmation link of an email change carries, or with the `sb` marker the auth
+server adds to its redirects. If your app uses these parameters in links of its own, such as
+`myapp://invite?code=X`, pass a `detectSessionInUriPredicate`:
 
 ```dart
 await Supabase.initialize(
@@ -1475,41 +1500,25 @@ await Supabase.initialize(
 );
 ```
 
-#### A PKCE client rejects links with an `access_token`
+#### Links with an `access_token` need `acceptImplicitTokens`
 
-With `AuthFlowType.pkce`, the default, `getSessionFromUrl()` used to store the session of any link
-with an `access_token` and a `refresh_token`, and `supabase_flutter` exchanged such links by
-default. Nothing ties those tokens to a sign in started on the device, so anyone could send the user
-a link with the tokens of their own account and sign the app in to it.
+`getSessionFromUrl()`, and so the deep link handling of `supabase_flutter`, stored the session of
+any link with an `access_token`. Nothing ties those tokens to a sign in started on the device, so
+anyone could send the user a link with the tokens of their own account and sign the app in to it.
+It now throws an `AuthException` for such a link unless `acceptImplicitTokens` is on, whatever
+the `authFlowType`.
 
-`getSessionFromUrl()` on a PKCE client now throws an `AuthPKCEGrantCodeExchangeException` for such
-a link, and the default `supabase_flutter` handling leaves it to your app, on the web too. A
-`detectSessionInUriPredicate` that claims the link gets the exception on `onAuthStateChange`.
-
-The links that carry an `access_token` come from flows that the device did not start, such as
-`inviteUserByEmail()`, `generateLink()` and emails sent from the dashboard. The sign ins, sign ups,
-password resets and email changes the client starts send a `code` and are not affected. If your app
-relies on such links, either set `authFlowType: AuthFlowType.implicit`, which accepts the tokens of
-any link, or read the tokens from the link yourself and pass them to `setSession()` once your app
-trusts the link. `setSession()` emits `signedIn`, so check the `type` of the link for a password
-recovery:
+The links that carry an `access_token` come from the implicit flow and from flows that the device
+did not start, such as `inviteUserByEmail()`, `generateLink()` and emails sent from the dashboard.
+The sign ins, sign ups, password resets and email changes of the PKCE flow send a `code` and are
+not affected. If your app uses `AuthFlowType.implicit`, or receives such links, turn the option on:
 
 ```dart
-Future<void> signInWithLinkTokens(Uri link) async {
-  final parameters = {
-    ...link.queryParameters,
-    ...Uri.splitQueryString(link.fragment),
-  };
-  final refreshToken = parameters['refresh_token'];
-  if (refreshToken == null) return;
-  await supabase.auth.setSession(
-    refreshToken,
-    accessToken: parameters['access_token'],
-  );
-  if (parameters['type'] == 'recovery') {
-    // Show the form that sets a new password.
-  }
-}
+await Supabase.initialize(
+  url: 'https://xyzcompany.supabase.co',
+  publishableKey: 'publishable-key',
+  authOptions: const FlutterAuthClientOptions(acceptImplicitTokens: true),
+);
 ```
 
 #### Switching to another user's session emits `signedIn`

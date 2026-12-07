@@ -17,6 +17,15 @@ Uri _callbackUrl(
   '${type == null ? '' : '&type=$type'}',
 );
 
+extension on AuthClient {
+  Future<AuthSessionUrlResponse> sessionFromUrl(
+    Uri url, {
+    bool storeSession = true,
+  }) async =>
+      await getSessionFromUrl(url, storeSession: storeSession)
+          as AuthSessionUrlResponse;
+}
+
 void main() {
   late AuthClient client;
 
@@ -26,12 +35,13 @@ void main() {
       httpClient: MockSupabaseHttpClient()..stubUser(),
       asyncStorage: TestAsyncStorage(),
       flowType: AuthFlowType.implicit,
+      acceptImplicitTokens: true,
     );
   });
 
   group('getSessionFromUrl', () {
     test('reads the session when expires_in is a whole number', () async {
-      final response = await client.getSessionFromUrl(_callbackUrl('3600'));
+      final response = await client.sessionFromUrl(_callbackUrl('3600'));
 
       expect(response.session.expiresIn, 3600);
     });
@@ -73,7 +83,7 @@ void main() {
       (null, AuthRedirectType.signIn),
     ]) {
       test('reports a $type link as ${redirectType.name}', () async {
-        final response = await client.getSessionFromUrl(
+        final response = await client.sessionFromUrl(
           _callbackUrl('3600', type: type),
         );
 
@@ -96,6 +106,7 @@ void main() {
               ..stubUser(user: testUserJson(email: 'new@email.com')),
             asyncStorage: TestAsyncStorage(),
             flowType: AuthFlowType.implicit,
+            acceptImplicitTokens: true,
           );
           addTearDown(implicitClient.dispose);
           if (heldUserId != null) {
@@ -107,7 +118,7 @@ void main() {
           );
           addTearDown(subscription.cancel);
 
-          final response = await implicitClient.getSessionFromUrl(
+          final response = await implicitClient.sessionFromUrl(
             _callbackUrl('3600', type: 'email_change'),
           );
           await pumpEventQueue();
@@ -150,6 +161,7 @@ void main() {
           persistSession: true,
           autoRefreshToken: false,
           flowType: flowType,
+          acceptImplicitTokens: true,
         );
         addTearDown(restoring.dispose);
         events = [];
@@ -190,7 +202,7 @@ void main() {
           MockSupabaseHttpClient()..stubUser(),
         );
 
-        final response = await restoring.getSessionFromUrl(
+        final response = await restoring.sessionFromUrl(
           _callbackUrl('3600', accessToken: 'link_token'),
         );
 
@@ -346,7 +358,7 @@ void main() {
       });
     }
 
-    group('with the pkce flow', () {
+    group('without acceptImplicitTokens', () {
       late MockSupabaseHttpClient httpClient;
       late AuthClient pkceClient;
 
@@ -379,11 +391,11 @@ void main() {
           await expectLater(
             pkceClient.getSessionFromUrl(url),
             throwsA(
-              isA<AuthPKCEGrantCodeExchangeException>().having(
+              isA<AuthException>().having(
                 (exception) => exception.message,
                 'message',
                 'The URL carries the tokens of an implicit flow, which a '
-                    'client using the pkce flow does not accept.',
+                    'client without acceptImplicitTokens does not accept.',
               ),
             ),
           );
@@ -394,6 +406,163 @@ void main() {
           expect(events, [AuthChangeEvent.initialSession]);
         });
       }
+    });
+
+    for (final flowType in AuthFlowType.values) {
+      test('rejects implicit tokens with the ${flowType.name} flow when '
+          'acceptImplicitTokens is off', () async {
+        final httpClient = MockSupabaseHttpClient()..stubUser();
+        final strictClient = AuthClient(
+          url: 'https://example.supabase.co',
+          httpClient: httpClient,
+          asyncStorage: TestAsyncStorage(),
+          flowType: flowType,
+        );
+        addTearDown(strictClient.dispose);
+
+        await expectLater(
+          strictClient.getSessionFromUrl(_callbackUrl('3600')),
+          throwsA(isA<AuthException>()),
+        );
+        expect(httpClient.requests, isEmpty);
+      });
+    }
+
+    test('stores implicit tokens with the pkce flow when acceptImplicitTokens '
+        'is on', () async {
+      final pkceClient = AuthClient(
+        url: 'https://example.supabase.co',
+        httpClient: MockSupabaseHttpClient()..stubUser(),
+        asyncStorage: TestAsyncStorage(),
+        acceptImplicitTokens: true,
+      );
+      addTearDown(pkceClient.dispose);
+
+      final response = await pkceClient.sessionFromUrl(
+        _callbackUrl('3600', type: 'invite'),
+      );
+
+      expect(response.redirectType, AuthRedirectType.signIn);
+      expect(pkceClient.currentSession?.accessToken, 'my_access_token');
+    });
+
+    test('rejects incomplete implicit tokens without a request', () async {
+      final httpClient = MockSupabaseHttpClient()..stubUser();
+      final implicitClient = AuthClient(
+        url: 'https://example.supabase.co',
+        httpClient: httpClient,
+        asyncStorage: TestAsyncStorage(),
+        acceptImplicitTokens: true,
+      );
+      addTearDown(implicitClient.dispose);
+
+      await expectLater(
+        implicitClient.getSessionFromUrl(
+          Uri.parse('http://localhost/callback#access_token=a&expires_in=3600'),
+        ),
+        throwsA(isA<AuthException>()),
+      );
+      expect(httpClient.requests, isEmpty);
+    });
+
+    group('without a session in the URL', () {
+      late MockSupabaseHttpClient httpClient;
+      late AuthClient pkceClient;
+      late List<AuthChangeEvent> events;
+
+      setUp(() async {
+        httpClient = MockSupabaseHttpClient();
+        pkceClient = AuthClient(
+          url: 'https://example.supabase.co',
+          httpClient: httpClient,
+          asyncStorage: TestAsyncStorage(),
+        );
+        addTearDown(pkceClient.dispose);
+        events = [];
+        final subscription = pkceClient.onAuthStateChange.listen(
+          (state) => events.add(state.event),
+          onError: (_) {},
+        );
+        addTearDown(subscription.cancel);
+        await pkceClient.initialized;
+      });
+
+      test('returns the message of a pending email change', () async {
+        const message =
+            'Confirmation link accepted. Please proceed to confirm link sent '
+            'to the other email';
+
+        final result = await pkceClient.getSessionFromUrl(
+          Uri.parse(
+            'http://localhost/callback?code=ignored'
+            '#message=${Uri.encodeQueryComponent(message)}&sb',
+          ),
+        );
+        await pumpEventQueue();
+
+        expect(
+          result,
+          isA<AuthSessionUrlEmailChangePending>().having(
+            (pending) => pending.message,
+            'message',
+            message,
+          ),
+        );
+        expect(httpClient.requests, isEmpty);
+        expect(events, [AuthChangeEvent.initialSession]);
+      });
+
+      test('reports an error before a message or a code', () async {
+        await expectLater(
+          pkceClient.getSessionFromUrl(
+            Uri.parse(
+              'http://localhost/callback?code=c&message=m'
+              '#error_code=otp_expired&error_description=Link+expired',
+            ),
+          ),
+          throwsA(
+            isA<AuthException>()
+                .having((e) => e.errorCode, 'errorCode', 'otp_expired')
+                .having((e) => e.message, 'message', 'Link expired'),
+          ),
+        );
+        expect(httpClient.requests, isEmpty);
+      });
+
+      test('throws for the sb marker without a result', () async {
+        await expectLater(
+          pkceClient.getSessionFromUrl(Uri.parse('http://localhost/cb#sb')),
+          throwsA(isA<AuthException>()),
+        );
+      });
+
+      for (final url in [
+        'http://localhost/callback',
+        'myapp://invite?token=abc#section',
+        'http://localhost/callback?expires_in=3600&refresh_token=r',
+      ]) {
+        test('reports $url as no auth redirect', () async {
+          expect(
+            await pkceClient.getSessionFromUrl(Uri.parse(url)),
+            isA<AuthSessionUrlNotAuthRedirect>(),
+          );
+          expect(httpClient.requests, isEmpty);
+          expect(events, [AuthChangeEvent.initialSession]);
+        });
+      }
+    });
+
+    test('takes a parameter from the fragment over the query', () async {
+      final response = await client.sessionFromUrl(
+        Uri.parse(
+          'http://localhost/callback?access_token=stale&expires_in=1'
+          '#access_token=my_access_token&expires_in=3600'
+          '&refresh_token=my_refresh_token&token_type=bearer',
+        ),
+      );
+
+      expect(response.session.accessToken, 'my_access_token');
+      expect(response.session.expiresIn, 3600);
     });
 
     test('reports a PKCE password recovery like an implicit one', () async {
@@ -409,10 +578,10 @@ void main() {
       addTearDown(pkceClient.dispose);
       await pkceClient.resetPasswordForEmail('fake1@email.com');
 
-      final pkce = await pkceClient.getSessionFromUrl(
+      final pkce = await pkceClient.sessionFromUrl(
         Uri.parse('http://localhost/callback?code=auth-code'),
       );
-      final implicit = await client.getSessionFromUrl(
+      final implicit = await client.sessionFromUrl(
         _callbackUrl('3600', type: 'recovery'),
       );
 
@@ -452,7 +621,7 @@ void main() {
           await startFlow(pkceClient);
           final url = Uri.parse('http://localhost/callback?code=auth-code');
 
-          final response = await pkceClient.getSessionFromUrl(
+          final response = await pkceClient.sessionFromUrl(
             url,
             storeSession: false,
           );

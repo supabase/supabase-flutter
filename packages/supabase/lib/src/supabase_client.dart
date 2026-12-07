@@ -517,6 +517,7 @@ class SupabaseClient {
       storageKey: authOptions.storageKey,
       flowType: authOptions.authFlowType,
       appendPkceFlowIdToRedirects: authOptions.appendPkceFlowIdToRedirects,
+      acceptImplicitTokens: authOptions.acceptImplicitTokens,
       retryOptions: authOptions.retryOptions,
       requestTimeout: authOptions.requestTimeout ?? _requestTimeout,
     );
