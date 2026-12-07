@@ -277,6 +277,10 @@ class AuthClient {
   /// [AuthAsyncStorage] was provided, in which case the pkce flow cannot run.
   late final PKCEVerifierStore? _pkceVerifierStore;
 
+  /// How many times every pending PKCE verifier was removed, so a search
+  /// through the pending flows notices a sign out that happened during it.
+  int _pkceVerifierRemovals = 0;
+
   /// Holds the session while it is persisted and the pkce code verifiers.
   final AuthAsyncStorage? _asyncStorage;
 
@@ -874,9 +878,15 @@ class AuthClient {
     if (flows.isEmpty) {
       throw AuthException('Code verifier could not be found in local storage.');
     }
+    final removalsBefore = _pkceVerifierRemovals;
     late AuthApiException rejection;
     late StackTrace rejectionStackTrace;
     for (final flow in flows) {
+      // A sign out during the search removed every pending flow, so the
+      // verifiers read before it must not complete one of them.
+      if (_pkceVerifierRemovals != removalsBefore) {
+        break;
+      }
       try {
         final response = await _requestPKCESession(authCode, flow.verifier);
         await pkceVerifierStore.remove(flow);
@@ -1914,6 +1924,7 @@ class AuthClient {
   }
 
   Future<void> _removePkceVerifiers() async {
+    _pkceVerifierRemovals++;
     try {
       await _pkceVerifierStore?.removeAll();
     } catch (error, stackTrace) {

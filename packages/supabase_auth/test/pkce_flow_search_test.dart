@@ -122,6 +122,23 @@ void main() {
       expect(await store.pending(), hasLength(2));
     });
 
+    test('stops when a sign out removes the pending flows', () async {
+      await client.getOAuthSignInUrl(provider: OAuthProvider.google);
+      await client.getOAuthSignInUrl(provider: OAuthProvider.github);
+      httpClient.stubHandler((request) async {
+        await client.signOut();
+        return jsonResponse(badCodeVerifier, statusCode: 400);
+      }, path: '/auth/v1/token');
+
+      await expectLater(
+        client.exchangeCodeForSession('auth-code'),
+        throwsA(isA<AuthApiException>()),
+      );
+
+      expect(submittedVerifiers(), hasLength(1));
+      expect(client.currentSession, isNull);
+    });
+
     test('fails before any request when no flow is pending', () async {
       await expectLater(
         client.exchangeCodeForSession('auth-code'),

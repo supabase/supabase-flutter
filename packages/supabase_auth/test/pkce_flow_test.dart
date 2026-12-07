@@ -340,6 +340,29 @@ void main() {
       }
     });
 
+    test(
+      'evicting a flow clears the legacy key it is mirrored under',
+      () async {
+        await store.store(flowId: 'flow-id-0', verifier: 'verifier-0');
+        await storage.setItem(legacyKey, 'verifier-0');
+        await storage.setItem(legacyPrefixKey, 'verifier-unrelated');
+
+        for (
+          var index = 1;
+          index <= AuthConstants.pkceMaxConcurrentFlows;
+          index++
+        ) {
+          await store.store(
+            flowId: 'flow-id-$index',
+            verifier: 'verifier-$index',
+          );
+        }
+
+        expect(await storage.getItem(legacyKey), isNull);
+        expect(await storage.getItem(legacyPrefixKey), 'verifier-unrelated');
+      },
+    );
+
     test('storing a flow again does not consume another slot', () async {
       for (
         var attempt = 0;

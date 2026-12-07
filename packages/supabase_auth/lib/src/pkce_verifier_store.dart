@@ -149,7 +149,12 @@ class PKCEVerifierStore {
       final evicted = <String>[];
       while (index.length > AuthConstants.pkceMaxConcurrentFlows) {
         final oldest = index.removeAt(0);
-        await _storage.removeItem(_slotKeyOf(storageKey, oldest));
+        final oldestKey = _slotKeyOf(storageKey, oldest);
+        final record = _parseRecord(await _storage.getItem(oldestKey));
+        await _storage.removeItem(oldestKey);
+        if (record != null) {
+          await _removeMirrorsOf(record.verifier);
+        }
         evicted.add(oldest);
       }
       await _storage.setItem(indexKey, jsonEncode(index));
@@ -212,6 +217,8 @@ class PKCEVerifierStore {
     await _removeMirrorsOf(flow.verifier);
   }
 
+  /// Removes [verifier] from the key used before slots existed, where an
+  /// earlier version may have mirrored it next to its slot.
   Future<void> _removeMirrorsOf(String verifier) async {
     for (final prefix in _prefixes) {
       final mirrorKey = _mirrorKey(prefix);
