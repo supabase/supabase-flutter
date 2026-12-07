@@ -62,10 +62,8 @@ class SupabaseAuth with WidgetsBindingObserver {
   /// Whether to automatically refresh the token
   late bool _autoRefreshToken;
 
-  late AuthFlowType _authFlowType;
-
   /// Optional custom predicate to decide whether a deep link is an auth
-  /// callback. When null, [_defaultIsAuthCallbackDeeplink] is used.
+  /// callback. When null, [AuthClient.getSessionFromUrl] decides.
   bool Function(Uri uri)? _detectSessionInUriPredicate;
 
   /// **ATTENTION**: `getInitialLink`/`getInitialUri` should be handled
@@ -102,7 +100,6 @@ class SupabaseAuth with WidgetsBindingObserver {
     required FlutterAuthClientOptions options,
   }) async {
     _autoRefreshToken = options.autoRefreshToken;
-    _authFlowType = options.authFlowType;
     _detectSessionInUriPredicate = options.detectSessionInUriPredicate;
 
     if (options.detectSessionInUri) {
@@ -156,58 +153,6 @@ class SupabaseAuth with WidgetsBindingObserver {
       case AppLifecycleState.inactive:
       case AppLifecycleState.hidden:
     }
-  }
-
-  /// Decides whether an incoming deep link should be exchanged for a session.
-  ///
-  /// Uses the custom predicate supplied via
-  /// [FlutterAuthClientOptions.detectSessionInUriPredicate] when available,
-  /// otherwise falls back to [_defaultIsAuthCallbackDeeplink].
-  Future<bool> _isAuthCallbackDeeplink(Uri uri) async {
-    final predicate = _detectSessionInUriPredicate;
-    if (predicate != null) {
-      return predicate(uri);
-    }
-    return _defaultIsAuthCallbackDeeplink(uri);
-  }
-
-  /// Claims only the links the auth server redirects to, read from the query
-  /// and the fragment:
-  ///
-  /// - an `access_token`, when this client uses the implicit flow
-  /// - a `code`, when it carries the flow id this client appends to its
-  ///   redirects or a PKCE flow of this client is waiting for its code
-  /// - at least two of `error`, `error_code` and `error_description`, which
-  ///   every error redirect of the auth server carries
-  Future<bool> _defaultIsAuthCallbackDeeplink(Uri uri) async {
-    final parameters = {
-      ...uri.queryParameters,
-      ...Uri.splitQueryString(uri.fragment),
-    };
-
-    if (parameters.containsKey('access_token')) {
-      if (_authFlowType == AuthFlowType.implicit) return true;
-      flutterLogger.info(
-        'A client using the pkce flow does not accept the access_token of a '
-        'deeplink',
-      );
-    }
-    final errorParameters = [
-      'error',
-      'error_code',
-      'error_description',
-    ].where(parameters.containsKey);
-    if (errorParameters.length >= 2) {
-      return true;
-    }
-    if (!parameters.containsKey('code')) {
-      return false;
-    }
-    if (parameters.containsKey(pkceFlowIdParam)) {
-      return true;
-    }
-    // ignore: invalid_use_of_internal_member
-    return Supabase.instance.client.auth.hasPendingPkceFlow();
   }
 
   /// Stop deep link observer
@@ -296,42 +241,52 @@ class SupabaseAuth with WidgetsBindingObserver {
     }
   }
 
-  /// Callback when deeplink receiving succeeds
-  Future<void> _handleDeeplink(Uri uri) async {
-    if (_isDisposed) return;
+  /// Whether [uri] goes to [AuthClient.getSessionFromUrl], which tells an
+  /// auth redirect apart from other links unless the app passed a
+  /// [FlutterAuthClientOptions.detectSessionInUriPredicate].
+  ///
+  /// A link whose parameters are not valid percent-encoded UTF-8 is ignored.
+  bool _mayBeAuthRedirect(Uri uri) {
     try {
-      if (!await _isAuthCallbackDeeplink(uri)) return;
+      final predicate = _detectSessionInUriPredicate;
+      if (predicate != null) return predicate(uri);
+      Uri.splitQueryString(uri.query);
+      Uri.splitQueryString(uri.fragment);
+      return true;
     } on FormatException catch (error, stackTrace) {
       flutterLogger.warning(
         'Ignoring deeplink that is not valid percent-encoded UTF-8',
         error,
         stackTrace,
       );
-      return;
     } catch (error, stackTrace) {
       flutterLogger.warning(
         'Ignoring deeplink that could not be checked for an auth redirect',
         error,
         stackTrace,
       );
-      return;
     }
-    if (_isDisposed) return;
+    return false;
+  }
+
+  /// Callback when deeplink receiving succeeds
+  Future<void> _handleDeeplink(Uri uri) async {
+    if (_isDisposed || !_mayBeAuthRedirect(uri)) return;
 
     flutterLogger.finest(() => 'handle deeplink uri: ${uri.loggable}');
-    flutterLogger.fine('handle deeplink uri');
 
     try {
-      await Supabase.instance.client.auth.getSessionFromUrl(uri);
+      final result = await Supabase.instance.client.auth.getSessionFromUrl(
+        uri,
+      );
+      if (kIsWeb && result is! AuthSessionUrlNotAuthRedirect) {
+        _clearAuthUrlParameters();
+      }
     } on AuthException catch (error, stackTrace) {
       // ignore: invalid_use_of_internal_member
       Supabase.instance.client.auth.notifyException(error, stackTrace);
     } catch (error, stackTrace) {
       flutterLogger.warning('Error while getSessionFromUrl', error, stackTrace);
-    } finally {
-      if (kIsWeb) {
-        _clearAuthUrlParameters();
-      }
     }
   }
 

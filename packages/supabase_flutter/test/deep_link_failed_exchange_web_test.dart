@@ -14,8 +14,8 @@ import 'widget_test_stubs.dart';
 void main() {
   const supabaseUrl = 'http://localhost:54321';
 
-  test('the auth parameters of the URL the page was loaded with are cleared '
-      'from the address bar when the exchange fails', () async {
+  test('the auth parameters of the URL the page was loaded with stay in the '
+      'address bar when the exchange fails', () async {
     final originalUrl = window.location.href;
     addTearDown(() => window.history.replaceState(null, '', originalUrl));
     final callbackUrl = Uri.parse(originalUrl).replace(
@@ -56,8 +56,6 @@ void main() {
 
     expect(httpClient.requests.single.jsonBody['auth_code'], 'spent-code');
     expect(supabase.client.auth.currentSession, isNull);
-    expect(Uri.parse(window.location.href).queryParameters, {
-      'tab': 'settings',
-    });
+    expect(window.location.href, callbackUrl.toString());
   });
 }

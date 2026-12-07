@@ -136,8 +136,14 @@ class ResendResponse {
   final String? messageId;
 }
 
-/// The response of `AuthClient.getSessionFromUrl`.
-class AuthSessionUrlResponse {
+/// What `AuthClient.getSessionFromUrl` found in a URL.
+sealed class AuthSessionUrlResult {
+  const AuthSessionUrlResult();
+}
+
+/// A session from a URL, or from a code passed to
+/// `AuthClient.exchangeCodeForSession`.
+class AuthSessionUrlResponse extends AuthSessionUrlResult {
   const AuthSessionUrlResponse({
     required this.session,
     required this.redirectType,
@@ -148,6 +154,23 @@ class AuthSessionUrlResponse {
 
   /// What the URL completed, the same for PKCE codes and implicit links.
   final AuthRedirectType redirectType;
+}
+
+/// A URL from the first of the two confirmation links of an email change.
+///
+/// The server accepted that link and waits for the other one, so no session
+/// changed and no event was emitted.
+class AuthSessionUrlEmailChangePending extends AuthSessionUrlResult {
+  const AuthSessionUrlEmailChangePending({required this.message});
+
+  /// The message of the server, which asks the user to open the link sent to
+  /// the other address.
+  final String message;
+}
+
+/// A URL that is not an auth redirect, which is left to the app.
+class AuthSessionUrlNotAuthRedirect extends AuthSessionUrlResult {
+  const AuthSessionUrlNotAuthRedirect();
 }
 
 /// What a callback URL handed to `AuthClient.getSessionFromUrl` or a code

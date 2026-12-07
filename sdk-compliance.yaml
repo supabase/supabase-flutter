@@ -3167,7 +3167,16 @@ features:
       - FlutterAuthClientOptions.detectSessionInUriPredicate
       - AuthClient.getSessionFromUrl
     supporting_symbols:
+      - AuthClient.acceptImplicitTokens
+      - AuthClientOptions.acceptImplicitTokens
       - AuthRedirectType
+      - AuthSessionUrlEmailChangePending
+      - AuthSessionUrlEmailChangePending.AuthSessionUrlEmailChangePending
+      - AuthSessionUrlEmailChangePending.message
+      - AuthSessionUrlNotAuthRedirect
+      - AuthSessionUrlNotAuthRedirect.AuthSessionUrlNotAuthRedirect
+      - AuthSessionUrlResult
+      - AuthSessionUrlResult.AuthSessionUrlResult
       - AuthSessionUrlResponse
       - AuthSessionUrlResponse.AuthSessionUrlResponse
       - AuthSessionUrlResponse.redirectType

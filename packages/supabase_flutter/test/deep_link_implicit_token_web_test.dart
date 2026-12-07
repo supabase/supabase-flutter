@@ -11,8 +11,8 @@ import 'package:web/web.dart';
 import 'widget_test_stubs.dart';
 
 void main() {
-  test('the access_token of the URL the page was loaded with is ignored '
-      'with the PKCE flow', () async {
+  test('the access_token of the URL the page was loaded with is rejected '
+      'without acceptImplicitTokens and stays in the address bar', () async {
     final originalUrl = window.location.href;
     addTearDown(() => window.history.replaceState(null, '', originalUrl));
     final callbackUrl = Uri.parse(originalUrl).replace(
@@ -38,7 +38,7 @@ void main() {
     addTearDown(subscription.cancel);
     await pumpEventQueue();
 
-    expect(errors, isEmpty);
+    expect(errors, [isA<AuthException>()]);
     expect(httpClient.requests, isEmpty);
     expect(supabase.client.auth.currentSession, isNull);
     expect(window.location.href, callbackUrl.toString());

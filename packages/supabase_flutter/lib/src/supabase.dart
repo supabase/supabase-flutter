@@ -135,7 +135,8 @@ class Supabase {
   ///
   /// Set [AuthClientOptions.authFlowType] on [authOptions] to
   /// [AuthFlowType.implicit] to use the old implicit flow for authentication
-  /// involving deep links.
+  /// involving deep links, together with
+  /// [AuthClientOptions.acceptImplicitTokens].
   ///
   /// [interceptors] extend the client from the outside, see
   /// [SupabaseClientInterceptor]. Each interceptor receives

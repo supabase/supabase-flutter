@@ -877,34 +877,24 @@ Set them up when you use any of these:
 - `signInWithOAuth()`.
 
 `supabase_flutter` handles deep links on Android, iOS, the web, macOS, Windows
-and Linux. It completes the sign in itself when the app is opened through a
-link carrying a `code` (the PKCE flow, the default), or an `access_token` with
-the implicit flow.
+and Linux. It passes every link to `getSessionFromUrl()`, which completes the
+sign in for a link carrying a `code`, and for one carrying an `access_token`
+when `acceptImplicitTokens` is on.
 
-By default, only auth redirects are treated as auth callbacks, by their
-parameters in the query or the fragment: an `access_token` with the implicit
-flow, at least two of `error`, `error_code` and `error_description`, or a
-`code` while a sign in started on this device waits for it. Other links, such as
-`myapp://invite?code=X` with no sign in pending, are left to your app. To
-decide yourself, pass `detectSessionInUriPredicate`, for example to tell the
-auth callbacks apart by the redirect URL they arrive on. On the web the predicate receives
-the URL of the page, so check only the parameters there:
+By default a link is an auth callback when its query or fragment holds `error`,
+`error_code`, `error_description`, `message`, `code`, `access_token`, or the
+`sb` marker the auth server adds to its redirects. Other links are left to your
+app. If your app uses those parameters in links of its own, such as
+`myapp://invite?code=X`, pass `detectSessionInUriPredicate`, for example to
+tell the auth callbacks apart by the redirect URL they arrive on. On the web
+the predicate receives the URL of the page, so leave that to
+`getSessionFromUrl()`, which ignores a URL without auth parameters:
 
 ```dart file
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-const _authParameters = {'code', 'error_description'};
-
-bool _isAuthCallback(Uri uri) {
-  if (!kIsWeb && uri.host != 'login-callback') return false;
-  final fragmentParameters = Uri.splitQueryString(uri.fragment);
-  return _authParameters.any(
-    (parameter) =>
-        uri.queryParameters.containsKey(parameter) ||
-        fragmentParameters.containsKey(parameter),
-  );
-}
+bool _isAuthCallback(Uri uri) => kIsWeb || uri.host == 'login-callback';
 
 Future<void> initializeSupabase() async {
   await Supabase.initialize(
@@ -920,10 +910,12 @@ Future<void> initializeSupabase() async {
 `detectSessionInUri: false` turns the handling off, for example when the app
 calls `exchangeCodeForSession` itself.
 
-With the PKCE flow a link with an `access_token` never signs the user in,
-since nothing ties its tokens to a sign in started on the device. With the
-implicit flow any such link does, so whoever sends the user a link with the
-tokens of their own account can sign the app in to that account.
+A link with an `access_token` only signs the user in with
+`acceptImplicitTokens: true`, which the implicit flow needs. Nothing ties those
+tokens to a sign in started on the device, so whoever sends the user a link
+with the tokens of their own account can sign the app in to that account. With
+the PKCE flow, turn it on only when your app receives links such as invites or
+links generated through the admin API.
 
 ### Dashboard configuration
 
