@@ -334,31 +334,30 @@ void main() {
       ).called(1);
     });
 
-    test('disconnecting a closed connections stays closed', () async {
-      socket = RealtimeClient(
-        'ws://localhost:${mockServer.port}',
-        reconnectAfter: (_) => const Duration(minutes: 1),
-      );
-      await socket.connect();
-      expect(socket.connectionState, SocketState.open);
-      final closed = socket.onStatusChange
-          .firstWhere(
-            (change) => change.status == RealtimeConnectionStatus.closed,
-          )
-          .timeout(const Duration(seconds: 5));
-      await mockServer.close();
-      await closed;
-      expect(socket.connectionState, SocketState.closed);
-      expect(socket.connection, isNotNull);
+    test(
+      'disconnecting a dropped connection marks it as disconnected',
+      () async {
+        socket = RealtimeClient(
+          'ws://localhost:${mockServer.port}',
+          reconnectAfter: (_) => const Duration(minutes: 1),
+        );
+        await socket.connect();
+        expect(socket.connectionState, SocketState.open);
+        final closed = socket.onStatusChange
+            .firstWhere(
+              (change) => change.status == RealtimeConnectionStatus.closed,
+            )
+            .timeout(const Duration(seconds: 5));
+        await mockServer.close();
+        await closed;
+        expect(socket.connectionState, SocketState.closed);
+        expect(socket.connection, isNotNull);
 
-      final disconnectFuture = socket.disconnect();
-
-      // `connectionState` stays `closed` during disconnect
-      expect(socket.connectionState, SocketState.closed);
-      await disconnectFuture;
-      expect(socket.connectionState, SocketState.closed);
-      expect(socket.connection, isNull);
-    });
+        await socket.disconnect();
+        expect(socket.connectionState, SocketState.disconnected);
+        expect(socket.connection, isNull);
+      },
+    );
 
     test('cancels a pending reconnect after an unexpected drop', () async {
       final streamController = StreamController<dynamic>();

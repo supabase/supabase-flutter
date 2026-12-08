@@ -631,8 +631,8 @@ class RealtimeClient {
         } finally {
           _closing = null;
         }
-        _connectionState = SocketState.disconnected;
       }
+      _connectionState = SocketState.disconnected;
 
       _connection = null;
       final subscription = _connectionSubscription;
