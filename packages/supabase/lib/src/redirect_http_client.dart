@@ -4,7 +4,8 @@ import 'package:meta/meta.dart';
 const _isWeb = bool.fromEnvironment('dart.library.js_interop');
 
 /// Follows the redirects of [_inner] within the origin of the request, one hop
-/// at a time, and returns a redirect to another origin unfollowed.
+/// at a time, and returns a redirect to another origin unfollowed. On the web
+/// it follows no redirect.
 @internal
 class SameOriginRedirectClient extends BaseClient {
   SameOriginRedirectClient(this._inner);
@@ -34,15 +35,19 @@ const _bodyHeaders = {'content-type', 'content-encoding'};
 /// sent again when [request] is a [Request]; a streamed one is returned
 /// unfollowed.
 ///
-/// The browser follows redirects on its own and cannot hand them over, so on
-/// the web, or when [BaseRequest.followRedirects] is off, [request] is sent
-/// to [inner] as it is.
+/// The browser does not hand over where a redirect goes, so on the web
+/// [request] is sent with [BaseRequest.followRedirects] off, which makes the
+/// browser fail the request on a redirect. When [BaseRequest.followRedirects]
+/// is already off, [request] is sent to [inner] as it is.
 @internal
 Future<StreamedResponse> sendFollowingRedirects(
   Client inner,
   BaseRequest request,
 ) async {
-  if (_isWeb || !request.followRedirects) {
+  if (_isWeb) {
+    request.followRedirects = false;
+  }
+  if (!request.followRedirects) {
     return inner.send(request);
   }
   request.followRedirects = false;

@@ -261,7 +261,7 @@ jobs:
           exit "$status"
 
       - name: Run browser tests
-        if: ${{ matrix.package.name == 'supabase_auth' }}
+        if: ${{ contains(fromJSON('["supabase", "supabase_auth"]'), matrix.package.name) }}
         working-directory: packages/${{ matrix.package.name }}
         run: dart test -p chrome test/browser
 
