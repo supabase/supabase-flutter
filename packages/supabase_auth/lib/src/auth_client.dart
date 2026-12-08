@@ -900,12 +900,6 @@ class AuthClient {
       }
       try {
         final response = await _requestPKCESession(authCode, flow.verifier);
-        if (_pkceVerifierRemovals != removalsBefore) {
-          throw AuthException(
-            'The client signed out while the code was exchanged, so the '
-            'session of the code was not stored.',
-          );
-        }
         await pkceVerifierStore.remove(flow);
         return (flow: flow, response: response);
       } on AuthApiException catch (error, stackTrace) {
