@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:http/http.dart';
+import 'package:postgrest/src/abortable_timeout.dart';
 import 'package:postgrest/src/logger.dart';
 import 'package:postgrest/src/postgrest_typed_builder.dart'
     show
@@ -487,7 +488,8 @@ class PostgrestBuilder<T> implements Future<T> {
   /// [PostgrestTransportException] whose cause is a [TimeoutException], unless
   /// it is a GET or HEAD request with retries left, which is retried instead.
   /// See [retry].
-  /// Use [abortSignal] to cancel the request outright, which stops retrying
+  /// Use [PostgrestBuilder.timeout] to bound the whole request, or
+  /// [abortSignal] to cancel the request outright, which both stop retrying
   /// immediately.
   PostgrestBuilder<T> requestTimeout(Duration timeout) =>
       _copyWith(requestTimeout: timeout);
@@ -947,9 +949,20 @@ class PostgrestBuilder<T> implements Future<T> {
     );
   }
 
+  /// Completes like [Future.timeout], and also cancels the request when
+  /// [timeLimit] passes, including any retry that has not been sent yet.
+  ///
+  /// [timeLimit] bounds the whole request, while [requestTimeout] bounds each
+  /// attempt.
   @override
   Future<T> timeout(Duration timeLimit, {FutureOr<T> Function()? onTimeout}) {
-    return then((value) => value).timeout(timeLimit, onTimeout: onTimeout);
+    return abortableTimeout(
+      timeLimit,
+      onTimeout,
+      abortSignal: _abortSignal,
+      run: (abortSignal) =>
+          _copyWith(abortSignal: abortSignal).then((value) => value),
+    );
   }
 
   @override

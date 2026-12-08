@@ -3209,7 +3209,7 @@ SupabaseClient(
 attempt may go without progress, restarting whenever a chunk of the response arrives. The option is
 now also available on auth, storage and functions, and as a default for all of them on
 `SupabaseClient`. To cap the total time a query may take, use `timeout()` on the builder, which
-stops waiting for the result without cancelling the request:
+cancels the request and any pending retry once the time limit passes:
 
 ```dart
 await supabase.from('countries').select().timeout(const Duration(seconds: 10));
