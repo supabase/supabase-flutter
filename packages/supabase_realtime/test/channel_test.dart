@@ -1478,6 +1478,24 @@ void main() {
       );
     });
 
+    test('is accepted on a rejected join and turns presence on for its '
+        'retry', () {
+      channel = RealtimeChannel('topic', socket);
+      channel.subscribe();
+      channel.joinPush.trigger(PushStatus.error, {
+        'reason': 'Unauthorized: You do not have permissions',
+      });
+      expect(channel.isJoinRejected, isTrue);
+
+      channel.onPresenceSync.listen((_) {});
+      channel.subscribe();
+
+      expect(
+        channel.joinPush.payload['config']['presence']['enabled'],
+        isTrue,
+      );
+    });
+
     test('is accepted on an errored channel with presence on', () {
       channel = RealtimeChannel(
         'topic',

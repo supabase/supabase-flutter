@@ -274,10 +274,16 @@ class RealtimeChannel {
 
   /// Clears a rejected join so the channel rejoins like any errored channel,
   /// and returns whether the join was rejected.
+  ///
+  /// The retry starts the subscription over, so it asks for presence when a
+  /// presence listener was added since the rejection.
   @internal
   bool clearJoinRejection() {
     final wasRejected = _isJoinRejected;
     _isJoinRejected = false;
+    if (wasRejected) {
+      _joinsWithPresence = _presenceRequested;
+    }
     return wasRejected;
   }
 
@@ -301,6 +307,10 @@ class RealtimeChannel {
       rejoin();
     }
   }
+
+  /// Whether the channel asks for presence when a subscription starts.
+  bool get _presenceRequested =>
+      config.presenceEnabled || (_bindings['presence']?.isNotEmpty ?? false);
 
   /// The payload of the next join, built from [config], the presence flag of
   /// the subscription, the bindings registered so far and the access token.
@@ -391,8 +401,7 @@ class RealtimeChannel {
     });
 
     _joinAccessToken = socket.accessToken ?? _joinAccessToken;
-    _joinsWithPresence =
-        config.presenceEnabled || (_bindings['presence']?.isNotEmpty ?? false);
+    _joinsWithPresence = _presenceRequested;
 
     _joinedOnce = true;
     rejoin(timeout ?? _timeout);
@@ -768,9 +777,10 @@ class RealtimeChannel {
   /// channel.subscribe();
   /// ```
   ///
-  /// Throws a [StateError] when first read after [subscribe] on a channel
-  /// with presence off. Read it before [subscribe], set
-  /// [RealtimeChannelConfig.presenceEnabled], or [track] first.
+  /// Throws a [StateError] when first read on a channel that is joining,
+  /// joined or waiting to rejoin with presence off. Read it before
+  /// [subscribe], set [RealtimeChannelConfig.presenceEnabled], or [track]
+  /// first.
   Stream<RealtimePresenceSyncPayload> get onPresenceSync {
     return _presenceSyncStream ??= _presenceStream(
       PresenceEvent.sync,
@@ -788,9 +798,10 @@ class RealtimeChannel {
   /// channel.subscribe();
   /// ```
   ///
-  /// Throws a [StateError] when first read after [subscribe] on a channel
-  /// with presence off. Read it before [subscribe], set
-  /// [RealtimeChannelConfig.presenceEnabled], or [track] first.
+  /// Throws a [StateError] when first read on a channel that is joining,
+  /// joined or waiting to rejoin with presence off. Read it before
+  /// [subscribe], set [RealtimeChannelConfig.presenceEnabled], or [track]
+  /// first.
   Stream<RealtimePresenceJoinPayload> get onPresenceJoin {
     return _presenceJoinStream ??= _presenceStream(
       PresenceEvent.join,
@@ -808,9 +819,10 @@ class RealtimeChannel {
   /// channel.subscribe();
   /// ```
   ///
-  /// Throws a [StateError] when first read after [subscribe] on a channel
-  /// with presence off. Read it before [subscribe], set
-  /// [RealtimeChannelConfig.presenceEnabled], or [track] first.
+  /// Throws a [StateError] when first read on a channel that is joining,
+  /// joined or waiting to rejoin with presence off. Read it before
+  /// [subscribe], set [RealtimeChannelConfig.presenceEnabled], or [track]
+  /// first.
   Stream<RealtimePresenceLeavePayload> get onPresenceLeave {
     return _presenceLeaveStream ??= _presenceStream(
       PresenceEvent.leave,
@@ -820,16 +832,18 @@ class RealtimeChannel {
 
   /// Creates the stream backing one of the presence getters.
   ///
-  /// Throws a [StateError] on a channel that subscribed with presence off,
-  /// since the server would never send it presence events. A track that
-  /// succeeded on the current join turns presence on until the next rejoin.
+  /// Throws a [StateError] on a channel that is joining, joined or waiting to
+  /// rejoin with presence off, since the server would never send it presence
+  /// events. A track that succeeded on the current join turns presence on
+  /// until the next rejoin, and a rejected join accepts listeners for its
+  /// retry.
   Stream<T> _presenceStream<T extends Object>(
     PresenceEvent event,
     T Function(Map<String, dynamic> json) fromJson,
   ) {
     final acceptsListener = switch (_state) {
       ChannelState.joining || ChannelState.joined => _hasPresence,
-      ChannelState.errored => _joinsWithPresence,
+      ChannelState.errored => _isJoinRejected || _joinsWithPresence,
       ChannelState.closed || ChannelState.leaving => true,
     };
     if (!acceptsListener) {
