@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:http/http.dart' show Abortable;
 import 'package:postgrest/postgrest.dart';
 import 'package:supabase_test/supabase_test.dart';
 import 'package:test/test.dart';
@@ -22,10 +23,9 @@ const _afterRetry = Duration(milliseconds: 400);
 void main() {
   late MockSupabaseHttpClient httpClient;
 
-  PostgrestClient client({Duration? requestTimeout}) => PostgrestClient(
+  PostgrestClient client() => PostgrestClient(
     'https://example.com',
     httpClient: httpClient,
-    requestTimeout: requestTimeout,
     retryOptions: const SupabaseRetryOptions(
       initialDelay: Duration(milliseconds: 150),
     ),
@@ -54,11 +54,9 @@ void main() {
       test('cancels the attempt in flight', () async {
         httpClient.stubStall(path: '/users');
 
-        await expectLater(
-          select(client(requestTimeout: const Duration(milliseconds: 100))),
-          throwsA(isA<TimeoutException>()),
-        );
-        await Future<void>.delayed(_afterRetry);
+        await expectLater(select(client()), throwsA(isA<TimeoutException>()));
+        final request = httpClient.requests.single.request as Abortable;
+        await request.abortTrigger!.timeout(_afterRetry);
 
         expect(httpClient.requests, hasLength(1));
       });
