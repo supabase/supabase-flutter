@@ -152,6 +152,7 @@ void main() {
       );
 
       final response = SameOriginRedirectClient(httpClient).send(request);
+      await pumpEventQueue();
       abort.complete();
 
       await expectLater(response, throwsA(isA<RequestAbortedException>()));
