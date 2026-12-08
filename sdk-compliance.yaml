@@ -1295,14 +1295,11 @@ features:
       - SupabaseQuerySchema.rpc
       - SupabaseQuerySchema.schema
       - SupabaseQuerySchema.table
-  database.query.openapi_spec:
-    status: not_applicable
-    note: "The document is an untyped OpenAPI 2.0 JSON blob that no other part of the SDK consumes, and fetching it is a plain `GET` on the PostgREST root with `Accept: application/openapi+json` that callers can already issue with `package:http`. Dart consumers get typed tables and functions from `supabase_typegen`, which introspects the database through the Supabase CLI, so a client method would only rename that one request."
+  database.query.openapi_spec: not_implemented
 
   # database — mutate
   database.mutate.insert:
     status: implemented
-    note: "The typed insertAll and upsertAll always send Prefer: missing=default and take no defaultToNull, since their Insert types tell an absent field from an explicit null; the untyped insert and upsert keep defaultToNull with its default of true. The spec change is proposed in https://github.com/supabase/sdk/pull/306."
     symbols:
       - PostgrestQueryBuilder.insert
       - PostgrestTypedQueryBuilder.insert
@@ -1318,7 +1315,6 @@ features:
       - PostgrestTypedUnscopedBuilder.where
   database.mutate.upsert:
     status: implemented
-    note: "The typed insertAll and upsertAll always send Prefer: missing=default and take no defaultToNull, since their Insert types tell an absent field from an explicit null; the untyped insert and upsert keep defaultToNull with its default of true. The spec change is proposed in https://github.com/supabase/sdk/pull/306."
     symbols:
       - PostgrestQueryBuilder.upsert
       - PostgrestTypedQueryBuilder.upsert
@@ -1350,7 +1346,6 @@ features:
       - PostgrestTypedQueryBuilder.upsertAll
   database.mutate.missing_defaults:
     status: implemented
-    note: "The typed insertAll and upsertAll always send Prefer: missing=default and take no defaultToNull, since their Insert types tell an absent field from an explicit null; the untyped insert and upsert keep defaultToNull with its default of true. The spec change is proposed in https://github.com/supabase/sdk/pull/306."
     symbols:
       - PostgrestQueryBuilder.insert
       - PostgrestQueryBuilder.upsert
@@ -1853,7 +1848,8 @@ features:
       - UploadResponse.fullPath
       - UploadResponse.toString
   storage.file_buckets.transfer_progress:
-    status: implemented
+    status: partially_implemented
+    note: "On the web the browser takes the whole upload body before it sends any of it, so upload progress reaches the total right away and only download progress is reported as it happens."
     symbols:
       - StorageFileApi.upload
       - StorageFileApi.uploadBinary
@@ -3244,7 +3240,7 @@ features:
       - SupabaseStorageClient.setHeader
   client.observability.trace_propagation:
     status: implemented
-    note: "W3C trace context propagation (traceparent/tracestate/baggage) to Supabase hosts only, with sampling-decision respect. When no trace is active the client originates an unsampled traceparent per call, shared by its retries with a fresh parent id per attempt, unless originateTraces is false, and exposes its trace id on SupabaseException.traceId. Origination for Edge Functions is off on the web by default and turned on with originateFunctionTraces, so their CORS preflights keep passing. The active context is supplied through a traceContextProvider callback, the idiomatic Dart equivalent of supabase-js's automatic extraction from the OpenTelemetry global API, since Dart has no ubiquitous ambient trace context. A traceparent that is not well-formed is dropped with a warning rather than propagated as supabase-js does, since here the header comes from application code rather than from the OpenTelemetry API."
+    note: "W3C trace context propagation (traceparent/tracestate/baggage) to Supabase hosts only, with sampling-decision respect. The active context is supplied through a traceContextProvider callback, the idiomatic Dart equivalent of supabase-js's automatic extraction from the OpenTelemetry global API, since Dart has no ubiquitous ambient trace context. A traceparent that is not well-formed is dropped with a warning rather than propagated as supabase-js does, since here the header comes from application code rather than from the OpenTelemetry API."
     symbols:
       - TraceContext
       - TraceContext.TraceContext
@@ -3256,8 +3252,6 @@ features:
       - TraceContextProvider
       - TracePropagationOptions
       - TracePropagationOptions.TracePropagationOptions
-      - TracePropagationOptions.originateFunctionTraces
-      - TracePropagationOptions.originateTraces
       - TracePropagationOptions.respectSamplingDecision
       - TracePropagationOptions.traceContextProvider
   client.observability.diagnostic_logging:
@@ -3268,7 +3262,11 @@ features:
     status: implemented
     note: "Every client sends the header on its own; no API configures it beyond overriding X-Client-Info through the global headers."
     no_public_symbols: true
-  client.observability.trace_origination: not_implemented
+  client.observability.trace_origination:
+    status: implemented
+    symbols:
+      - TracePropagationOptions.originateTraces
+      - TracePropagationOptions.originateFunctionTraces
 
 # Public API the matrix accounts for but that no single capability owns: shared
 # domain models, the exception hierarchies, the client and sub-API handles that
