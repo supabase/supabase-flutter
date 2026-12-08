@@ -1607,7 +1607,8 @@ features:
     supporting_symbols:
       - PostgrestTypedRowsBuilder
   database.using_modifiers.maybe_single_row:
-    status: implemented
+    status: partially_implemented
+    note: "maybeSingle() resolves to a row object, so a function call whose one row is a scalar or an array throws instead of resolving to that value. Call the function without maybeSingle(), or through client.rpc.value, to read it."
     symbols:
       - PostgrestTransformBuilder.maybeSingle
       - PostgrestTypedRowsBuilder.maybeSingle
