@@ -100,13 +100,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('deleted while away'), findsOneWidget);
 
-    // The app goes to the background, which closes the realtime connection,
-    // and the table changes before it comes back.
+    // The app goes to the background, the operating system closes the
+    // realtime connection, and the table changes before the app comes back.
     _moveLifecycle(tester, const [
       AppLifecycleState.inactive,
       AppLifecycleState.hidden,
       AppLifecycleState.paused,
     ]);
+    await tester.runAsync(() => realtime.closeConnection(code: 1006));
     await _pumpUntil(tester, () => !realtime.isConnected);
     httpClient.stubTable(
       'messages',

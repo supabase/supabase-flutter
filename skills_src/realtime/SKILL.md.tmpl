@@ -247,10 +247,10 @@ table, closes the stream.
 
 ## The app lifecycle
 
-`Supabase` disconnects the realtime socket when the app is paused and
-reconnects, rejoining every channel, when it resumes. Keep the socket open
-through short pauses, such as a full-screen ad on iOS, with
-`RealtimeLifecycleOptions`:
+`Supabase` keeps the realtime socket open when the app is paused and probes it
+when the app returns to the foreground, reconnecting and rejoining every
+channel if it died. Disconnect the socket once the app has been paused for a
+while with `RealtimeLifecycleOptions`:
 
 ```dart
 await Supabase.initialize(

@@ -618,6 +618,8 @@ explicitly:
   longer matches
 - [Broadcasts no longer fall back to the REST API](#broadcasts-no-longer-fall-back-to-the-rest-api),
   so `sendBroadcastMessage()` on a channel that was never subscribed throws
+- [The realtime socket stays open when the app is paused](#the-realtime-socket-stays-open-when-the-app-is-paused),
+  so a user stays present on their channels while the app is in the background
 - [Storage uploads return an `UploadResponse`](#storage-uploads-return-an-uploadresponse), so a
   result stored in `var` or interpolated into a string is no longer the key
 - [`exists()` only returns `false` for a missing object](#exists-only-returns-false-for-a-missing-object),
@@ -2484,6 +2486,25 @@ final channel = supabase.channel(
 );
 channel.subscribe();
 channel.onPresenceSync.listen((_) => print(channel.presenceState()));
+```
+
+#### The realtime socket stays open when the app is paused
+
+`Supabase` no longer disconnects the realtime socket as soon as the app is paused. It keeps the
+socket open and, when the app returns to the foreground, probes it with a heartbeat and replaces it
+if the server does not answer within a few seconds. A user therefore stays present on their
+channels, and keeps receiving messages, until the operating system suspends the app or closes the
+socket. `RealtimeLifecycleOptions.disconnectAfterPause` is a `Duration?`, and `null`, the default,
+never disconnects on pause. Pass `Duration.zero` to disconnect as soon as the app is paused:
+
+```dart
+await Supabase.initialize(
+  url: 'https://your-project.supabase.co',
+  publishableKey: 'your-publishable-key',
+  realtimeLifecycleOptions: const RealtimeLifecycleOptions(
+    disconnectAfterPause: Duration.zero,
+  ),
+);
 ```
 
 ### Storage
