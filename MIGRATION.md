@@ -1388,6 +1388,16 @@ emits `AuthChangeEvent.userUpdated` instead of `signedIn` when the device holds 
 user whose identity was linked, and its `redirectType` is the new `AuthRedirectType.linkIdentity`.
 A device that held no session, or another user's, still gets `signedIn`.
 
+#### A redirect is handled once and not after a sign-out
+
+`getSessionFromUrl()` exchanged a URL each time it got it, so a second call with the same code
+failed. It now returns the first result again, or throws the first error again, for any of the 8
+latest URLs with a `code` or an `access_token`, without a request or an event. Pass the code to
+`exchangeCodeForSession()` to retry it.
+
+A `signOut()` that removes the session from the device forgets those URLs, and a URL still in
+flight then throws an `AuthException` instead of signing the user back in.
+
 #### `AuthSessionUrlResponse.redirectType` is an `AuthRedirectType`
 
 `redirectType` held the raw `type` of an implicit link, such as `'recovery'`, but the name of the
