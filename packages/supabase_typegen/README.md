@@ -93,7 +93,7 @@ For every table the generator emits:
   as a `GET` in read-only access mode, so that it is retried like a select.
   A function that writes fails when called with `get`. An argument that starts
   like a filter, such as `eq.foo`, or that is passed as `null` keeps the call
-  a `POST`, which is not retried. Functions of a schema
+  a `POST`, which is not retried and may write. Functions of a schema
   other than `public` carry the schema as a prefix, `inventoryRestock`. Of
   overloaded functions, the overload with the fewest arguments is named after
   the function and every other one spells out its arguments,

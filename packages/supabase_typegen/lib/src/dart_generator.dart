@@ -2438,7 +2438,8 @@ void _writeFunctionMethod(
   final filterLikeDocumentation = arguments.isEmpty
       ? ''
       : ' An argument that starts like a filter, such as '
-            '`eq.foo`$nullArgument keeps it a `POST`, which is not retried.';
+            '`eq.foo`$nullArgument keeps it a `POST`, which is not retried '
+            'and may write.';
   final getDocumentation = takesGet
       ? ' When [get] is set, it is called with a `GET` request in read-only '
             'access mode, so that it is retried like a select, and fails if '

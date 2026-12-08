@@ -1913,7 +1913,8 @@ extension DatabaseFunctions on PostgrestRpc {
   /// Calls the `inventory.restock` function. When [get] is set, it is called
   /// with a `GET` request in read-only access mode, so that it is retried like
   /// a select, and fails if the function writes. An argument that starts like a
-  /// filter, such as `eq.foo`, keeps it a `POST`, which is not retried.
+  /// filter, such as `eq.foo`, keeps it a `POST`, which is not retried and may
+  /// write.
   PostgrestTypedBuilder<int?> inventoryRestock({
     required int amount,
     required int stockId,
@@ -1931,7 +1932,7 @@ extension DatabaseFunctions on PostgrestRpc {
   /// request in read-only access mode, so that it is retried like a select, and
   /// fails if the function writes. An argument that starts like a filter, such
   /// as `eq.foo`, or that is passed as `null`, keeps it a `POST`, which is not
-  /// retried.
+  /// retried and may write.
   PostgrestTypedFilterBuilder<AuthorBookCountsRow, List<AuthorBookCountsRow>>
   Function({int? minBooks, bool get})
   get authorBookCounts =>
@@ -1947,7 +1948,7 @@ extension DatabaseFunctions on PostgrestRpc {
   /// when it finds none. When [get] is set, it is called with a `GET` request
   /// in read-only access mode, so that it is retried like a select, and fails
   /// if the function writes. An argument that starts like a filter, such as
-  /// `eq.foo`, keeps it a `POST`, which is not retried.
+  /// `eq.foo`, keeps it a `POST`, which is not retried and may write.
   PostgrestTypedBuilder<BooksRow?> bookById({
     required int bookId,
     bool get = false,
@@ -1981,7 +1982,7 @@ extension DatabaseFunctions on PostgrestRpc {
   /// through `Books`. When [get] is set, it is called with a `GET` request in
   /// read-only access mode, so that it is retried like a select, and fails if
   /// the function writes. An argument that starts like a filter, such as
-  /// `eq.foo`, keeps it a `POST`, which is not retried.
+  /// `eq.foo`, keeps it a `POST`, which is not retried and may write.
   PostgrestTypedFilterBuilder<BooksRow, List<BooksRow>> booksOf({
     required int authorId,
     bool get = false,
@@ -1997,7 +1998,7 @@ extension DatabaseFunctions on PostgrestRpc {
   /// through `Books`. When [get] is set, it is called with a `GET` request in
   /// read-only access mode, so that it is retried like a select, and fails if
   /// the function writes. An argument that starts like a filter, such as
-  /// `eq.foo`, keeps it a `POST`, which is not retried.
+  /// `eq.foo`, keeps it a `POST`, which is not retried and may write.
   PostgrestTypedFilterBuilder<BooksRow, List<BooksRow>>
   booksOfWithAuthorNameAndMaxPrice({
     required String authorName,
@@ -2063,7 +2064,8 @@ extension DatabaseFunctions on PostgrestRpc {
   /// Calls the `publication_dates` function. When [get] is set, it is called
   /// with a `GET` request in read-only access mode, so that it is retried like
   /// a select, and fails if the function writes. An argument that starts like a
-  /// filter, such as `eq.foo`, keeps it a `POST`, which is not retried.
+  /// filter, such as `eq.foo`, keeps it a `POST`, which is not retried and may
+  /// write.
   PostgrestTypedBuilder<List<PostgresDate?>> publicationDates({
     required int authorId,
     bool get = false,
@@ -2083,7 +2085,7 @@ extension DatabaseFunctions on PostgrestRpc {
   /// request in read-only access mode, so that it is retried like a select, and
   /// fails if the function writes. An argument that starts like a filter, such
   /// as `eq.foo`, or that is passed as `null`, keeps it a `POST`, which is not
-  /// retried.
+  /// retried and may write.
   PostgrestTypedFilterBuilder<BooksRow, List<BooksRow>> Function({
     required String query,
     num? maxPrice,
@@ -2112,7 +2114,7 @@ extension DatabaseFunctions on PostgrestRpc {
   /// `GET` request in read-only access mode, so that it is retried like a
   /// select, and fails if the function writes. An argument that starts like a
   /// filter, such as `eq.foo`, or that is passed as `null`, keeps it a `POST`,
-  /// which is not retried.
+  /// which is not retried and may write.
   PostgrestTypedBuilder<void> Function({
     required int bookId,
     DateTime? touchedAt,

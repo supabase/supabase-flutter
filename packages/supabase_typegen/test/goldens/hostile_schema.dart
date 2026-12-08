@@ -3219,7 +3219,7 @@ extension DatabaseFunctions on PostgrestRpc {
   /// request in read-only access mode, so that it is retried like a select, and
   /// fails if the function writes. An argument that starts like a filter, such
   /// as `eq.foo`, or that is passed as `null`, keeps it a `POST`, which is not
-  /// retried.
+  /// retried and may write.
   PostgrestTypedBuilder<List<List<double>?>> Function({
     required PostgresRange<int> rows$,
     required String$ value$,
@@ -3308,7 +3308,8 @@ extension DatabaseFunctions on PostgrestRpc {
   /// `EvilMultilineSchemaNamePostgrestColumn`. When [get] is set, it is called
   /// with a `GET` request in read-only access mode, so that it is retried like
   /// a select, and fails if the function writes. An argument that starts like a
-  /// filter, such as `eq.foo`, keeps it a `POST`, which is not retried.
+  /// filter, such as `eq.foo`, keeps it a `POST`, which is not retried and may
+  /// write.
   PostgrestTypedFilterBuilder<
     EvilMultilineSchemaNamePostgrestColumnRow,
     List<EvilMultilineSchemaNamePostgrestColumnRow>
