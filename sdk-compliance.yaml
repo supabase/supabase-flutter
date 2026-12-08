@@ -3263,8 +3263,7 @@ features:
     note: "Every client sends the header on its own; no API configures it beyond overriding X-Client-Info through the global headers."
     no_public_symbols: true
   client.observability.trace_origination:
-    status: partially_implemented
-    note: "Resumable uploads retry their tus requests without sharing one trace across the attempts, and an error status from a tus request does not carry the trace id."
+    status: implemented
     symbols:
       - TracePropagationOptions.originateTraces
       - TracePropagationOptions.originateFunctionTraces
