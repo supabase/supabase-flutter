@@ -41,9 +41,11 @@ class FakeWebSocketSink extends Fake implements WebSocketSink {
   final Completer<void> _doneCompleter = Completer<void>();
   int? closeCode;
   String? closeReason;
+  Completer<void>? pendingClose;
 
   @override
   Future<void> close([int? code, String? reason]) async {
+    await pendingClose?.future;
     closeCode = code;
     closeReason = reason;
     if (!_doneCompleter.isCompleted) {
@@ -222,6 +224,27 @@ void main() {
 
       pause();
       resume();
+      await settleLifecycle();
+
+      expect(realtime.connectionState, SocketState.disconnected);
+      expect(readyCompleters, hasLength(1));
+    });
+
+    test('resuming while the app is still disconnecting does not '
+        'reconnect', () async {
+      final realtime = Supabase.instance.client.realtime;
+      realtime.channel('test');
+      await connectAndReady(realtime);
+      final pendingClose = Completer<void>();
+      sockets.single.fakeSink.pendingClose = pendingClose;
+      final disconnecting = realtime.disconnect();
+      expect(realtime.connectionState, SocketState.disconnecting);
+
+      pause();
+      resume();
+      await pumpEventQueue();
+      pendingClose.complete();
+      await disconnecting;
       await settleLifecycle();
 
       expect(realtime.connectionState, SocketState.disconnected);

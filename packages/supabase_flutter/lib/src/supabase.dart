@@ -657,11 +657,16 @@ class Supabase {
       // A socket the app closed with [RealtimeClient.disconnect] stays
       // closed. One that dropped is reconnected right away instead of
       // waiting for the backoff of the client.
-      if (realtime.connectionState == SocketState.disconnected &&
+      final closedByApp = switch (realtime.connectionState) {
+        SocketState.disconnecting || SocketState.disconnected =>
           // ignore: invalid_use_of_internal_member
-          _lifecycleDisconnects != realtime.disconnectCount) {
-        return;
-      }
+          _lifecycleDisconnects != realtime.disconnectCount,
+        SocketState.connecting ||
+        SocketState.open ||
+        SocketState.closed ||
+        null => false,
+      };
+      if (closedByApp) return;
 
       // The client rejoins the channels the disconnect left behind once the
       // connection opens.
