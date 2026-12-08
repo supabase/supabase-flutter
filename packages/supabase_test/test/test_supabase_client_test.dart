@@ -59,7 +59,7 @@ void main() {
     supabase.channel('room').subscribe();
     await pumpEventQueue();
 
-    expect(urls.single, startsWith('ws://localhost:54321/realtime/v1'));
+    expect(urls.first, startsWith('ws://localhost:54321/realtime/v1'));
   });
 
   test('testSupabaseClient does not retry by default', () async {

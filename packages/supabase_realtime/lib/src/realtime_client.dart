@@ -473,17 +473,21 @@ class RealtimeClient {
       if (!await _disconnectBeforeConnect()) return;
     }
 
+    final WebSocketChannel localConnection;
     try {
       realtimeLogger.fine('Connecting');
       _startNetworkWakeSpacing();
-      realtimeLogger.finest('Connecting to $_loggableEndpointUrl');
       _connectionState = SocketState.connecting;
-      final WebSocketChannel localConnection = transport(
-        endpointUrl,
-        Map.of(_headers),
-      );
-      _connection = localConnection;
+      _reconnectTimer.cancel();
+      realtimeLogger.finest('Connecting to $_loggableEndpointUrl');
+      localConnection = transport(endpointUrl, Map.of(_headers));
+    } catch (error) {
+      _onConnectFailed(error);
+      return;
+    }
+    _connection = localConnection;
 
+    try {
       try {
         await localConnection.ready;
       } catch (error) {
@@ -496,18 +500,7 @@ class RealtimeClient {
         // ready before closing it.
         if (_connectionState != SocketState.disconnected &&
             _connectionState != SocketState.disconnecting) {
-          _connectionState = SocketState.closed;
-
-          _onConnectionError(error);
-          final statusCode = refusedUpgradeStatusCode(error);
-          if (_fatalUpgradeStatusCodes.contains(statusCode)) {
-            realtimeLogger.warning(
-              'Connection refused with HTTP status $statusCode, not '
-              'reconnecting',
-            );
-          } else {
-            _reconnectTimer.scheduleTimeout();
-          }
+          _onConnectFailed(error);
         }
         return;
       }
@@ -536,6 +529,21 @@ class RealtimeClient {
     } catch (error) {
       /// General error handling
       _onConnectionError(error);
+    }
+  }
+
+  /// Closes the socket after a connection attempt failed with [error], and
+  /// schedules a reconnect unless the server refused the upgrade for good.
+  void _onConnectFailed(Object error) {
+    _connectionState = SocketState.closed;
+    _onConnectionError(error);
+    final statusCode = refusedUpgradeStatusCode(error);
+    if (_fatalUpgradeStatusCodes.contains(statusCode)) {
+      realtimeLogger.warning(
+        'Connection refused with HTTP status $statusCode, not reconnecting',
+      );
+    } else {
+      _reconnectTimer.scheduleTimeout();
     }
   }
 
@@ -575,6 +583,11 @@ class RealtimeClient {
     _cancelPendingDisconnect();
     _accessTokenResolution++;
     _disconnects++;
+    // An armed backoff timer would otherwise reopen the connection after the
+    // user disconnected, also when the socket already dropped or creating the
+    // transport threw.
+    _reconnectTimer.cancel();
+    _stopNetworkWakeSpacing();
     final localConnection = _connection;
     if (localConnection != null) {
       (Object, StackTrace)? closeError;
@@ -620,13 +633,6 @@ class RealtimeClient {
         }
         _connectionState = SocketState.disconnected;
       }
-
-      // Cancel any reconnect scheduled by `_onConnectionClose`. When the socket
-      // has already dropped (`connectionState == closed`) the block above is
-      // skipped, so without this an armed backoff timer would fire after the
-      // user explicitly disconnected and silently reopen the connection.
-      _reconnectTimer.cancel();
-      _stopNetworkWakeSpacing();
 
       _connection = null;
       final subscription = _connectionSubscription;

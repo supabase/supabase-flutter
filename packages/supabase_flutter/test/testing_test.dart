@@ -105,7 +105,7 @@ void main() {
     supabase.client.channel('room').subscribe();
     await pumpEventQueue();
 
-    expect(urls.single, startsWith('ws://localhost:54321/realtime/v1'));
+    expect(urls.first, startsWith('ws://localhost:54321/realtime/v1'));
   });
 
   test('throws when an earlier instance was not disposed', () async {

@@ -15,17 +15,27 @@ class _Server {
   final connections = <StreamController<dynamic>>[];
   final sent = <List<dynamic>>[];
   var refuseConnections = false;
+  var throwOnConnect = false;
+  var readyDelay = Duration.zero;
+  var connectCalls = 0;
 
   WebSocketChannel connect(String url, Map<String, String> headers) {
+    connectCalls++;
+    if (throwOnConnect) {
+      throw const SocketException('no network');
+    }
     final incoming = StreamController<dynamic>();
     connections.add(incoming);
     final channel = MockIOWebSocketChannel();
     final sink = MockWebSocketSink();
     final refused = refuseConnections;
+    final delay = readyDelay;
     when(() => channel.ready).thenAnswer(
       (_) => refused
           ? Future.error(const SocketException('refused'))
-          : Future.value(),
+          : delay == Duration.zero
+          ? Future.value()
+          : Future.delayed(delay),
     );
     when(() => channel.stream).thenAnswer((_) => incoming.stream);
     when(() => channel.sink).thenReturn(sink);
@@ -172,6 +182,99 @@ void main() {
         expect(server.sentEvents('phx_join'), hasLength(4));
       },
     );
+  });
+
+  group('a transport that throws', () {
+    test('reports the error, closes the socket and reconnects', () {
+      fakeAsync((async) {
+        final attempts = <int>[];
+        final client = createClient(
+          reconnectAfter: (attempt) {
+            attempts.add(attempt);
+            return const Duration(seconds: 1);
+          },
+        );
+        final errors = <Object>[];
+        client.onStatusChange.listen((_) {}, onError: errors.add);
+        server.throwOnConnect = true;
+        unawaited(client.connect());
+        async.flushMicrotasks();
+
+        expect(errors.single, isA<RealtimeTransportException>());
+        expect(client.connectionState, SocketState.closed);
+        expect(attempts, [1]);
+
+        async.elapse(const Duration(seconds: 1));
+        expect(server.connectCalls, 2);
+        expect(attempts, [1, 2]);
+
+        server.throwOnConnect = false;
+        async.elapse(const Duration(seconds: 1));
+        expect(server.connectCalls, 3);
+        expect(client.isConnected, isTrue);
+
+        unawaited(client.disconnect());
+        async.flushMicrotasks();
+      });
+    });
+
+    test('does not reconnect after a refused upgrade', () {
+      fakeAsync((async) {
+        var connects = 0;
+        final client = RealtimeClient(
+          'ws://localhost:0',
+          transport: (url, headers) {
+            connects++;
+            throw const WebSocketException('upgrade refused', 403);
+          },
+          reconnectAfter: (_) => const Duration(seconds: 1),
+        );
+        client.onStatusChange.listen((_) {}, onError: (_) {});
+        unawaited(client.connect());
+        async.elapse(const Duration(seconds: 5));
+
+        expect(connects, 1);
+        expect(client.connectionState, SocketState.closed);
+      });
+    });
+
+    test('does not reconnect after a disconnect', () {
+      fakeAsync((async) {
+        final client = createClient(
+          reconnectAfter: (_) => const Duration(seconds: 1),
+        );
+        client.onStatusChange.listen((_) {}, onError: (_) {});
+        server.throwOnConnect = true;
+        unawaited(client.connect());
+        async.flushMicrotasks();
+
+        unawaited(client.disconnect());
+        async.elapse(const Duration(seconds: 5));
+        expect(server.connectCalls, 1);
+      });
+    });
+
+    test('a connect cancels the waiting reconnect', () {
+      fakeAsync((async) {
+        final client = createClient(
+          reconnectAfter: (_) => const Duration(seconds: 1),
+        );
+        client.onStatusChange.listen((_) {}, onError: (_) {});
+        server.throwOnConnect = true;
+        unawaited(client.connect());
+        async.flushMicrotasks();
+
+        server.throwOnConnect = false;
+        server.readyDelay = const Duration(seconds: 2);
+        unawaited(client.connect());
+        async.elapse(const Duration(seconds: 5));
+        expect(server.connectCalls, 2);
+        expect(client.isConnected, isTrue);
+
+        unawaited(client.disconnect());
+        async.flushMicrotasks();
+      });
+    });
   });
 
   group('a missing heartbeat reply', () {
