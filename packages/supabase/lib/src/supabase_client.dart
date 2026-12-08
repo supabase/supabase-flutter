@@ -50,7 +50,10 @@ import 'trace_http_client.dart';
 /// returns a redirect to another origin as an error. It asks [httpClient] not
 /// to follow redirects itself, so an [httpClient] that ignores
 /// [BaseRequest.followRedirects] must not follow one to another origin. On
-/// the web, the browser follows every redirect.
+/// the web, where the browser does not reveal where a redirect goes, the
+/// client follows no redirect and a redirected request fails like a request
+/// that could not reach the server. There, an [httpClient] must honor
+/// [BaseRequest.followRedirects] for the client to refuse a redirect.
 ///
 /// Set the `retryOptions` field of [storageOptions] to configure how an upload
 /// to Supabase storage that failed due to a network interruption is retried.
