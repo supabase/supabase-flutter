@@ -135,4 +135,42 @@ void main() {
       expect(request.headers[HttpHeader.apiKey], _apiKey);
     },
   );
+
+  group('channel httpSend', () {
+    void stubBroadcast() => httpClient.stub(
+      null,
+      method: HttpMethod.post,
+      path: '/realtime/v1/api/broadcast/room/events/ping',
+      statusCode: 202,
+    );
+
+    test('sends no Authorization without a session', () async {
+      stubBroadcast();
+      final supabase = buildClient();
+
+      await supabase.channel('room').httpSend(event: 'ping', payload: {});
+
+      final request = httpClient
+          .requestsTo('/realtime/v1/api/broadcast/room/events/ping')
+          .single;
+      expect(request.headers.containsKey(HttpHeader.authorization), isFalse);
+      expect(request.headers[HttpHeader.apiKey], _apiKey);
+    });
+
+    test('sends the session token when signed in', () async {
+      stubBroadcast();
+      final supabase = buildClient();
+      final session = await signInTestUser(supabase.auth);
+
+      await supabase.channel('room').httpSend(event: 'ping', payload: {});
+
+      final request = httpClient
+          .requestsTo('/realtime/v1/api/broadcast/room/events/ping')
+          .single;
+      expect(
+        request.headers[HttpHeader.authorization],
+        'Bearer ${session.accessToken}',
+      );
+    });
+  });
 }

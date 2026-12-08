@@ -1180,9 +1180,13 @@ class RealtimeClient {
 
   /// The token for a request that bypasses the socket, such as
   /// `RealtimeChannel.httpSend`: a fresh one from [customAccessToken] when set,
-  /// otherwise the current [accessToken].
+  /// otherwise the current [accessToken]. Null when the only token is the API
+  /// key, which such a request already sends in its `apikey` header.
   @internal
-  Future<String?> resolveAccessToken() => _provideAccessToken();
+  Future<String?> resolveAccessToken() async {
+    final token = await _provideAccessToken();
+    return token == parameters['apikey'] ? null : token;
+  }
 
   /// Asks [customAccessToken] for a token, falling back to the API key when it
   /// has none, or returns the current token when there is no provider.
