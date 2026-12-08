@@ -1455,10 +1455,40 @@ void main() {
       channel.onPresenceSync.listen((_) {});
 
       expect(channel.joinedOnce, isFalse);
+      channel.subscribe();
       expect(
         channel.joinPush.payload['config']['presence']['enabled'],
         isTrue,
       );
+    });
+
+    test('is rejected on an errored channel with presence off', () {
+      channel = RealtimeChannel('topic', socket);
+      channel.subscribe();
+      channel.joinPush.trigger(PushStatus.timeout, {});
+      expect(channel.isErrored, isTrue);
+
+      expect(() => channel.onPresenceSync, throwsPresenceOff());
+      expect(channel.bindingTypes, isNot(contains('presence')));
+
+      channel.rejoin();
+      expect(
+        channel.joinPush.payload['config']['presence']['enabled'],
+        isFalse,
+      );
+    });
+
+    test('is accepted on an errored channel with presence on', () {
+      channel = RealtimeChannel(
+        'topic',
+        socket,
+        config: const RealtimeChannelConfig(presenceEnabled: true),
+      );
+      channel.subscribe();
+      channel.joinPush.trigger(PushStatus.timeout, {});
+      expect(channel.isErrored, isTrue);
+
+      expect(() => channel.onPresenceSync, returnsNormally);
     });
   });
 
