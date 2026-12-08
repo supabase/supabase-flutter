@@ -160,7 +160,7 @@ class SupabaseClient {
             supabaseUrl,
             Uri.parse(_functionsUrl),
           );
-    _authApiHttpClient = tracedHttpClient;
+    _tracedHttpClient = tracedHttpClient;
     if (accessToken == null) {
       _authInstance = _initSupabaseAuthClient(authOptions);
     }
@@ -233,7 +233,7 @@ class SupabaseClient {
   final Client? _httpClient;
   late final Client _authHttpClient;
   late final Client _functionsHttpClient;
-  late final Client _authApiHttpClient;
+  late final Client _tracedHttpClient;
 
   AuthClient? _authInstance;
 
@@ -511,7 +511,7 @@ class SupabaseClient {
       url: _authUrl,
       headers: _authClientHeaders(),
       autoRefreshToken: authOptions.autoRefreshToken,
-      httpClient: _authApiHttpClient,
+      httpClient: _tracedHttpClient,
       asyncStorage: authOptions.asyncStorage ?? MemoryAuthAsyncStorage(),
       persistSession: authOptions.persistSession,
       storageKey: authOptions.storageKey,
@@ -570,7 +570,7 @@ class SupabaseClient {
       },
       headers: {HttpHeader.apiKey: _supabaseKey, ...headers},
       logLevel: options.logLevel,
-      httpClient: _authHttpClient,
+      httpClient: _tracedHttpClient,
       timeout: options.timeout ?? RealtimeConstants.defaultTimeout,
       connectionCloseTimeout:
           options.connectionCloseTimeout ??

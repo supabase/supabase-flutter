@@ -1131,11 +1131,10 @@ class RealtimeChannel {
 
     final requestId = response.headers.requestId;
     final traceId = request.headers.traceId;
-    final errorBody = tryDecodeJsonObject(response.body);
-    final reported = errorBody?['error'] ?? errorBody?['message'];
     throw RealtimeApiException(
-      switch (reported) {
-        final String message => message,
+      switch (tryDecodeJsonObject(response.body)) {
+        {'error': final String message} ||
+        {'message': final String message} => message,
         _ when response.statusCode == 404 =>
           'httpSend() requires Realtime server v2.97.0 or newer; the endpoint '
               'returned 404. Update your Supabase CLI to a recent version, or '
