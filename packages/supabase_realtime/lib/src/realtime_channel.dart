@@ -1067,11 +1067,6 @@ class RealtimeChannel {
       throw _persistOnPublicChannel;
     }
 
-    final headers = {
-      ..._broadcastHeaders,
-      HttpHeader.contentType: contentType.value,
-    };
-
     final query = {
       if (config.private) 'private': 'true',
       ...?persist?.toQueryParameters(),
@@ -1082,7 +1077,8 @@ class RealtimeChannel {
     ).replace(queryParameters: query.isEmpty ? null : query);
 
     final request = Request(HttpMethod.post.value, url)
-      ..headers.addAll(headers);
+      ..headers.addAll(_broadcastHeaders)
+      ..headers[HttpHeader.contentType] = contentType.value;
     switch (body) {
       case final String text:
         request.body = text;
