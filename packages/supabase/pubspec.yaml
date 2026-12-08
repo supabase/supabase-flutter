@@ -19,7 +19,6 @@ resolution: workspace
 
 dependencies:
   http: ^1.6.0
-  http_parser: ^4.1.2
   meta: ^1.7.0
   postgrest: 3.0.0-dev.19
   supabase_auth: 3.0.0-dev.16

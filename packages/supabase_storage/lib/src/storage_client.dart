@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
 import 'package:http/http.dart';
-import 'package:http_parser/http_parser.dart';
 import 'package:iceberg/iceberg.dart';
 import 'package:supabase_storage/src/logger.dart';
 import 'package:meta/meta.dart';

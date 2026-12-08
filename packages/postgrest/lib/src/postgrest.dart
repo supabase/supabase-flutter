@@ -1,5 +1,4 @@
 import 'package:http/http.dart';
-import 'package:http_parser/http_parser.dart';
 import 'package:meta/meta.dart';
 import 'package:postgrest/src/logger.dart';
 import 'package:postgrest/postgrest.dart';

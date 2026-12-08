@@ -8,10 +8,10 @@ import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart';
-import 'package:http_parser/http_parser.dart';
 import 'package:meta/meta.dart' show experimental;
 import 'package:supabase/supabase.dart';
-import 'package:supabase_common/supabase_common.dart' show Base64Url;
+import 'package:supabase_common/supabase_common.dart'
+    show Base64Url, CaseInsensitiveMap;
 import 'package:supabase_flutter/src/auth_async_resumable_upload_storage.dart';
 import 'package:supabase_flutter/src/supabase_flutter_constants.dart';
 import 'package:supabase_flutter/src/flutter_auth_client_options.dart';

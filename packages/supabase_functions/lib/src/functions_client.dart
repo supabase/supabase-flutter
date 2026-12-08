@@ -6,7 +6,6 @@ import 'package:supabase_functions/src/functions_constants.dart';
 import 'package:supabase_functions/src/types.dart';
 import 'package:supabase_functions/src/version.dart';
 import 'package:http/http.dart' as http;
-import 'package:http_parser/http_parser.dart';
 import 'package:http/http.dart' show MultipartRequest;
 import 'package:meta/meta.dart';
 import 'package:supabase_functions/src/logger.dart';
