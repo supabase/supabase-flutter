@@ -532,6 +532,8 @@ void main() {
         client.auth.headers,
         client.realtime.headers,
         client.storage.headers,
+        client.functions.headers,
+        client.rest.headers,
       ]) {
         expect(
           headers.keys.where((name) => name.toLowerCase() == 'x-client-info'),

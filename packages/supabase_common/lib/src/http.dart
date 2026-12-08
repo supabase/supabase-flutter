@@ -54,7 +54,7 @@ extension HeaderMap on Map<String, String> {
   }
 
   /// These headers on top of [defaults], leaving out every default that one
-  /// of these headers already sets in another casing.
+  /// of these headers already sets, in any casing.
   Map<String, String> withDefaults(Map<String, String> defaults) => {
     for (final MapEntry(:key, :value) in defaults.entries)
       if (header(key) == null) key: value,
