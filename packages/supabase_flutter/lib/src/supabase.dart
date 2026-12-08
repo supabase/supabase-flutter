@@ -374,7 +374,7 @@ class Supabase {
   /// brings it back to the foreground.
   bool _hiddenSinceResume = false;
 
-  /// [RealtimeClient.disconnects] once the lifecycle handling closed the
+  /// [RealtimeClient.disconnectCount] once the lifecycle handling closed the
   /// realtime socket. A resume only reopens a disconnected socket while no
   /// other disconnect, such as one by the app, has followed.
   int? _lifecycleDisconnects;
@@ -659,7 +659,7 @@ class Supabase {
       // waiting for the backoff of the client.
       if (realtime.connectionState == SocketState.disconnected &&
           // ignore: invalid_use_of_internal_member
-          _lifecycleDisconnects != realtime.disconnects) {
+          _lifecycleDisconnects != realtime.disconnectCount) {
         return;
       }
 
@@ -682,7 +682,7 @@ class Supabase {
   Future<void> _disconnectRealtime(RealtimeClient realtime) {
     final disconnecting = realtime.disconnect();
     // ignore: invalid_use_of_internal_member
-    _lifecycleDisconnects = realtime.disconnects;
+    _lifecycleDisconnects = realtime.disconnectCount;
     return disconnecting;
   }
 }

@@ -394,12 +394,12 @@ class RealtimeClient {
 
   /// Counts the calls to [_disconnect], so that a [connect] waiting for a
   /// close can tell that a later disconnect was requested meanwhile.
-  int _disconnects = 0;
+  int _disconnectCount = 0;
 
   /// How many times the socket has been disconnected, so that a caller can
   /// tell whether another disconnect followed its own.
   @internal
-  int get disconnects => _disconnects;
+  int get disconnectCount => _disconnectCount;
 
   /// Messages pushed while the socket was not connected, sent out once a
   /// connection is next established.
@@ -467,9 +467,9 @@ class RealtimeClient {
     if (_isDisposed) return;
     final closing = _closing;
     if (closing != null) {
-      final disconnects = _disconnects;
+      final disconnectCountBefore = _disconnectCount;
       await closing.catchError((Object _) {});
-      if (disconnects != _disconnects) return;
+      if (disconnectCountBefore != _disconnectCount) return;
     }
     if (_connection != null) {
       if (_connectionState != SocketState.closed) {
@@ -565,9 +565,9 @@ class RealtimeClient {
   /// [disconnect] ran in the meantime.
   Future<bool> _disconnectBeforeConnect() async {
     final disconnecting = _disconnect();
-    final disconnects = _disconnects;
+    final disconnectCountBefore = _disconnectCount;
     await disconnecting;
-    return _connection == null && disconnects == _disconnects;
+    return _connection == null && disconnectCountBefore == _disconnectCount;
   }
 
   /// Disconnects the socket with status [code] and [reason] for the
@@ -587,7 +587,7 @@ class RealtimeClient {
   Future<void> _disconnect({int? code, String? reason}) async {
     _cancelPendingDisconnect();
     _accessTokenResolution++;
-    _disconnects++;
+    _disconnectCount++;
     // An armed backoff timer would otherwise reopen the connection after the
     // user disconnected, also when the socket already dropped or creating the
     // transport threw.
