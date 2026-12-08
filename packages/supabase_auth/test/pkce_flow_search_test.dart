@@ -139,7 +139,8 @@ void main() {
       expect(client.currentSession, isNull);
     });
 
-    test('stores no session when a sign out ends the search', () async {
+    test('stores no session and revokes it when a sign out ends the '
+        'search', () async {
       final older = await client.getOAuthSignInUrl(
         provider: OAuthProvider.google,
       );
@@ -156,14 +157,23 @@ void main() {
           ),
         );
       }, path: '/auth/v1/token');
+      httpClient.stubSignOut();
 
       await expectLater(
         client.exchangeCodeForSession('auth-code'),
-        throwsA(isA<AuthException>()),
+        throwsA(
+          isA<AuthException>().having(
+            (exception) => exception.message,
+            'message',
+            startsWith('The user signed out after the link was opened'),
+          ),
+        ),
       );
+      await pumpEventQueue();
 
       expect(submittedVerifiers(), hasLength(2));
       expect(client.currentSession, isNull);
+      expect(httpClient.requestsTo('/auth/v1/logout'), hasLength(1));
     });
 
     test('fails before any request when no flow is pending', () async {
