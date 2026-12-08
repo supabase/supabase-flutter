@@ -16,6 +16,7 @@ class _Server {
   final sent = <List<dynamic>>[];
   var refuseConnections = false;
   var throwOnConnect = false;
+  var readyDelay = Duration.zero;
   var connectCalls = 0;
 
   WebSocketChannel connect(String url, Map<String, String> headers) {
@@ -28,10 +29,13 @@ class _Server {
     final channel = MockIOWebSocketChannel();
     final sink = MockWebSocketSink();
     final refused = refuseConnections;
+    final delay = readyDelay;
     when(() => channel.ready).thenAnswer(
       (_) => refused
           ? Future.error(const SocketException('refused'))
-          : Future.value(),
+          : delay == Duration.zero
+          ? Future.value()
+          : Future.delayed(delay),
     );
     when(() => channel.stream).thenAnswer((_) => incoming.stream);
     when(() => channel.sink).thenReturn(sink);
@@ -207,6 +211,44 @@ void main() {
         server.throwOnConnect = false;
         async.elapse(const Duration(seconds: 1));
         expect(server.connectCalls, 3);
+        expect(client.isConnected, isTrue);
+
+        unawaited(client.disconnect());
+        async.flushMicrotasks();
+      });
+    });
+
+    test('does not reconnect after a disconnect', () {
+      fakeAsync((async) {
+        final client = createClient(
+          reconnectAfter: (_) => const Duration(seconds: 1),
+        );
+        client.onStatusChange.listen((_) {}, onError: (_) {});
+        server.throwOnConnect = true;
+        unawaited(client.connect());
+        async.flushMicrotasks();
+
+        unawaited(client.disconnect());
+        async.elapse(const Duration(seconds: 5));
+        expect(server.connectCalls, 1);
+      });
+    });
+
+    test('a connect cancels the waiting reconnect', () {
+      fakeAsync((async) {
+        final client = createClient(
+          reconnectAfter: (_) => const Duration(seconds: 1),
+        );
+        client.onStatusChange.listen((_) {}, onError: (_) {});
+        server.throwOnConnect = true;
+        unawaited(client.connect());
+        async.flushMicrotasks();
+
+        server.throwOnConnect = false;
+        server.readyDelay = const Duration(seconds: 2);
+        unawaited(client.connect());
+        async.elapse(const Duration(seconds: 5));
+        expect(server.connectCalls, 2);
         expect(client.isConnected, isTrue);
 
         unawaited(client.disconnect());

@@ -478,6 +478,7 @@ class RealtimeClient {
       realtimeLogger.fine('Connecting');
       _startNetworkWakeSpacing();
       _connectionState = SocketState.connecting;
+      _reconnectTimer.cancel();
       realtimeLogger.finest('Connecting to $_loggableEndpointUrl');
       localConnection = transport(endpointUrl, Map.of(_headers));
     } catch (error) {
@@ -580,6 +581,11 @@ class RealtimeClient {
     _cancelPendingDisconnect();
     _accessTokenResolution++;
     _disconnects++;
+    // An armed backoff timer would otherwise reopen the connection after the
+    // user disconnected, also when the socket already dropped or creating the
+    // transport threw.
+    _reconnectTimer.cancel();
+    _stopNetworkWakeSpacing();
     final localConnection = _connection;
     if (localConnection != null) {
       (Object, StackTrace)? closeError;
@@ -625,13 +631,6 @@ class RealtimeClient {
         }
         _connectionState = SocketState.disconnected;
       }
-
-      // Cancel any reconnect scheduled by `_onConnectionClose`. When the socket
-      // has already dropped (`connectionState == closed`) the block above is
-      // skipped, so without this an armed backoff timer would fire after the
-      // user explicitly disconnected and silently reopen the connection.
-      _reconnectTimer.cancel();
-      _stopNetworkWakeSpacing();
 
       _connection = null;
       final subscription = _connectionSubscription;
