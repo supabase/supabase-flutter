@@ -126,31 +126,48 @@ jobs:
           api_url=$(supabase status -o json --workdir examples | jq -r .API_URL)
           key=$SUPABASE_AUTH_PUBLISHABLE_KEY
 
-          cloudflared tunnel --no-autoupdate --url "$api_url" \
-            --metrics "$METRICS_ADDRESS" > cloudflared.log 2>&1 &
-          tunnel_process=$!
-
           # Ask cloudflared for the hostname it was assigned instead of reading
           # it back out of its log: /ready turns 200 once a connection to the
           # edge is up, and /quicktunnel then answers {"hostname": "..."}.
-          public_hostname=""
-          for _ in $(seq 1 60); do
-            if ! kill -0 "$tunnel_process" 2>/dev/null; then
+          open_tunnel() {
+            cloudflared tunnel --no-autoupdate --url "$api_url" \
+              --metrics "$METRICS_ADDRESS" > cloudflared.log 2>&1 &
+            tunnel_process=$!
+            public_hostname=""
+            for _ in $(seq 1 60); do
+              if ! kill -0 "$tunnel_process" 2>/dev/null; then
+                return 1
+              fi
+              # No -S: a 503 here is the normal answer while it connects.
+              if curl -fs -o /dev/null "http://$METRICS_ADDRESS/ready"; then
+                public_hostname=$(curl -fsS "http://$METRICS_ADDRESS/quicktunnel" \
+                  | jq -r '.hostname // empty' || true)
+                if [ -n "$public_hostname" ]; then
+                  return 0
+                fi
+              fi
+              sleep 2
+            done
+            return 1
+          }
+
+          # trycloudflare.com rate limits quick tunnels with a 429, which
+          # clears after a while, so back off and ask again.
+          attempts=5
+          for attempt in $(seq 1 "$attempts"); do
+            if open_tunnel; then
               break
             fi
-            # No -S: a 503 here is the normal answer while it connects.
-            if curl -fs -o /dev/null "http://$METRICS_ADDRESS/ready"; then
-              public_hostname=$(curl -fsS "http://$METRICS_ADDRESS/quicktunnel" \
-                | jq -r '.hostname // empty' || true)
-              if [ -n "$public_hostname" ]; then
-                break
-              fi
+            kill "$tunnel_process" 2>/dev/null || true
+            wait "$tunnel_process" 2>/dev/null || true
+            echo "Attempt $attempt of $attempts to open a cloudflared tunnel failed." >&2
+            cat cloudflared.log >&2
+            if [ "$attempt" -lt "$attempts" ]; then
+              sleep $((15 * 2 ** (attempt - 1)))
             fi
-            sleep 2
           done
           if [ -z "$public_hostname" ]; then
             echo "Failed to open a cloudflared tunnel." >&2
-            cat cloudflared.log >&2
             exit 1
           fi
           public_url="https://$public_hostname"
@@ -303,7 +320,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for _ in $(seq 1 90); do
+          for _ in $(seq 1 120); do
             if gh run download "${{ github.run_id }}" -n "supabase-endpoint-${{ github.run_attempt }}" -D endpoint; then
               break
             fi
