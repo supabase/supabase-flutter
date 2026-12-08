@@ -473,17 +473,22 @@ class RealtimeClient {
       if (!await _disconnectBeforeConnect()) return;
     }
 
+    final WebSocketChannel localConnection;
     try {
       realtimeLogger.fine('Connecting');
       _startNetworkWakeSpacing();
-      realtimeLogger.finest('Connecting to $_loggableEndpointUrl');
       _connectionState = SocketState.connecting;
-      final WebSocketChannel localConnection = transport(
-        endpointUrl,
-        Map.of(_headers),
-      );
-      _connection = localConnection;
+      realtimeLogger.finest('Connecting to $_loggableEndpointUrl');
+      localConnection = transport(endpointUrl, Map.of(_headers));
+    } catch (error) {
+      _connectionState = SocketState.closed;
+      _onConnectionError(error);
+      _reconnectTimer.scheduleTimeout();
+      return;
+    }
+    _connection = localConnection;
 
+    try {
       try {
         await localConnection.ready;
       } catch (error) {

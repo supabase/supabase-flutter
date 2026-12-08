@@ -15,8 +15,14 @@ class _Server {
   final connections = <StreamController<dynamic>>[];
   final sent = <List<dynamic>>[];
   var refuseConnections = false;
+  var throwOnConnect = false;
+  var connectCalls = 0;
 
   WebSocketChannel connect(String url, Map<String, String> headers) {
+    connectCalls++;
+    if (throwOnConnect) {
+      throw const SocketException('no network');
+    }
     final incoming = StreamController<dynamic>();
     connections.add(incoming);
     final channel = MockIOWebSocketChannel();
@@ -172,6 +178,41 @@ void main() {
         expect(server.sentEvents('phx_join'), hasLength(4));
       },
     );
+  });
+
+  group('a transport that throws', () {
+    test('reports the error, closes the socket and reconnects', () {
+      fakeAsync((async) {
+        final attempts = <int>[];
+        final client = createClient(
+          reconnectAfter: (attempt) {
+            attempts.add(attempt);
+            return const Duration(seconds: 1);
+          },
+        );
+        final errors = <Object>[];
+        client.onStatusChange.listen((_) {}, onError: errors.add);
+        server.throwOnConnect = true;
+        unawaited(client.connect());
+        async.flushMicrotasks();
+
+        expect(errors.single, isA<RealtimeTransportException>());
+        expect(client.connectionState, SocketState.closed);
+        expect(attempts, [1]);
+
+        async.elapse(const Duration(seconds: 1));
+        expect(server.connectCalls, 2);
+        expect(attempts, [1, 2]);
+
+        server.throwOnConnect = false;
+        async.elapse(const Duration(seconds: 1));
+        expect(server.connectCalls, 3);
+        expect(client.isConnected, isTrue);
+
+        unawaited(client.disconnect());
+        async.flushMicrotasks();
+      });
+    });
   });
 
   group('a missing heartbeat reply', () {
