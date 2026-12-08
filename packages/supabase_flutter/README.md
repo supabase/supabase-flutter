@@ -754,13 +754,15 @@ channel.subscribe();
 
 ### Realtime and the app lifecycle
 
-`Supabase` disconnects the realtime socket when the app is paused, and
-reconnects it, rejoining every joined channel, when the app is resumed. Every
-reconnect costs a new socket and a new authorization of each channel.
+`Supabase` keeps the realtime socket open when the app is paused. The operating
+system may close it while the app is suspended, so when the app returns to the
+foreground the socket is probed with a heartbeat and replaced if the server does
+not answer within a few seconds. A socket that closed in the meantime is
+reconnected, and every joined channel is rejoined.
 
-On iOS, a full-screen view such as a video ad or a system sheet reports the
-app as paused while it is on screen. Pass `RealtimeLifecycleOptions` to keep
-the socket open through pauses shorter than a grace period:
+Pass `RealtimeLifecycleOptions` to disconnect the socket once the app has been
+paused for a while instead, which also leaves presence for the other members of
+each channel:
 
 ```dart
 await Supabase.initialize(
@@ -775,7 +777,8 @@ await Supabase.initialize(
 `RealtimeLifecycleOptions.manual()` keeps the socket out of the app lifecycle
 entirely. The socket then stays open in the background until the operating
 system closes it, and the realtime client reconnects and rejoins its channels
-once the app runs again.
+once the app runs again, without a probe when the app returns to the
+foreground.
 
 ### Reconnect when the network returns
 

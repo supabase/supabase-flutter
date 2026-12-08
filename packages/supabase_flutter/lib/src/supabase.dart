@@ -122,10 +122,10 @@ class Supabase {
   /// of that client set their own. See [SupabaseClient] for details.
   ///
   /// [realtimeLifecycleOptions] controls how the realtime socket follows the
-  /// app lifecycle. By default it is disconnected as soon as the app is paused
-  /// and reconnected, with every joined channel rejoined, when the app is
-  /// resumed. See [RealtimeLifecycleOptions] to delay the disconnect or to
-  /// manage the socket yourself.
+  /// app lifecycle. By default it stays open when the app is paused and is
+  /// probed when the app returns to the foreground. See
+  /// [RealtimeLifecycleOptions] to disconnect it after a pause or to manage the
+  /// socket yourself.
   ///
   /// [authOptions] configures authentication behavior. The session and the
   /// pkce code verifiers are stored in shared preferences by default. Pass a
@@ -522,16 +522,18 @@ class Supabase {
             _cancelPendingPause();
             _enqueueLifecycle(state);
           case AppLifecycleState.paused:
-            final delay = _realtimeLifecycleOptions.disconnectAfterPause;
-            if (delay == Duration.zero) {
-              _enqueueLifecycle(state);
-            } else {
-              _cancelPendingPause();
-              _pausedAt = clock.now();
-              _pendingPause = Timer(delay, () {
+            switch (_realtimeLifecycleOptions.disconnectAfterPause) {
+              case null:
+                break;
+              case Duration.zero:
+                _enqueueLifecycle(state);
+              case final delay:
                 _cancelPendingPause();
-                _enqueueLifecycle(AppLifecycleState.paused);
-              });
+                _pausedAt = clock.now();
+                _pendingPause = Timer(delay, () {
+                  _cancelPendingPause();
+                  _enqueueLifecycle(AppLifecycleState.paused);
+                });
             }
           case AppLifecycleState.hidden:
             _hiddenSinceResume = true;
@@ -590,9 +592,11 @@ class Supabase {
 
   bool _pendingPauseExpired() {
     final pausedAt = _pausedAt;
-    if (_pendingPause == null || pausedAt == null) return false;
-    return clock.now().difference(pausedAt) >=
-        _realtimeLifecycleOptions.disconnectAfterPause;
+    final delay = _realtimeLifecycleOptions.disconnectAfterPause;
+    if (_pendingPause == null || pausedAt == null || delay == null) {
+      return false;
+    }
+    return clock.now().difference(pausedAt) >= delay;
   }
 
   void _cancelPendingPause() {

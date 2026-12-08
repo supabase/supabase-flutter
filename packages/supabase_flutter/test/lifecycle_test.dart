@@ -163,8 +163,74 @@ void main() {
     binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   }
 
-  group('Lifecycle realtime reconnection', () {
+  group('RealtimeLifecycleOptions default', () {
     setUp(initializeSupabase);
+
+    test('pausing leaves the socket open', () async {
+      final realtime = Supabase.instance.client.realtime;
+      realtime.channel('test');
+      await connectAndReady(realtime);
+
+      pause();
+      await pumpEventQueue();
+
+      expect(realtime.connectionState, SocketState.open);
+    });
+
+    test('resuming probes the socket kept open through the pause', () async {
+      final realtime = Supabase.instance.client.realtime;
+      realtime.channel('test');
+      await connectAndReady(realtime);
+      final heartbeats = <RealtimeHeartbeatStatus>[];
+      final subscription = realtime.onHeartbeat.listen(heartbeats.add);
+      addTearDown(subscription.cancel);
+
+      pause();
+      resume();
+      await settleLifecycle();
+
+      expect(heartbeats, [RealtimeHeartbeatStatus.sent]);
+      expect(realtime.connectionState, SocketState.open);
+      expect(readyCompleters, hasLength(1), reason: 'no reconnect happened');
+    });
+
+    test('resuming reconnects a socket that closed during the pause', () async {
+      final realtime = Supabase.instance.client.realtime;
+      realtime.channel('test');
+      await connectAndReady(realtime);
+
+      pause();
+      await realtime.disconnect();
+      resume();
+      await settleLifecycle();
+
+      expect(realtime.connectionState, SocketState.open);
+      expect(readyCompleters, hasLength(2));
+    });
+
+    test('detached disconnects the socket', () async {
+      final realtime = Supabase.instance.client.realtime;
+      realtime.channel('test');
+      await connectAndReady(realtime);
+
+      pause();
+      TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(
+        AppLifecycleState.detached,
+      );
+      await pumpEventQueue();
+
+      expect(realtime.connectionState, SocketState.disconnected);
+    });
+  });
+
+  group('Lifecycle realtime reconnection', () {
+    setUp(
+      () => initializeSupabase(
+        realtimeLifecycleOptions: const RealtimeLifecycleOptions(
+          disconnectAfterPause: Duration.zero,
+        ),
+      ),
+    );
 
     test('paused then resumed waits for disconnect '
         'before reconnecting', () async {
