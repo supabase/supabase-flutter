@@ -334,7 +334,7 @@ void main() {
       ).called(1);
     });
 
-    test('disconnecting a closed connections stays closed', () async {
+    test('disconnecting a dropped connection marks it disconnected', () async {
       socket = RealtimeClient(
         'ws://localhost:${mockServer.port}',
         reconnectAfter: (_) => const Duration(minutes: 1),
@@ -351,12 +351,8 @@ void main() {
       expect(socket.connectionState, SocketState.closed);
       expect(socket.connection, isNotNull);
 
-      final disconnectFuture = socket.disconnect();
-
-      // `connectionState` stays `closed` during disconnect
-      expect(socket.connectionState, SocketState.closed);
-      await disconnectFuture;
-      expect(socket.connectionState, SocketState.closed);
+      await socket.disconnect();
+      expect(socket.connectionState, SocketState.disconnected);
       expect(socket.connection, isNull);
     });
 

@@ -374,6 +374,11 @@ class Supabase {
   /// brings it back to the foreground.
   bool _hiddenSinceResume = false;
 
+  /// [RealtimeClient.disconnectCount] once the lifecycle handling closed the
+  /// realtime socket. A resume only reopens a disconnected socket while no
+  /// other disconnect, such as one by the app, has followed.
+  int? _lifecycleDisconnects;
+
   /// Serial queue for lifecycle operations (connect/disconnect). Each event
   /// appends via `.then()` so operations never overlap. Null while no
   /// operation is in flight, so [dispose] has nothing to await.
@@ -413,6 +418,7 @@ class Supabase {
 
     _targetLifecycleState = null;
     _hiddenSinceResume = false;
+    _lifecycleDisconnects = null;
     _cancelPendingPause();
     lifecycleListener?.dispose();
 
@@ -640,13 +646,27 @@ class Supabase {
       if (realtime.channels.isEmpty) return;
 
       if (replaceConnection && realtime.isConnected) {
-        await realtime.disconnect();
+        await _disconnectRealtime(realtime);
         if (_targetLifecycleState != AppLifecycleState.resumed) return;
       }
 
       // Already connected (e.g. coming from [AppLifecycleState.inactive]
       // where no disconnect happened).
       if (realtime.isConnected) return;
+
+      // A socket the app closed with [RealtimeClient.disconnect] stays
+      // closed. One that dropped is reconnected right away instead of
+      // waiting for the backoff of the client.
+      final closedByApp = switch (realtime.connectionState) {
+        SocketState.disconnecting || SocketState.disconnected =>
+          // ignore: invalid_use_of_internal_member
+          _lifecycleDisconnects != realtime.disconnectCount,
+        SocketState.connecting ||
+        SocketState.open ||
+        SocketState.closed ||
+        null => false,
+      };
+      if (closedByApp) return;
 
       // The client rejoins the channels the disconnect left behind once the
       // connection opens.
@@ -659,9 +679,16 @@ class Supabase {
       // These states are not triggered on web
       if (realtime.isConnected ||
           realtime.connectionState == SocketState.connecting) {
-        await realtime.disconnect();
+        await _disconnectRealtime(realtime);
       }
     }
+  }
+
+  Future<void> _disconnectRealtime(RealtimeClient realtime) {
+    final disconnecting = realtime.disconnect();
+    // ignore: invalid_use_of_internal_member
+    _lifecycleDisconnects = realtime.disconnectCount;
+    return disconnecting;
   }
 }
 
