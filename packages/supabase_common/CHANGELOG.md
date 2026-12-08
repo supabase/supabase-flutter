@@ -1,3 +1,11 @@
+## 3.0.0-dev.13
+
+> Note: This release has breaking changes.
+
+ - **FIX**: correct dartdocs that contradict the code ([#2287](https://github.com/supabase/supabase-flutter/issues/2287)). ([c133afcc](https://github.com/supabase/supabase-flutter/commit/c133afcc4c8581bb882266e58c7a6d8947a00f87))
+ - **BREAKING** **REFACTOR**(postgrest): name the server time value serverTime ([#2264](https://github.com/supabase/supabase-flutter/issues/2264)). ([322c0d5e](https://github.com/supabase/supabase-flutter/commit/322c0d5ec8cb58747ae0e2c071182ea1e7f5b3ef))
+ - **BREAKING** **FEAT**(auth): decide what a session URL holds from its parameters ([#2320](https://github.com/supabase/supabase-flutter/issues/2320)). ([22e8fc44](https://github.com/supabase/supabase-flutter/commit/22e8fc44a1210f0e33b0572c4d23fd0667f5b6db))
+
 ## 3.0.0-dev.12
 
 > Note: This release has breaking changes.

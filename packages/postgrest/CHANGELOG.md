@@ -1,3 +1,19 @@
+## 3.0.0-dev.20
+
+> Note: This release has breaking changes.
+
+ - **FIX**(postgrest): cancel the request when timeout() on a query passes ([#2332](https://github.com/supabase/supabase-flutter/issues/2332)). ([bec7ecdd](https://github.com/supabase/supabase-flutter/commit/bec7ecdd335174655998a70235255ef5a380ec12))
+ - **FIX**(postgrest): make PostgrestApiException.toJson round-trip through fromJson ([#2290](https://github.com/supabase/supabase-flutter/issues/2290)). ([e9f0b3ba](https://github.com/supabase/supabase-flutter/commit/e9f0b3bac59ce38d84377d9584ee45bb77937551))
+ - **FIX**(postgrest): merge a Prefer set on a typed builder like the untyped builders ([#2289](https://github.com/supabase/supabase-flutter/issues/2289)). ([cb2ca11c](https://github.com/supabase/supabase-flutter/commit/cb2ca11ce21627d936ab2ef96feacfef2b33ecc4))
+ - **FIX**(postgrest): reject list and map arguments in an rpc head() ([#2276](https://github.com/supabase/supabase-flutter/issues/2276)). ([ec2d1aa3](https://github.com/supabase/supabase-flutter/commit/ec2d1aa3688d50312729fd7d04ecbaaf8f7bba20))
+ - **FIX**(postgrest): merge a Prefer set on the query builder instead of replacing it ([#2249](https://github.com/supabase/supabase-flutter/issues/2249)). ([6d3f2cc5](https://github.com/supabase/supabase-flutter/commit/6d3f2cc5a454e3635288ed25143910da381e8e42))
+ - **FIX**(postgrest): send NaN and Infinity as text in rpc() arguments ([#2277](https://github.com/supabase/supabase-flutter/issues/2277)). ([cbe3359f](https://github.com/supabase/supabase-flutter/commit/cbe3359f0d221e75cb18593b47d4ea1c0f54f052))
+ - **FIX**(postgrest): send an rpc(get: true) argument starting with not. as a POST ([#2278](https://github.com/supabase/supabase-flutter/issues/2278)). ([1ab1ce48](https://github.com/supabase/supabase-flutter/commit/1ab1ce4863ea706e32eb8834653ce5b27cbf7f6f))
+ - **FIX**(postgrest): send rpc(get: true) as a POST for list, map and not. arguments ([#2273](https://github.com/supabase/supabase-flutter/issues/2273)). ([ef2b5495](https://github.com/supabase/supabase-flutter/commit/ef2b5495af455ad7d5c110446ab1c44da0510c31))
+ - **FIX**(postgrest): read NaN and Infinity floats instead of throwing ([#2257](https://github.com/supabase/supabase-flutter/issues/2257)). ([ba643a11](https://github.com/supabase/supabase-flutter/commit/ba643a1186a4c53da1b2bd29ec29fdf66568d753))
+ - **FIX**(postgrest): send an empty query parameter as key= so an RPC gets it ([#2261](https://github.com/supabase/supabase-flutter/issues/2261)). ([0f813094](https://github.com/supabase/supabase-flutter/commit/0f8130945fa988662cc0cc68797b5ecd07b03744))
+ - **BREAKING** **REFACTOR**(postgrest): name the server time value serverTime ([#2264](https://github.com/supabase/supabase-flutter/issues/2264)). ([322c0d5e](https://github.com/supabase/supabase-flutter/commit/322c0d5ec8cb58747ae0e2c071182ea1e7f5b3ef))
+
 ## 3.0.0-dev.19
 
 > Note: This release has breaking changes.

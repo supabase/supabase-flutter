@@ -1,3 +1,17 @@
+## 3.0.0-dev.20
+
+> Note: This release has breaking changes.
+
+ - **FIX**(supabase): follow no redirect on the web ([#2335](https://github.com/supabase/supabase-flutter/issues/2335)). ([69ad7998](https://github.com/supabase/supabase-flutter/commit/69ad79984a0b58d9c70a22f0167244fbfe1ba9c1))
+ - **FIX**(realtime): send httpSend without a bearer API key and keep the 404 body message ([#2325](https://github.com/supabase/supabase-flutter/issues/2325)). ([42f764f4](https://github.com/supabase/supabase-flutter/commit/42f764f404f57e290eade7279d8bdaa8cc640894))
+ - **FIX**(supabase): listen to typed table changes in the client's default schema ([#2284](https://github.com/supabase/supabase-flutter/issues/2284)). ([0616a354](https://github.com/supabase/supabase-flutter/commit/0616a354b8f741d79291de10961cbb1eb758eca7))
+ - **FIX**(supabase): refill a limited stream after a deletion ([#2279](https://github.com/supabase/supabase-flutter/issues/2279)). ([3bda9004](https://github.com/supabase/supabase-flutter/commit/3bda900434e4df9ab1fa58ce94c3a1348622f9c1))
+ - **FIX**(supabase): keep the client's X-Client-Info when its headers are replaced ([#2251](https://github.com/supabase/supabase-flutter/issues/2251)). ([a6e497f8](https://github.com/supabase/supabase-flutter/commit/a6e497f84ce40faaa734e92af325e80a829a0f66))
+ - **BREAKING** **FIX**(auth): emit signedOut without a session and sign out on any rejected refresh ([#2319](https://github.com/supabase/supabase-flutter/issues/2319)). ([2f199b6a](https://github.com/supabase/supabase-flutter/commit/2f199b6aa309d6e20d2deae27e8eb2cbc799858f))
+ - **BREAKING** **FIX**(supabase): return a redirect to another origin instead of following it ([#2293](https://github.com/supabase/supabase-flutter/issues/2293)). ([1be830a3](https://github.com/supabase/supabase-flutter/commit/1be830a343d050f3578e573a86e5b2e4d6ae4c59))
+ - **BREAKING** **FIX**: dispose and await every service client from SupabaseClient.dispose ([#2292](https://github.com/supabase/supabase-flutter/issues/2292)). ([439093b6](https://github.com/supabase/supabase-flutter/commit/439093b6b819c4406d1083c2783307cd41ebeb1c))
+ - **BREAKING** **FEAT**(auth): decide what a session URL holds from its parameters ([#2320](https://github.com/supabase/supabase-flutter/issues/2320)). ([22e8fc44](https://github.com/supabase/supabase-flutter/commit/22e8fc44a1210f0e33b0572c4d23fd0667f5b6db))
+
 ## 3.0.0-dev.19
 
 > Note: This release has breaking changes.

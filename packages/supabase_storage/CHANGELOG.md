@@ -1,3 +1,14 @@
+## 3.0.0-dev.17
+
+> Note: This release has breaking changes.
+
+ - **FIX**(storage): report only the confirmed bytes once a resumable chunk fails ([#2311](https://github.com/supabase/supabase-flutter/issues/2311)). ([183d7b76](https://github.com/supabase/supabase-flutter/commit/183d7b769e7f489b93a5658b15fa0917aba90acb))
+ - **FIX**(storage): keep the trace of a resumable upload request across retries and errors ([#2315](https://github.com/supabase/supabase-flutter/issues/2315)). ([4f15ada1](https://github.com/supabase/supabase-flutter/commit/4f15ada1a678f717ea4f2e146bf54070b44f2074))
+ - **FIX**(storage): drop client-side checks the storage service already enforces ([#2312](https://github.com/supabase/supabase-flutter/issues/2312)). ([3a8810c7](https://github.com/supabase/supabase-flutter/commit/3a8810c74f2c79cbe5405ea65207ba627b77978b))
+ - **FIX**(storage): report a resumable upload over an existing object as KeyAlreadyExists ([#2299](https://github.com/supabase/supabase-flutter/issues/2299)). ([cba2fc34](https://github.com/supabase/supabase-flutter/commit/cba2fc342c556607e790b4cd0a9da995a56c7353))
+ - **FIX**(storage): make StorageFileApi.bucketId non-nullable ([#2286](https://github.com/supabase/supabase-flutter/issues/2286)). ([5d676a90](https://github.com/supabase/supabase-flutter/commit/5d676a909a8ae4564dda51a5ae99231a8c241f0c))
+ - **BREAKING** **FIX**: dispose and await every service client from SupabaseClient.dispose ([#2292](https://github.com/supabase/supabase-flutter/issues/2292)). ([439093b6](https://github.com/supabase/supabase-flutter/commit/439093b6b819c4406d1083c2783307cd41ebeb1c))
+
 ## 3.0.0-dev.16
 
 > Note: This release has breaking changes.

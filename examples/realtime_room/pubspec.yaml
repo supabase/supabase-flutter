@@ -14,12 +14,12 @@ resolution: workspace
 dependencies:
   flutter:
     sdk: flutter
-  supabase_flutter: ^3.0.0-dev.19
+  supabase_flutter: ^3.0.0-dev.20
 
 dev_dependencies:
-  supabase_typegen: ^0.9.2
+  supabase_typegen: ^0.10.0
   supabase_lints: ^0.1.2
-  supabase_test: ^0.9.1
+  supabase_test: ^0.9.2
   flutter_test:
     sdk: flutter
   integration_test:

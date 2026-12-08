@@ -1,3 +1,12 @@
+## 0.10.0
+
+> Note: This release has breaking changes.
+
+ - **FIX**(postgrest): send rpc(get: true) as a POST for list, map and not. arguments ([#2273](https://github.com/supabase/supabase-flutter/issues/2273)). ([ef2b5495](https://github.com/supabase/supabase-flutter/commit/ef2b5495af455ad7d5c110446ab1c44da0510c31))
+ - **FIX**(postgrest): read NaN and Infinity floats instead of throwing ([#2257](https://github.com/supabase/supabase-flutter/issues/2257)). ([ba643a11](https://github.com/supabase/supabase-flutter/commit/ba643a1186a4c53da1b2bd29ec29fdf66568d753))
+ - **BREAKING** **REFACTOR**(postgrest): name the server time value serverTime ([#2264](https://github.com/supabase/supabase-flutter/issues/2264)). ([322c0d5e](https://github.com/supabase/supabase-flutter/commit/322c0d5ec8cb58747ae0e2c071182ea1e7f5b3ef))
+ - **BREAKING** **FEAT**(typegen): offer get on generated calls of volatile functions ([#2331](https://github.com/supabase/supabase-flutter/issues/2331)). ([807d4f37](https://github.com/supabase/supabase-flutter/commit/807d4f37c910ae4bb5eb7dddf67c6b3e2df0ed10))
+
 ## 0.9.2
 
  - **FEAT**(postgrest): let generated write types set a column to the server's current time ([#2217](https://github.com/supabase/supabase-flutter/issues/2217)). ([a9d7614e](https://github.com/supabase/supabase-flutter/commit/a9d7614e6cb8d9975691d286192d8b7897e663e6))

@@ -1,3 +1,17 @@
+## 3.0.0-dev.20
+
+> Note: This release has breaking changes.
+
+ - **FIX**(supabase_flutter): keep a realtime socket the app closed closed on resume ([#2328](https://github.com/supabase/supabase-flutter/issues/2328)). ([db33a5a4](https://github.com/supabase/supabase-flutter/commit/db33a5a487f5d8ee48f9c987b632ecffd56bcdc0))
+ - **FIX**(realtime): reconnect when creating the transport throws ([#2324](https://github.com/supabase/supabase-flutter/issues/2324)). ([0c1f4cce](https://github.com/supabase/supabase-flutter/commit/0c1f4ccec8e0f817964a93b9ae8ef7c23e0e82f1))
+ - **FIX**(auth): sign in on an email change link without that user's session ([#2296](https://github.com/supabase/supabase-flutter/issues/2296)). ([6feff892](https://github.com/supabase/supabase-flutter/commit/6feff892cb321ad829dcc96a4b75d54f8d06d2eb))
+ - **FIX**: correct dartdocs that contradict the code ([#2287](https://github.com/supabase/supabase-flutter/issues/2287)). ([c133afcc](https://github.com/supabase/supabase-flutter/commit/c133afcc4c8581bb882266e58c7a6d8947a00f87))
+ - **BREAKING** **FIX**(supabase_flutter): keep the realtime socket open when the app is paused ([#2326](https://github.com/supabase/supabase-flutter/issues/2326)). ([171fc387](https://github.com/supabase/supabase-flutter/commit/171fc38771f6ffa1daf37090fee182fb901e1e47))
+ - **BREAKING** **FIX**(auth): try every pending PKCE flow when a code carries no flow id ([#2318](https://github.com/supabase/supabase-flutter/issues/2318)). ([ef1ec38c](https://github.com/supabase/supabase-flutter/commit/ef1ec38c16212c78bfd0600f28454bead1f659da))
+ - **BREAKING** **FIX**(supabase): return a redirect to another origin instead of following it ([#2293](https://github.com/supabase/supabase-flutter/issues/2293)). ([1be830a3](https://github.com/supabase/supabase-flutter/commit/1be830a343d050f3578e573a86e5b2e4d6ae4c59))
+ - **BREAKING** **FIX**(auth): return the PKCE flow id from getSSOSignInUrl ([#2285](https://github.com/supabase/supabase-flutter/issues/2285)). ([e66fe2fc](https://github.com/supabase/supabase-flutter/commit/e66fe2fca31479153d1714b89f00269a455244c2))
+ - **BREAKING** **FEAT**(auth): decide what a session URL holds from its parameters ([#2320](https://github.com/supabase/supabase-flutter/issues/2320)). ([22e8fc44](https://github.com/supabase/supabase-flutter/commit/22e8fc44a1210f0e33b0572c4d23fd0667f5b6db))
+
 ## 3.0.0-dev.19
 
 > Note: This release has breaking changes.

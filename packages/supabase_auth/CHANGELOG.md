@@ -1,3 +1,28 @@
+## 3.0.0-dev.17
+
+> Note: This release has breaking changes.
+
+ - **REFACTOR**(auth): leave unset request fields to the service defaults ([#2316](https://github.com/supabase/supabase-flutter/issues/2316)). ([c3f5ead7](https://github.com/supabase/supabase-flutter/commit/c3f5ead7189c4282ae80a64a771c62a67d7d8a32))
+ - **FIX**(supabase_auth): revoke the session a pending-flow exchange got after a sign out ([#2333](https://github.com/supabase/supabase-flutter/issues/2333)). ([6f17ea88](https://github.com/supabase/supabase-flutter/commit/6f17ea88f1e90cff45f2831e03c8bcd2c311bf2e))
+ - **FIX**(auth): handle a redirect once and cancel it on sign-out ([#2322](https://github.com/supabase/supabase-flutter/issues/2322)). ([76a32aeb](https://github.com/supabase/supabase-flutter/commit/76a32aebe30fc03e6c5a4765e0466c80ff47f845))
+ - **FIX**(auth): align getClaims local verification with the spec ([#2317](https://github.com/supabase/supabase-flutter/issues/2317)). ([20c3ac5b](https://github.com/supabase/supabase-flutter/commit/20c3ac5b4d6290041297391e55ebee2e992fb696))
+ - **FIX**(auth): remove the verifier of a PKCE flow whose exchange was rejected ([#2300](https://github.com/supabase/supabase-flutter/issues/2300)). ([ed1b4a5e](https://github.com/supabase/supabase-flutter/commit/ed1b4a5e8aff97aaa4921d2477f67a7f887e522d))
+ - **FIX**(auth): sign in on an email change link without that user's session ([#2296](https://github.com/supabase/supabase-flutter/issues/2296)). ([6feff892](https://github.com/supabase/supabase-flutter/commit/6feff892cb321ad829dcc96a4b75d54f8d06d2eb))
+ - **FIX**(auth): align getClaims ES384 and ES512 verification with the spec ([#2280](https://github.com/supabase/supabase-flutter/issues/2280)). ([47fd5f58](https://github.com/supabase/supabase-flutter/commit/47fd5f5874bac5645fe401621ac744669d7e0c60))
+ - **FIX**(auth): use error as the message of a URL without error_description ([#2295](https://github.com/supabase/supabase-flutter/issues/2295)). ([9de2d98e](https://github.com/supabase/supabase-flutter/commit/9de2d98e3bf732e5a11c82a00fc5dab3b7fa3f0e))
+ - **FIX**(auth): export the admin MFA, OAuth and custom providers APIs ([#2288](https://github.com/supabase/supabase-flutter/issues/2288)). ([b873f857](https://github.com/supabase/supabase-flutter/commit/b873f857c7d9ab065a9a94340c857e16805d89d2))
+ - **FIX**(auth): honor the == and hashCode contract in UserAttributes ([#2282](https://github.com/supabase/supabase-flutter/issues/2282)). ([d457b825](https://github.com/supabase/supabase-flutter/commit/d457b825116ec97140e70654ac0bb6510d60e052))
+ - **FIX**(auth): refresh with the token another client persisted ([#2271](https://github.com/supabase/supabase-flutter/issues/2271)). ([21f5393b](https://github.com/supabase/supabase-flutter/commit/21f5393bc24cbdf0a5411a29b3869212f6f27cae))
+ - **FIX**(auth): sign out after a global signOut that a refresh overlapped ([#2263](https://github.com/supabase/supabase-flutter/issues/2263)). ([b8ca96c2](https://github.com/supabase/supabase-flutter/commit/b8ca96c2d7937ffbe49ab13596b2887d759a8924))
+ - **FIX**(auth): fail getClaims on a JWK Set without keys instead of emptying the cache ([#2253](https://github.com/supabase/supabase-flutter/issues/2253)). ([299a66aa](https://github.com/supabase/supabase-flutter/commit/299a66aae32fd53ddb4427ea2de8b0ca606d2fc4))
+ - **BREAKING** **FIX**(auth): try every pending PKCE flow when a code carries no flow id ([#2318](https://github.com/supabase/supabase-flutter/issues/2318)). ([ef1ec38c](https://github.com/supabase/supabase-flutter/commit/ef1ec38c16212c78bfd0600f28454bead1f659da))
+ - **BREAKING** **FIX**(auth): emit userUpdated for an identity link of the held user ([#2321](https://github.com/supabase/supabase-flutter/issues/2321)). ([e1008d70](https://github.com/supabase/supabase-flutter/commit/e1008d7035712c1c25ab03e874879aae76038e3f))
+ - **BREAKING** **FIX**(auth): emit signedOut without a session and sign out on any rejected refresh ([#2319](https://github.com/supabase/supabase-flutter/issues/2319)). ([2f199b6a](https://github.com/supabase/supabase-flutter/commit/2f199b6aa309d6e20d2deae27e8eb2cbc799858f))
+ - **BREAKING** **FIX**(auth): return OAuthClient from the admin OAuth client methods ([#2291](https://github.com/supabase/supabase-flutter/issues/2291)). ([39ba30bc](https://github.com/supabase/supabase-flutter/commit/39ba30bce77c5c88cee943c61464f63e2c28f991))
+ - **BREAKING** **FIX**: dispose and await every service client from SupabaseClient.dispose ([#2292](https://github.com/supabase/supabase-flutter/issues/2292)). ([439093b6](https://github.com/supabase/supabase-flutter/commit/439093b6b819c4406d1083c2783307cd41ebeb1c))
+ - **BREAKING** **FIX**(auth): return the PKCE flow id from getSSOSignInUrl ([#2285](https://github.com/supabase/supabase-flutter/issues/2285)). ([e66fe2fc](https://github.com/supabase/supabase-flutter/commit/e66fe2fca31479153d1714b89f00269a455244c2))
+ - **BREAKING** **FEAT**(auth): decide what a session URL holds from its parameters ([#2320](https://github.com/supabase/supabase-flutter/issues/2320)). ([22e8fc44](https://github.com/supabase/supabase-flutter/commit/22e8fc44a1210f0e33b0572c4d23fd0667f5b6db))
+
 ## 3.0.0-dev.16
 
 > Note: This release has breaking changes.
