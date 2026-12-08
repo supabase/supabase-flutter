@@ -1912,8 +1912,8 @@ class ProfileStatuses {
 extension DatabaseFunctions on PostgrestRpc {
   /// Calls the `inventory.restock` function. When [get] is set, it is called
   /// with a `GET` request in read-only access mode, so that it is retried like
-  /// a select. An argument that starts like a filter, such as `eq.foo` keeps it
-  /// a `POST`, which is not retried.
+  /// a select, and fails if the function writes. An argument that starts like a
+  /// filter, such as `eq.foo`, keeps it a `POST`, which is not retried.
   PostgrestTypedBuilder<int?> inventoryRestock({
     required int amount,
     required int stockId,
@@ -1928,9 +1928,10 @@ extension DatabaseFunctions on PostgrestRpc {
 
   /// Calls the `author_book_counts` function, which returns rows filterable
   /// through `AuthorBookCounts`. When [get] is set, it is called with a `GET`
-  /// request in read-only access mode, so that it is retried like a select. An
-  /// argument that starts like a filter, such as `eq.foo`, or that is passed as
-  /// `null`, keeps it a `POST`, which is not retried.
+  /// request in read-only access mode, so that it is retried like a select, and
+  /// fails if the function writes. An argument that starts like a filter, such
+  /// as `eq.foo`, or that is passed as `null`, keeps it a `POST`, which is not
+  /// retried.
   PostgrestTypedFilterBuilder<AuthorBookCountsRow, List<AuthorBookCountsRow>>
   Function({int? minBooks, bool get})
   get authorBookCounts =>
@@ -1944,9 +1945,9 @@ extension DatabaseFunctions on PostgrestRpc {
 
   /// Calls the `book_by_id` function, which returns a row of `books`, or `null`
   /// when it finds none. When [get] is set, it is called with a `GET` request
-  /// in read-only access mode, so that it is retried like a select. An argument
-  /// that starts like a filter, such as `eq.foo` keeps it a `POST`, which is
-  /// not retried.
+  /// in read-only access mode, so that it is retried like a select, and fails
+  /// if the function writes. An argument that starts like a filter, such as
+  /// `eq.foo`, keeps it a `POST`, which is not retried.
   PostgrestTypedBuilder<BooksRow?> bookById({
     required int bookId,
     bool get = false,
@@ -1965,7 +1966,8 @@ extension DatabaseFunctions on PostgrestRpc {
 
   /// Calls the `book_titles` function, which returns rows filterable through
   /// `BookTitles`. When [get] is set, it is called with a `GET` request in
-  /// read-only access mode, so that it is retried like a select.
+  /// read-only access mode, so that it is retried like a select, and fails if
+  /// the function writes.
   PostgrestTypedFilterBuilder<BookTitlesRow, List<BookTitlesRow>> bookTitles({
     bool get = false,
   }) => rows(
@@ -1977,9 +1979,9 @@ extension DatabaseFunctions on PostgrestRpc {
 
   /// Calls the `books_of` function, which returns rows of `books` filterable
   /// through `Books`. When [get] is set, it is called with a `GET` request in
-  /// read-only access mode, so that it is retried like a select. An argument
-  /// that starts like a filter, such as `eq.foo` keeps it a `POST`, which is
-  /// not retried.
+  /// read-only access mode, so that it is retried like a select, and fails if
+  /// the function writes. An argument that starts like a filter, such as
+  /// `eq.foo`, keeps it a `POST`, which is not retried.
   PostgrestTypedFilterBuilder<BooksRow, List<BooksRow>> booksOf({
     required int authorId,
     bool get = false,
@@ -1993,9 +1995,9 @@ extension DatabaseFunctions on PostgrestRpc {
 
   /// Calls the `books_of` function, which returns rows of `books` filterable
   /// through `Books`. When [get] is set, it is called with a `GET` request in
-  /// read-only access mode, so that it is retried like a select. An argument
-  /// that starts like a filter, such as `eq.foo` keeps it a `POST`, which is
-  /// not retried.
+  /// read-only access mode, so that it is retried like a select, and fails if
+  /// the function writes. An argument that starts like a filter, such as
+  /// `eq.foo`, keeps it a `POST`, which is not retried.
   PostgrestTypedFilterBuilder<BooksRow, List<BooksRow>>
   booksOfWithAuthorNameAndMaxPrice({
     required String authorName,
@@ -2022,7 +2024,7 @@ extension DatabaseFunctions on PostgrestRpc {
 
   /// Calls the `count_books` function. When [get] is set, it is called with a
   /// `GET` request in read-only access mode, so that it is retried like a
-  /// select.
+  /// select, and fails if the function writes.
   PostgrestTypedBuilder<int?> countBooks({bool get = false}) => value(
     'count_books',
     fromJson: (json) => json as int?,
@@ -2048,7 +2050,8 @@ extension DatabaseFunctions on PostgrestRpc {
 
   /// Calls the `profile_statuses` function, which returns rows filterable
   /// through `ProfileStatuses`. When [get] is set, it is called with a `GET`
-  /// request in read-only access mode, so that it is retried like a select.
+  /// request in read-only access mode, so that it is retried like a select, and
+  /// fails if the function writes.
   PostgrestTypedFilterBuilder<ProfileStatusesRow, List<ProfileStatusesRow>>
   profileStatuses({bool get = false}) => rows(
     'profile_statuses',
@@ -2059,8 +2062,8 @@ extension DatabaseFunctions on PostgrestRpc {
 
   /// Calls the `publication_dates` function. When [get] is set, it is called
   /// with a `GET` request in read-only access mode, so that it is retried like
-  /// a select. An argument that starts like a filter, such as `eq.foo` keeps it
-  /// a `POST`, which is not retried.
+  /// a select, and fails if the function writes. An argument that starts like a
+  /// filter, such as `eq.foo`, keeps it a `POST`, which is not retried.
   PostgrestTypedBuilder<List<PostgresDate?>> publicationDates({
     required int authorId,
     bool get = false,
@@ -2077,9 +2080,10 @@ extension DatabaseFunctions on PostgrestRpc {
 
   /// Calls the `search_books` function, which returns rows of `books`
   /// filterable through `Books`. When [get] is set, it is called with a `GET`
-  /// request in read-only access mode, so that it is retried like a select. An
-  /// argument that starts like a filter, such as `eq.foo`, or that is passed as
-  /// `null`, keeps it a `POST`, which is not retried.
+  /// request in read-only access mode, so that it is retried like a select, and
+  /// fails if the function writes. An argument that starts like a filter, such
+  /// as `eq.foo`, or that is passed as `null`, keeps it a `POST`, which is not
+  /// retried.
   PostgrestTypedFilterBuilder<BooksRow, List<BooksRow>> Function({
     required String query,
     num? maxPrice,
@@ -2106,8 +2110,9 @@ extension DatabaseFunctions on PostgrestRpc {
 
   /// Calls the `touch_book` function. When [get] is set, it is called with a
   /// `GET` request in read-only access mode, so that it is retried like a
-  /// select. An argument that starts like a filter, such as `eq.foo`, or that
-  /// is passed as `null`, keeps it a `POST`, which is not retried.
+  /// select, and fails if the function writes. An argument that starts like a
+  /// filter, such as `eq.foo`, or that is passed as `null`, keeps it a `POST`,
+  /// which is not retried.
   PostgrestTypedBuilder<void> Function({
     required int bookId,
     DateTime? touchedAt,
