@@ -383,6 +383,23 @@ void main() {
       },
     );
 
+    test('resuming does not reconnect a socket the app closed after the '
+        'pause closed it', () async {
+      final realtime = Supabase.instance.client.realtime;
+      realtime.channel('test');
+      await connectAndReady(realtime);
+
+      pause();
+      await pumpEventQueue();
+      expect(realtime.connectionState, SocketState.disconnected);
+      await realtime.disconnect();
+      resume();
+      await settleLifecycle();
+
+      expect(realtime.connectionState, SocketState.disconnected);
+      expect(readyCompleters, hasLength(1));
+    });
+
     test('resuming reconnects a socket the server closed', () async {
       final realtime = Supabase.instance.client.realtime;
       realtime.channel('test');

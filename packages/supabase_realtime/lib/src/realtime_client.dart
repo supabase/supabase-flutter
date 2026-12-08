@@ -396,6 +396,11 @@ class RealtimeClient {
   /// close can tell that a later disconnect was requested meanwhile.
   int _disconnects = 0;
 
+  /// How many times the socket has been disconnected, so that a caller can
+  /// tell whether another disconnect followed its own.
+  @internal
+  int get disconnects => _disconnects;
+
   /// Messages pushed while the socket was not connected, sent out once a
   /// connection is next established.
   ///

@@ -374,10 +374,10 @@ class Supabase {
   /// brings it back to the foreground.
   bool _hiddenSinceResume = false;
 
-  /// Whether the realtime socket was last closed by the lifecycle handling
-  /// rather than by the app, so that a resume only reopens a socket the app
-  /// did not close itself.
-  bool _realtimeClosedByLifecycle = false;
+  /// [RealtimeClient.disconnects] once the lifecycle handling closed the
+  /// realtime socket. A resume only reopens a disconnected socket while no
+  /// other disconnect, such as one by the app, has followed.
+  int? _lifecycleDisconnects;
 
   /// Serial queue for lifecycle operations (connect/disconnect). Each event
   /// appends via `.then()` so operations never overlap. Null while no
@@ -418,7 +418,7 @@ class Supabase {
 
     _targetLifecycleState = null;
     _hiddenSinceResume = false;
-    _realtimeClosedByLifecycle = false;
+    _lifecycleDisconnects = null;
     _cancelPendingPause();
     lifecycleListener?.dispose();
 
@@ -637,9 +637,6 @@ class Supabase {
     if (captured == AppLifecycleState.resumed) {
       if (!_realtimeLifecycleOptions.managed) return;
 
-      var closedByLifecycle = _realtimeClosedByLifecycle;
-      _realtimeClosedByLifecycle = false;
-
       if (probeConnection && !replaceConnection && realtime.isConnected) {
         realtime.probeConnection();
         return;
@@ -649,11 +646,8 @@ class Supabase {
       if (realtime.channels.isEmpty) return;
 
       if (replaceConnection && realtime.isConnected) {
-        _realtimeClosedByLifecycle = true;
-        await realtime.disconnect();
+        await _disconnectRealtime(realtime);
         if (_targetLifecycleState != AppLifecycleState.resumed) return;
-        _realtimeClosedByLifecycle = false;
-        closedByLifecycle = true;
       }
 
       // Already connected (e.g. coming from [AppLifecycleState.inactive]
@@ -664,7 +658,8 @@ class Supabase {
       // closed. One that dropped is reconnected right away instead of
       // waiting for the backoff of the client.
       if (realtime.connectionState == SocketState.disconnected &&
-          !closedByLifecycle) {
+          // ignore: invalid_use_of_internal_member
+          _lifecycleDisconnects != realtime.disconnects) {
         return;
       }
 
@@ -679,10 +674,16 @@ class Supabase {
       // These states are not triggered on web
       if (realtime.isConnected ||
           realtime.connectionState == SocketState.connecting) {
-        _realtimeClosedByLifecycle = true;
-        await realtime.disconnect();
+        await _disconnectRealtime(realtime);
       }
     }
+  }
+
+  Future<void> _disconnectRealtime(RealtimeClient realtime) {
+    final disconnecting = realtime.disconnect();
+    // ignore: invalid_use_of_internal_member
+    _lifecycleDisconnects = realtime.disconnects;
+    return disconnecting;
   }
 }
 
