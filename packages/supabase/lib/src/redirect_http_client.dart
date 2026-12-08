@@ -32,7 +32,7 @@ const _bodyHeaders = {'content-type', 'content-encoding'};
 /// A 303 is followed with a GET without a body, a 307 or 308 with the same
 /// method and body, and a 301 or 302 only for a GET or HEAD. A body is only
 /// sent again when [request] is a [Request]; a streamed one is returned
-/// unfollowed.
+/// unfollowed. Every hop is aborted by the abort trigger of [request].
 ///
 /// The browser follows redirects on its own and cannot hand them over, so on
 /// the web, or when [BaseRequest.followRedirects] is off, [request] is sent
@@ -87,10 +87,15 @@ Future<StreamedResponse> sendFollowingRedirects(
           (dropsBody && _bodyHeaders.contains(lowercased));
     });
     url = next;
-    final redirected = Request(method, url)
-      ..followRedirects = false
-      ..persistentConnection = request.persistentConnection
-      ..headers.addAll(headers);
+    final redirected =
+        AbortableRequest(
+            method,
+            url,
+            abortTrigger: request is Abortable ? request.abortTrigger : null,
+          )
+          ..followRedirects = false
+          ..persistentConnection = request.persistentConnection
+          ..headers.addAll(headers);
     if (body != null && body.isNotEmpty) {
       redirected.bodyBytes = body;
     }

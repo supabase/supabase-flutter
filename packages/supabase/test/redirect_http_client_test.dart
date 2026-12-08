@@ -1,6 +1,8 @@
 @TestOn('vm')
 library;
 
+import 'dart:async';
+
 import 'package:http/http.dart';
 import 'package:supabase/src/redirect_http_client.dart';
 import 'package:supabase/supabase.dart';
@@ -138,6 +140,23 @@ void main() {
       );
       expect(httpClient.requests, hasLength(2));
     });
+
+    test('aborts a redirect within the origin with the request', () async {
+      stubRedirect('/rest/v1/table', '/landing');
+      httpClient.stubStall(path: '/landing');
+      final abort = Completer<void>();
+      final request = AbortableRequest(
+        HttpMethod.get.value,
+        Uri.parse('$_supabaseUrl/rest/v1/table'),
+        abortTrigger: abort.future,
+      );
+
+      final response = SameOriginRedirectClient(httpClient).send(request);
+      abort.complete();
+
+      await expectLater(response, throwsA(isA<RequestAbortedException>()));
+      expect(httpClient.requests, hasLength(2));
+    }, timeout: const Timeout(Duration(seconds: 5)));
 
     test('leaves redirects to the inner client when disabled', () async {
       stubRedirect('/rest/v1/table', '$_thirdPartyUrl/landing');
