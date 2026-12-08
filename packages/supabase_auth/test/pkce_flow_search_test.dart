@@ -139,6 +139,33 @@ void main() {
       expect(client.currentSession, isNull);
     });
 
+    test('stores no session when a sign out ends the search', () async {
+      final older = await client.getOAuthSignInUrl(
+        provider: OAuthProvider.google,
+      );
+      await client.getOAuthSignInUrl(provider: OAuthProvider.github);
+      final olderVerifier = await store.verifierOf(older.flowId);
+      httpClient.stubHandler((request) async {
+        if (request.jsonBody['code_verifier'] != olderVerifier) {
+          return jsonResponse(badCodeVerifier, statusCode: 400);
+        }
+        await client.signOut();
+        return jsonResponse(
+          testSessionResponseJson(
+            accessToken: unsignedTestJwt({'sub': testUserId}),
+          ),
+        );
+      }, path: '/auth/v1/token');
+
+      await expectLater(
+        client.exchangeCodeForSession('auth-code'),
+        throwsA(isA<AuthException>()),
+      );
+
+      expect(submittedVerifiers(), hasLength(2));
+      expect(client.currentSession, isNull);
+    });
+
     test('fails before any request when no flow is pending', () async {
       await expectLater(
         client.exchangeCodeForSession('auth-code'),
