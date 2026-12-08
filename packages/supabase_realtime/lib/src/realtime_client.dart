@@ -659,6 +659,8 @@ class RealtimeClient {
       if (closeError case (final error, final stackTrace)) {
         Error.throwWithStackTrace(error, stackTrace);
       }
+    } else if (_connectionState == SocketState.closed) {
+      _connectionState = SocketState.disconnected;
     }
   }
 

@@ -251,6 +251,7 @@ void main() {
         unawaited(client.disconnect());
         async.elapse(const Duration(seconds: 5));
         expect(server.connectCalls, 1);
+        expect(client.connectionState, SocketState.disconnected);
       });
     });
 
