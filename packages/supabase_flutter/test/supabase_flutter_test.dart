@@ -65,6 +65,33 @@ void main() {
     expect(() => supabase.client.auth, throwsA(isA<AuthException>()));
   });
 
+  test('an x-client-info in another casing replaces the default', () async {
+    mockAppLink();
+    final supabase = await Supabase.initialize(
+      url: supabaseUrl,
+      publishableKey: supabaseKey,
+      headers: {'x-client-info': 'my-app/1.0'},
+      authOptions: FlutterAuthClientOptions(
+        asyncStorage: MockAsyncStorage.withSession(
+          DateTime.now().add(const Duration(hours: 1)),
+        ),
+      ),
+    );
+    final client = supabase.client;
+
+    for (final headers in [
+      client.headers,
+      client.auth.headers,
+      client.realtime.headers,
+    ]) {
+      expect(
+        headers.keys.where((name) => name.toLowerCase() == 'x-client-info'),
+        ['x-client-info'],
+      );
+      expect(headers['x-client-info'], 'my-app/1.0');
+    }
+  });
+
   test('records resumable uploads in the session storage', () async {
     mockAppLink();
     const uploadUrl =

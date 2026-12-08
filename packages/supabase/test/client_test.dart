@@ -519,6 +519,28 @@ void main() {
       expect(request.headers['X-Client-Info']?.first, 'supabase-flutter/0.0.0');
     });
 
+    test('an x-client-info in another casing replaces the default', () async {
+      final client = SupabaseClient(
+        supabaseUrl,
+        supabaseKey,
+        headers: {'x-client-info': 'my-app/1.0'},
+      );
+      addTearDown(client.dispose);
+
+      for (final headers in [
+        client.headers,
+        client.auth.headers,
+        client.realtime.headers,
+        client.storage.headers,
+      ]) {
+        expect(
+          headers.keys.where((name) => name.toLowerCase() == 'x-client-info'),
+          ['x-client-info'],
+        );
+        expect(headers['x-client-info'], 'my-app/1.0');
+      }
+    });
+
     test('X-Client-Info header is set properly on storage', () {
       final xClientInfoHeader = supabase.storage.headers['X-Client-Info'];
       expect(xClientInfoHeader, 'supabase-flutter/0.0.0');

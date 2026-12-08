@@ -133,9 +133,8 @@ class SupabaseClient {
        _postgrestOptions = postgrestOptions,
        _requestTimeout = requestTimeout,
        _headers = {
-         ...SupabaseConstants.defaultHeaders,
          ...?headers,
-       },
+       }.withDefaults(SupabaseConstants.defaultHeaders),
        _clientInfo =
            headers?.header(HttpHeader.clientInfo) ??
            SupabaseConstants.defaultHeaders[HttpHeader.clientInfo]!,

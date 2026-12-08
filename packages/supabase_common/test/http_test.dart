@@ -64,6 +64,25 @@ void main() {
     });
   });
 
+  group('withDefaults', () {
+    test('keeps the defaults these headers do not set', () {
+      const headers = {'Authorization': 'Bearer token'};
+
+      expect(headers.withDefaults({'X-Client-Info': 'sdk/1.0'}), {
+        'X-Client-Info': 'sdk/1.0',
+        'Authorization': 'Bearer token',
+      });
+    });
+
+    test('replaces a default these headers set in another casing', () {
+      const headers = {'x-client-info': 'my-app/1.0'};
+
+      expect(headers.withDefaults({'X-Client-Info': 'sdk/1.0'}), {
+        'x-client-info': 'my-app/1.0',
+      });
+    });
+  });
+
   group('requestId', () {
     test('reads the id the Supabase gateway assigned', () {
       const headers = {'sb-request-id': '01a0d2ea-2094-72da-ae7f-a390251e6909'};

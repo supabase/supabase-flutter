@@ -151,7 +151,7 @@ class AuthClient {
     this.retryOptions = const SupabaseRetryOptions(count: 8),
     Duration? requestTimeout,
   }) : _url = url ?? AuthConstants.defaultAuthUrl,
-       _headers = {...AuthConstants.defaultHeaders, ...?headers},
+       _headers = {...?headers}.withDefaults(AuthConstants.defaultHeaders),
        _httpClient = httpClient,
        _requestTimeout = requestTimeout,
        _asyncStorage = asyncStorage,

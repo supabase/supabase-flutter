@@ -31,11 +31,12 @@ extension SendWith on BaseRequest {
   }
 }
 
-/// Reading and logging a map of HTTP headers.
+/// Reading, merging and logging a map of HTTP headers.
 ///
 /// [BaseRequest.headers] already compares its keys case insensitively, so
-/// [header] and [mediaType] are only needed for plain maps, such as
-/// [BaseResponse.headers] and the headers a caller passes to a client.
+/// [header], [mediaType] and [withDefaults] are only needed for plain maps,
+/// such as [BaseResponse.headers] and the headers a caller passes to a
+/// client.
 extension HeaderMap on Map<String, String> {
   /// The value of the [name] header, matched case insensitively.
   ///
@@ -51,6 +52,14 @@ extension HeaderMap on Map<String, String> {
     }
     return null;
   }
+
+  /// These headers on top of [defaults], leaving out every default that one
+  /// of these headers already sets in another casing.
+  Map<String, String> withDefaults(Map<String, String> defaults) => {
+    for (final MapEntry(:key, :value) in defaults.entries)
+      if (header(key) == null) key: value,
+    ...this,
+  };
 
   /// The media type, lowercased and without any parameters, so
   /// `Content-Type: application/json; charset=utf-8` becomes

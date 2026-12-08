@@ -212,9 +212,8 @@ class RealtimeClient {
     Stream<bool>? networkReachability,
   }) : endpoint = _socketEndpoint(endpoint, logLevel),
        _headers = {
-         ...RealtimeConstants.defaultHeaders,
          ...?headers,
-       },
+       }.withDefaults(RealtimeConstants.defaultHeaders),
        parameters = Map.unmodifiable(parameters),
        transport = transport ?? createWebSocketClient {
     realtimeLogger.config(
