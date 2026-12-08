@@ -88,10 +88,10 @@ For every table the generator emits:
   metadata says it cannot be `NULL` (see the known limitations); a scalar
   comes back converted and
   nullable, since a function can always return `NULL`. Calls are sent as a
-  `POST`. A `STABLE` or `IMMUTABLE` function whose arguments fit in query
-  parameters, so none of them is a row, an array or `json`, also takes
-  `get`, which sends the call as a `GET` in read-only
-  access mode, so that it is retried like a select. An argument that starts
+  `POST`. A function whose arguments fit in query parameters, so none of
+  them is a row, an array or `json`, also takes `get`, which sends the call
+  as a `GET` in read-only access mode, so that it is retried like a select.
+  A function that writes fails when called with `get`. An argument that starts
   like a filter, such as `eq.foo`, or that is passed as `null` keeps the call
   a `POST`, which is not retried. Functions of a schema
   other than `public` carry the schema as a prefix, `inventoryRestock`. Of

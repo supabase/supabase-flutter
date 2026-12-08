@@ -1910,15 +1910,20 @@ class ProfileStatuses {
 /// parameter or with a single unnamed json/jsonb parameter, but no matches were
 /// found in the schema cache
 extension DatabaseFunctions on PostgrestRpc {
-  /// Calls the `inventory.restock` function.
+  /// Calls the `inventory.restock` function. When [get] is set, it is called
+  /// with a `GET` request in read-only access mode, so that it is retried like
+  /// a select. An argument that starts like a filter, such as `eq.foo` keeps it
+  /// a `POST`, which is not retried.
   PostgrestTypedBuilder<int?> inventoryRestock({
     required int amount,
     required int stockId,
+    bool get = false,
   }) => value(
     'restock',
     arguments: {'amount': amount, 'stock_id': stockId},
     fromJson: (json) => json as int?,
     schema: 'inventory',
+    get: get,
   );
 
   /// Calls the `author_book_counts` function, which returns rows filterable
@@ -1960,9 +1965,7 @@ extension DatabaseFunctions on PostgrestRpc {
 
   /// Calls the `book_titles` function, which returns rows filterable through
   /// `BookTitles`. When [get] is set, it is called with a `GET` request in
-  /// read-only access mode, so that it is retried like a select. An argument
-  /// that starts like a filter, such as `eq.foo` keeps it a `POST`, which is
-  /// not retried.
+  /// read-only access mode, so that it is retried like a select.
   PostgrestTypedFilterBuilder<BookTitlesRow, List<BookTitlesRow>> bookTitles({
     bool get = false,
   }) => rows(
@@ -2019,8 +2022,7 @@ extension DatabaseFunctions on PostgrestRpc {
 
   /// Calls the `count_books` function. When [get] is set, it is called with a
   /// `GET` request in read-only access mode, so that it is retried like a
-  /// select. An argument that starts like a filter, such as `eq.foo` keeps it a
-  /// `POST`, which is not retried.
+  /// select.
   PostgrestTypedBuilder<int?> countBooks({bool get = false}) => value(
     'count_books',
     fromJson: (json) => json as int?,
@@ -2046,9 +2048,7 @@ extension DatabaseFunctions on PostgrestRpc {
 
   /// Calls the `profile_statuses` function, which returns rows filterable
   /// through `ProfileStatuses`. When [get] is set, it is called with a `GET`
-  /// request in read-only access mode, so that it is retried like a select. An
-  /// argument that starts like a filter, such as `eq.foo` keeps it a `POST`,
-  /// which is not retried.
+  /// request in read-only access mode, so that it is retried like a select.
   PostgrestTypedFilterBuilder<ProfileStatusesRow, List<ProfileStatusesRow>>
   profileStatuses({bool get = false}) => rows(
     'profile_statuses',
@@ -2104,13 +2104,21 @@ extension DatabaseFunctions on PostgrestRpc {
         get: get,
       );
 
-  /// Calls the `touch_book` function.
+  /// Calls the `touch_book` function. When [get] is set, it is called with a
+  /// `GET` request in read-only access mode, so that it is retried like a
+  /// select. An argument that starts like a filter, such as `eq.foo`, or that
+  /// is passed as `null`, keeps it a `POST`, which is not retried.
   PostgrestTypedBuilder<void> Function({
     required int bookId,
     DateTime? touchedAt,
+    bool get,
   })
   get touchBook =>
-      ({required int bookId, Object? touchedAt = const _Omitted()}) => value(
+      ({
+        required int bookId,
+        Object? touchedAt = const _Omitted(),
+        bool get = false,
+      }) => value(
         'touch_book',
         arguments: {
           'book_id': bookId,
@@ -2122,6 +2130,7 @@ extension DatabaseFunctions on PostgrestRpc {
         },
         fromJson: (_) {},
         schema: 'public',
+        get: get,
       );
 }
 

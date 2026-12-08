@@ -2360,7 +2360,7 @@ void _writeFunctionMethod(
 ) {
   final _FunctionMethod(:function, :overload) = method;
   final arguments = overload.arguments;
-  final readOnly = !overload.isVolatile && arguments.every(_isQueryParameter);
+  final readOnly = arguments.every(_isQueryParameter);
   final parameterNames = _uniqueMemberNames(
     [for (final argument in arguments) argument.name],
     reserved: {...typeNames, ..._rpcMembers, ..._codecs, if (readOnly) 'get'},
@@ -2435,11 +2435,14 @@ void _writeFunctionMethod(
   );
   final displayName = _displayName(function.schema, function.name);
   final nullArgument = redirects ? ', or that is passed as `null`,' : '';
+  final filterLikeDocumentation = arguments.isEmpty
+      ? ''
+      : ' An argument that starts like a filter, such as '
+            '`eq.foo`$nullArgument keeps it a `POST`, which is not retried.';
   final getDocumentation = readOnly
       ? ' When [get] is set, it is called with a `GET` request in read-only '
-            'access mode, so that it is retried like a select. An argument '
-            'that starts like a filter, such as `eq.foo`$nullArgument keeps '
-            'it a `POST`, which is not retried.'
+            'access mode, so that it is retried like a select.'
+            '$filterLikeDocumentation'
       : '';
   _writeDocComment(
     buffer,

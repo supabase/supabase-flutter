@@ -204,10 +204,8 @@ const _relationCollections = [..._tableCollections, ..._viewCollections];
 /// only the computed fields and computed relationships are read: functions
 /// whose single input argument is the row type of a described relation of
 /// the same schema. The functions callable through `/rpc` come from the
-/// `rpcFunctions` collection; a document without it describes none. Their
-/// volatility is the `behavior` of the `functions` entry an overload's
-/// `function_id` names, and volatile when there is none. Fields the
-/// generator does not need are ignored.
+/// `rpcFunctions` collection; a document without it describes none. Fields
+/// the generator does not need are ignored.
 ///
 /// Tables are always insertable and updatable, and foreign tables when their
 /// foreign data wrapper can write, which it reports by marking their columns
@@ -858,10 +856,6 @@ List<FunctionDescription> _functions(
   required Set<(String, String)> generatedRelations,
 }) {
   final rpcFunctions = document.records('rpcFunctions');
-  final behaviorsById = {
-    for (final function in document.records('functions'))
-      function.field<int>('id'): function.field<String?>('behavior'),
-  };
 
   ValueTypeDescription valueType(Map<String, dynamic> reference) => _valueType(
     typesById[reference.field<int>('type_id')],
@@ -936,13 +930,6 @@ List<FunctionDescription> _functions(
                 result: result(overload),
                 error: overload.field('error'),
                 isComputedField: overload['computed_field_of'] != null,
-                isVolatile: switch (overload['function_id']) {
-                  final int id => switch (behaviorsById[id]) {
-                    'STABLE' || 'IMMUTABLE' => false,
-                    _ => true,
-                  },
-                  _ => true,
-                },
               ),
           ],
         ),
