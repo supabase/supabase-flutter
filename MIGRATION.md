@@ -2466,7 +2466,8 @@ Reading `onPresenceSync`, `onPresenceJoin` or `onPresenceLeave` for the first ti
 rejoin. It used to rejoin the channel with presence on. A channel has presence on when a presence
 listener existed at `subscribe()`, when `RealtimeChannelConfig.presenceEnabled` is `true`, or after
 a successful `track()` until the channel rejoins. Every rejoin asks for presence the way the join
-at `subscribe()` did.
+at `subscribe()` did, except the retry of a join the server rejected, which also turns presence on
+for the presence listeners added since the rejection.
 
 ```dart
 final channel = supabase.channel(
