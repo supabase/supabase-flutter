@@ -33,16 +33,30 @@ void main() {
       expect(request.request.followRedirects, isFalse);
     });
 
-    test('fails a request the server redirects', () async {
-      final channel = spawnHybridUri('redirect_server.dart');
-      final port = await channel.stream.first as int;
-      final client = SameOriginRedirectClient(BrowserClient());
-      addTearDown(client.close);
+    group('with a server redirecting to another origin', () {
+      late Uri url;
 
-      await expectLater(
-        client.get(Uri.parse('http://127.0.0.1:$port/rest/v1/table')),
-        throwsA(isA<ClientException>()),
-      );
+      setUp(() async {
+        final channel = spawnHybridUri('redirect_server.dart');
+        final port = await channel.stream.first as int;
+        url = Uri.parse('http://127.0.0.1:$port/rest/v1/table');
+      });
+
+      test('the browser follows the redirect on its own', () async {
+        final client = BrowserClient();
+        addTearDown(client.close);
+
+        final response = await client.get(url);
+
+        expect(response.statusCode, 200);
+      });
+
+      test('fails the request instead of following the redirect', () async {
+        final client = SameOriginRedirectClient(BrowserClient());
+        addTearDown(client.close);
+
+        await expectLater(client.get(url), throwsA(isA<ClientException>()));
+      });
     });
   });
 }
