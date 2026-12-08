@@ -47,7 +47,7 @@ void main() {
         throwsA(isA<AuthApiException>()),
       );
 
-      final verifier = await store.retrieve();
+      final verifier = await store.newestVerifier();
       expect(verifier, isNotNull);
       expect(
         generatePKCEChallenge(verifier!),
@@ -91,7 +91,7 @@ void main() {
         throwsA(isA<AuthApiException>()),
       );
 
-      expect(await store.retrieve(), isNull);
+      expect(await store.newestVerifier(), isNull);
     });
 
     test('discards the verifier of a failed signUp', () async {
@@ -102,7 +102,7 @@ void main() {
         throwsA(isA<AuthApiException>()),
       );
 
-      expect(await store.retrieve(), isNull);
+      expect(await store.newestVerifier(), isNull);
     });
 
     test('discards the verifier of a failed resend', () async {
@@ -113,7 +113,7 @@ void main() {
         throwsA(isA<AuthApiException>()),
       );
 
-      expect(await store.retrieve(), isNull);
+      expect(await store.newestVerifier(), isNull);
     });
 
     test('discards the verifier of a failed email change', () async {
@@ -130,7 +130,7 @@ void main() {
         throwsA(isA<AuthApiException>()),
       );
 
-      expect(await store.retrieve(), isNull);
+      expect(await store.newestVerifier(), isNull);
     });
   });
 
@@ -158,7 +158,7 @@ void main() {
         throwsA(isA<AuthRetryableApiException>()),
       );
 
-      expect(await store.retrieve(), isNotNull);
+      expect(await store.newestVerifier(), isNotNull);
     });
 
     test('keeps the verifier of an email the server may have sent', () async {
@@ -169,7 +169,7 @@ void main() {
         throwsA(isA<AuthRetryableFetchException>()),
       );
 
-      expect(await store.retrieve(), isNotNull);
+      expect(await store.newestVerifier(), isNotNull);
     });
 
     test('discards the verifier of an SSO sign in', () async {
@@ -180,7 +180,7 @@ void main() {
         throwsA(isA<AuthRetryableFetchException>()),
       );
 
-      expect(await store.retrieve(), isNull);
+      expect(await store.newestVerifier(), isNull);
     });
 
     test('discards the verifier of an identity link', () async {
@@ -195,35 +195,25 @@ void main() {
         throwsA(isA<AuthRetryableFetchException>()),
       );
 
-      expect(await store.retrieve(), isNull);
+      expect(await store.newestVerifier(), isNull);
     });
   });
 
   group('PKCEVerifierStore.discard', () {
-    test('mirrors the newest flow that is still pending', () async {
+    test('leaves the other pending flows alone', () async {
       await store.store(flowId: 'flow-older', verifier: 'verifier-older');
       await store.store(flowId: 'flow-failed', verifier: 'verifier-failed');
 
-      await store.discard(flowId: 'flow-failed');
+      await store.discard('flow-failed');
 
-      expect(await store.retrieve(), 'verifier-older');
-      expect(await store.retrieve(flowId: 'flow-failed'), isNull);
-      expect(await store.retrieve(flowId: 'flow-older'), 'verifier-older');
-    });
-
-    test('keeps the mirror of a flow started after it', () async {
-      await store.store(flowId: 'flow-failed', verifier: 'verifier-failed');
-      await store.store(flowId: 'flow-newer', verifier: 'verifier-newer');
-
-      await store.discard(flowId: 'flow-failed');
-
-      expect(await store.retrieve(), 'verifier-newer');
+      expect(await store.newestVerifier(), 'verifier-older');
+      expect(await store.retrieve('flow-failed'), isNull);
     });
 
     test('drops the flow from the index', () async {
       await store.store(flowId: 'flow-failed', verifier: 'verifier-failed');
 
-      await store.discard(flowId: 'flow-failed');
+      await store.discard('flow-failed');
 
       expect(
         await storage.getItem('${store.storageKey}-flows-code-verifier'),
@@ -237,10 +227,10 @@ void main() {
       String path, {
       HttpMethod method = HttpMethod.post,
     }) async {
-      final verifier = await store.retrieve();
+      final verifier = await store.newestVerifier();
       expect(verifier, isNotNull);
       expect(
-        generatePKCEChallenge(verifier!.split('/').first),
+        generatePKCEChallenge(verifier!),
         httpClient
             .requestsTo(path, method: method)
             .single

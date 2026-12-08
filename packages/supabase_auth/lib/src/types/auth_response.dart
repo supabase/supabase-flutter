@@ -185,11 +185,13 @@ enum AuthRedirectType {
   passwordRecovery,
 
   /// An email change started by `AuthClient.updateUser`, which emits
-  /// [AuthChangeEvent.userUpdated].
+  /// [AuthChangeEvent.userUpdated] when the client held a session of the same
+  /// user, and [AuthChangeEvent.signedIn] otherwise.
   emailChange,
 
   /// An identity link started by `AuthClient.getLinkIdentityUrl` with the
-  /// PKCE flow, which emits [AuthChangeEvent.userUpdated].
+  /// PKCE flow, which emits [AuthChangeEvent.userUpdated] when the client held
+  /// a session of the same user, and [AuthChangeEvent.signedIn] otherwise.
   linkIdentity,
 }
 

@@ -10,12 +10,10 @@ void main() {
   late TestAsyncStorage storage;
   late AuthClient client;
 
-  Future<bool> hasPendingPkceFlow() async =>
-      await PKCEVerifierStore(
-        storage,
-        storageKey: client.storageKey,
-      ).retrieve() !=
-      null;
+  Future<bool> hasPendingPkceFlow() async => (await PKCEVerifierStore(
+    storage,
+    storageKey: client.storageKey,
+  ).pending()).isNotEmpty;
 
   setUp(() {
     storage = TestAsyncStorage();

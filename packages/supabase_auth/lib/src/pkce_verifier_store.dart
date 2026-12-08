@@ -1,29 +1,60 @@
 import 'dart:convert';
 
-import 'package:supabase_auth/src/auth_constants.dart';
-import 'package:supabase_auth/src/types/auth_async_storage.dart';
+import 'package:clock/clock.dart';
 import 'package:meta/meta.dart';
+import 'package:supabase_auth/src/auth_constants.dart';
+import 'package:supabase_auth/src/constants.dart';
+import 'package:supabase_auth/src/types/auth_async_storage.dart';
+import 'package:supabase_auth/src/types/auth_response.dart';
 import 'package:supabase_common/supabase_common.dart';
+
+/// A PKCE flow that waits for the code that completes it.
+@internal
+class PendingPKCEFlow {
+  const PendingPKCEFlow._({
+    required this.verifier,
+    required this.purpose,
+    required this.startedAt,
+    required String prefix,
+    required String? flowId,
+  }) : _prefix = prefix,
+       _flowId = flowId;
+
+  /// The code verifier the flow sent the challenge of.
+  final String verifier;
+
+  /// Which kind of redirect completes the flow, deciding the event it emits.
+  final AuthRedirectType purpose;
+
+  /// When the flow started, or when it was first read for a record written
+  /// before start times were stored.
+  final DateTime startedAt;
+
+  final String _prefix;
+
+  /// The id of the flow's slot, `null` for a record found only under the key
+  /// used before slots existed.
+  final String? _flowId;
+
+  bool get _isExpired =>
+      !clock.now().isBefore(startedAt.add(AuthConstants.pkceFlowLifetime));
+}
 
 /// Stores PKCE code verifiers in a separate slot per flow, so several flows can
 /// be pending at the same time.
 ///
-/// Under a single fixed key a flow started later overwrites the verifier of a
-/// flow that is still pending, breaking whichever of the two completes second.
-/// Each flow instead gets a slot keyed by its own flow id. Since
-/// [AuthAsyncStorage] cannot enumerate keys, the ids of the pending slots are
-/// tracked in an index entry, oldest first. At most
-/// [AuthConstants.pkceMaxConcurrentFlows] slots are kept: starting another flow
-/// evicts the oldest.
-///
-/// The verifier of the most recently started flow is also written to the key
-/// that was used before slots existed, so an exchange that cannot identify its
-/// flow keeps working exactly as it did.
+/// Each flow gets a slot keyed by its own flow id, holding its verifier, its
+/// purpose and the time it started. Since [AuthAsyncStorage] cannot enumerate
+/// keys, the ids of the pending slots are tracked in an index entry, oldest
+/// first. At most [AuthConstants.pkceMaxConcurrentFlows] slots are kept:
+/// starting another flow evicts the oldest. A flow expires
+/// [AuthConstants.pkceFlowLifetime] after it started and is removed when it is
+/// read.
 ///
 /// Every key is prefixed with [storageKey], so clients for different projects
-/// can share one storage. Keys under [AuthConstants.legacyStorageKey], the
-/// prefix used before, are still read and cleaned up so a flow that started
-/// before the prefix changed can complete.
+/// can share one storage. Records written by earlier versions are still read:
+/// slots under [AuthConstants.legacyStorageKey], the prefix used before, and
+/// the single key every verifier was stored under before slots existed.
 @internal
 class PKCEVerifierStore {
   PKCEVerifierStore(this._storage, {required this.storageKey});
@@ -33,26 +64,26 @@ class PKCEVerifierStore {
   /// The prefix of every key this store writes.
   final String storageKey;
 
-  /// The mutation the next one has to wait for, null while none is in flight.
+  /// The operation the next one has to wait for, null while none is in flight.
   ///
-  /// [store], [remove] and [removeAll] each read the index and write it back
-  /// with an await in between, so two overlapping calls would drop one of the
-  /// two updates and leave behind a slot the index no longer lists, out of
-  /// reach of both eviction and [removeAll]. Reads are not chained: they touch
-  /// a single key, and [remove] performs one while holding the chain.
-  Future<void>? _mutations;
+  /// Every operation may read the index and write it back with an await in
+  /// between, reading included since it removes expired flows, so two
+  /// overlapping calls would drop one of the two updates and leave behind a
+  /// slot the index no longer lists, out of reach of both eviction and
+  /// [removeAll].
+  Future<void>? _operations;
 
-  /// Runs [mutation] after the one before it, starting it right away when the
-  /// store is idle so a lone mutation is not held back by an extra event loop
+  /// Runs [operation] after the one before it, starting it right away when the
+  /// store is idle so a lone operation is not held back by an extra event loop
   /// turn.
-  Future<T> _serialize<T>(Future<T> Function() mutation) {
-    final pending = _mutations;
+  Future<T> _serialize<T>(Future<T> Function() operation) {
+    final pending = _operations;
     final result = pending == null
-        ? mutation()
-        : pending.then((_) => mutation());
-    // The error is swallowed here only so a failed mutation does not poison the
-    // ones queued behind it. The caller still sees it through [result].
-    _mutations = result.then((_) {}, onError: (_) {});
+        ? operation()
+        : pending.then((_) => operation());
+    // The error is swallowed here only so a failed operation does not poison
+    // the ones queued behind it. The caller still sees it through [result].
+    _operations = result.then((_) {}, onError: (_) {});
     return result;
   }
 
@@ -67,19 +98,14 @@ class PKCEVerifierStore {
     AuthConstants.legacyStorageKey,
   }.toList();
 
-  /// The key the most recently started flow is mirrored under, which is the
-  /// key that was used before slots existed.
+  /// The key every verifier was stored under before slots existed, which
+  /// earlier versions kept mirroring the most recently started flow to.
   static String _mirrorKey(String prefix) => '$prefix-code-verifier';
 
   static String _indexKeyOf(String prefix) => '$prefix-flows-code-verifier';
 
   static String _slotKeyOf(String prefix, String flowId) =>
       '$prefix-flow-$flowId-code-verifier';
-
-  String get _legacyKey => _mirrorKey(storageKey);
-  String get _indexKey => _indexKeyOf(storageKey);
-
-  String _slotKey(String flowId) => _slotKeyOf(storageKey, flowId);
 
   /// Returns [flowId] when it has the shape of a flow id, `null` otherwise.
   static String? validateFlowId(String? flowId) =>
@@ -91,8 +117,9 @@ class PKCEVerifierStore {
   /// is generated from a secure source so that concurrent flows cannot collide.
   static String generateFlowId() => randomHex(16);
 
-  /// Stores [verifier] in [flowId]'s own slot, evicting the oldest pending slot
-  /// when that would exceed [AuthConstants.pkceMaxConcurrentFlows].
+  /// Stores [verifier] and [purpose] in [flowId]'s own slot, evicting the
+  /// oldest pending slot when that would exceed
+  /// [AuthConstants.pkceMaxConcurrentFlows].
   ///
   /// Throws an [ArgumentError] when [flowId] does not have the shape
   /// [generateFlowId] produces. The index drops ids it cannot validate, so a
@@ -102,158 +129,122 @@ class PKCEVerifierStore {
   Future<List<String>> store({
     required String flowId,
     required String verifier,
+    AuthRedirectType purpose = AuthRedirectType.signIn,
   }) async {
     if (validateFlowId(flowId) == null) {
       throw ArgumentError.value(flowId, 'flowId', 'Not a valid flow id');
     }
 
-    return _serialize(() => _store(flowId: flowId, verifier: verifier));
-  }
-
-  Future<List<String>> _store({
-    required String flowId,
-    required String verifier,
-  }) async {
-    await _storage.setItem(_slotKey(flowId), verifier);
-
-    final index = await _readIndex(_indexKey);
-    index
-      ..remove(flowId)
-      ..add(flowId);
-    final evicted = <String>[];
-    while (index.length > AuthConstants.pkceMaxConcurrentFlows) {
-      final oldest = index.removeAt(0);
-      await _storage.removeItem(_slotKey(oldest));
-      evicted.add(oldest);
-    }
-    await _storage.setItem(_indexKey, jsonEncode(index));
-
-    // Mirror the most recently started flow under the key used before slots
-    // existed, so an exchange that carries no flow id behaves as it always has.
-    await _storage.setItem(_legacyKey, verifier);
-
-    return evicted;
-  }
-
-  /// Reads the verifier stored for [flowId], or the one of the most recently
-  /// started flow when [flowId] is `null`.
-  ///
-  /// A given [flowId] is looked up in its slot only, deliberately without
-  /// falling back to the key used before slots existed: submitting another
-  /// flow's verifier would spend the single-use auth code.
-  Future<String?> retrieve({String? flowId}) async {
-    for (final prefix in _prefixes) {
-      final verifier = await _storage.getItem(
-        flowId == null ? _mirrorKey(prefix) : _slotKeyOf(prefix, flowId),
+    return _serialize(() async {
+      await _storage.setItem(
+        _slotKeyOf(storageKey, flowId),
+        _encodeRecord(verifier, purpose, clock.now()),
       );
-      if (verifier != null) {
-        return verifier;
+
+      final indexKey = _indexKeyOf(storageKey);
+      final index = await _readIndex(indexKey);
+      index
+        ..remove(flowId)
+        ..add(flowId);
+      final evicted = <String>[];
+      while (index.length > AuthConstants.pkceMaxConcurrentFlows) {
+        final oldest = index.removeAt(0);
+        final oldestKey = _slotKeyOf(storageKey, oldest);
+        final record = _parseRecord(await _storage.getItem(oldestKey));
+        await _storage.removeItem(oldestKey);
+        if (record != null) {
+          await _removeMirrorsOf(record.verifier);
+        }
+        evicted.add(oldest);
+      }
+      await _storage.setItem(indexKey, jsonEncode(index));
+      return evicted;
+    });
+  }
+
+  /// Returns the flow [flowId], or `null` when it is not pending.
+  ///
+  /// Only the flow's own slot is read, deliberately without falling back to
+  /// any other flow: the caller named the flow, so a missing record means a
+  /// stale callback, and a guess would hide it.
+  Future<PendingPKCEFlow?> retrieve(String flowId) => _serialize(() async {
+    for (final prefix in _prefixes) {
+      final flow = await _readFlow(prefix, flowId: flowId);
+      if (flow != null) {
+        return flow;
       }
     }
     return null;
-  }
+  });
 
-  /// Removes the verifier of [flowId], or the one of the most recently started
-  /// flow when [flowId] is `null`.
+  /// Returns every pending flow, newest first.
   ///
-  /// Slots of other pending flows are always left alone. A verifier is always
-  /// removed from both its own slot and the legacy key, whichever of the two it
-  /// was found through, so a spent verifier cannot be reached again by the
-  /// other route.
-  Future<void> remove({String? flowId}) =>
-      _serialize(() => _remove(flowId: flowId));
-
-  Future<void> _remove({String? flowId}) async {
-    final verifier = await retrieve(flowId: flowId);
+  /// Slots under [storageKey] come first, then those under the prefix used
+  /// before, then a verifier found only under the key used before slots
+  /// existed.
+  Future<List<PendingPKCEFlow>> pending() => _serialize(() async {
+    final flows = <PendingPKCEFlow>[];
     for (final prefix in _prefixes) {
-      await _removeUnder(prefix, flowId: flowId, verifier: verifier);
+      for (final flowId in (await _readIndex(_indexKeyOf(prefix))).reversed) {
+        final flow = await _readFlow(prefix, flowId: flowId);
+        if (flow != null) {
+          flows.add(flow);
+        }
+      }
     }
-  }
-
-  /// Removes the spent [verifier] from its slot and the mirror key under
-  /// [prefix], and drops the slot from the index kept there.
-  ///
-  /// Without a flow id the verifier came from the mirror key, which reflects
-  /// whichever flow started last. Its slot is found by value, since the mirror
-  /// key does not record which flow that was.
-  Future<void> _removeUnder(
-    String prefix, {
-    required String? flowId,
-    required String? verifier,
-  }) async {
-    final indexKey = _indexKeyOf(prefix);
-    final index = await _readIndex(indexKey);
-    final spentFlowIds = flowId != null
-        ? [flowId]
-        : verifier == null
-        ? const <String>[]
-        : [
-            for (final id in index)
-              if (await _storage.getItem(_slotKeyOf(prefix, id)) == verifier)
-                id,
-          ];
-
-    for (final spentFlowId in spentFlowIds) {
-      await _storage.removeItem(_slotKeyOf(prefix, spentFlowId));
-    }
-    await _writeIndex(
-      indexKey,
-      index,
-      index.where((id) => !spentFlowIds.contains(id)).toList(),
-    );
-
-    // The mirror key holds the most recently started flow, which may be this
-    // one. Leaving a spent verifier there would let a later exchange without a
-    // flow id reuse it.
-    final mirrorKey = _mirrorKey(prefix);
-    if (verifier != null && verifier == await _storage.getItem(mirrorKey)) {
-      await _storage.removeItem(mirrorKey);
-    }
-  }
-
-  /// Drops the verifier of [flowId], a flow that no redirect will complete,
-  /// because its request failed, already returned a session, or its exchange
-  /// was rejected. Slots under the prefix used before are dropped too.
-  ///
-  /// When the flow is the one mirrored under the legacy key, the mirror goes
-  /// back to the most recently started flow that is still pending, so an
-  /// exchange without a flow id keeps working for the flow started before it.
-  Future<void> discard({required String flowId}) =>
-      _serialize(() => _discard(flowId: flowId));
-
-  Future<void> _discard({required String flowId}) async {
     for (final prefix in _prefixes) {
-      await _discardUnder(prefix, flowId: flowId);
+      final flow = await _readFlow(prefix);
+      if (flow != null &&
+          flows.every((other) => other.verifier != flow.verifier)) {
+        flows.add(flow);
+      }
+    }
+    return flows;
+  });
+
+  /// Removes [flow], leaving every other pending flow alone.
+  ///
+  /// Its verifier is also removed from the key used before slots existed,
+  /// where an earlier version may have mirrored it, so a spent verifier cannot
+  /// be reached again by that route.
+  Future<void> remove(PendingPKCEFlow flow) => _serialize(() => _remove(flow));
+
+  Future<void> _remove(PendingPKCEFlow flow) async {
+    final flowId = flow._flowId;
+    if (flowId != null) {
+      await _removeSlot(flow._prefix, flowId);
+    }
+    await _removeMirrorsOf(flow.verifier);
+  }
+
+  /// Removes [verifier] from the key used before slots existed, where an
+  /// earlier version may have mirrored it next to its slot.
+  Future<void> _removeMirrorsOf(String verifier) async {
+    for (final prefix in _prefixes) {
+      final mirrorKey = _mirrorKey(prefix);
+      final mirrored = _parseRecord(await _storage.getItem(mirrorKey));
+      if (mirrored?.verifier == verifier) {
+        await _storage.removeItem(mirrorKey);
+      }
     }
   }
 
-  Future<void> _discardUnder(String prefix, {required String flowId}) async {
-    final slotKey = _slotKeyOf(prefix, flowId);
-    final verifier = await _storage.getItem(slotKey);
-    await _storage.removeItem(slotKey);
-    final indexKey = _indexKeyOf(prefix);
-    final index = await _readIndex(indexKey);
-    final remaining = index.where((id) => id != flowId).toList();
-    await _writeIndex(indexKey, index, remaining);
-
-    final mirrorKey = _mirrorKey(prefix);
-    if (verifier == null || verifier != await _storage.getItem(mirrorKey)) {
-      return;
+  /// Removes the flow [flowId], under either prefix, which no redirect will
+  /// complete, because the request that started it failed or the server
+  /// rejected its exchange.
+  Future<void> discard(String flowId) => _serialize(() async {
+    for (final prefix in _prefixes) {
+      final slotKey = _slotKeyOf(prefix, flowId);
+      final record = _parseRecord(await _storage.getItem(slotKey));
+      await _removeSlot(prefix, flowId);
+      if (record != null) {
+        await _removeMirrorsOf(record.verifier);
+      }
     }
-    final previous = remaining.isEmpty
-        ? null
-        : await _storage.getItem(_slotKeyOf(prefix, remaining.last));
-    if (previous == null) {
-      await _storage.removeItem(mirrorKey);
-    } else {
-      await _storage.setItem(mirrorKey, previous);
-    }
-  }
+  });
 
   /// Removes every pending verifier, used when the session is torn down.
-  Future<void> removeAll() => _serialize(_removeAll);
-
-  Future<void> _removeAll() async {
+  Future<void> removeAll() => _serialize(() async {
     for (final prefix in _prefixes) {
       final indexKey = _indexKeyOf(prefix);
       for (final flowId in await _readIndex(indexKey)) {
@@ -262,23 +253,110 @@ class PKCEVerifierStore {
       await _storage.removeItem(indexKey);
       await _storage.removeItem(_mirrorKey(prefix));
     }
+  });
+
+  /// Reads the flow in the slot [flowId] under [prefix], or under the key used
+  /// before slots existed when [flowId] is `null`, removing it when it
+  /// expired.
+  ///
+  /// A record written before start times were stored is given the time it is
+  /// first read as its start, so it expires like any other.
+  Future<PendingPKCEFlow?> _readFlow(String prefix, {String? flowId}) async {
+    final key = flowId == null
+        ? _mirrorKey(prefix)
+        : _slotKeyOf(prefix, flowId);
+    final record = _parseRecord(await _storage.getItem(key));
+    if (record == null) {
+      return null;
+    }
+    var startedAt = record.startedAt;
+    if (startedAt == null) {
+      startedAt = clock.now();
+      await _storage.setItem(
+        key,
+        _encodeRecord(record.verifier, record.purpose, startedAt),
+      );
+    }
+    final flow = PendingPKCEFlow._(
+      verifier: record.verifier,
+      purpose: record.purpose,
+      startedAt: startedAt,
+      prefix: prefix,
+      flowId: flowId,
+    );
+    if (flow._isExpired) {
+      await _remove(flow);
+      return null;
+    }
+    return flow;
   }
 
-  /// Stores [remaining] under [key] when it differs from [previous], dropping
-  /// the key when nothing is left.
-  Future<void> _writeIndex(
-    String key,
-    List<String> previous,
-    List<String> remaining,
-  ) async {
-    if (remaining.length == previous.length) {
+  Future<void> _removeSlot(String prefix, String flowId) async {
+    await _storage.removeItem(_slotKeyOf(prefix, flowId));
+    final indexKey = _indexKeyOf(prefix);
+    final index = await _readIndex(indexKey);
+    if (!index.remove(flowId)) {
       return;
     }
-    if (remaining.isEmpty) {
-      await _storage.removeItem(key);
+    if (index.isEmpty) {
+      await _storage.removeItem(indexKey);
     } else {
-      await _storage.setItem(key, jsonEncode(remaining));
+      await _storage.setItem(indexKey, jsonEncode(index));
     }
+  }
+
+  static String _encodeRecord(
+    String verifier,
+    AuthRedirectType purpose,
+    DateTime startedAt,
+  ) => jsonEncode({
+    'verifier': verifier,
+    'purpose': purpose.snakeCase,
+    'started_at': startedAt.toUtc().toIso8601String(),
+  });
+
+  /// The purposes of the names an earlier version stored after the verifier:
+  /// the purpose itself, or before that the name of the event.
+  static final _legacyPurposes = {
+    for (final purpose in AuthRedirectType.values) purpose.snakeCase: purpose,
+    AuthChangeEvent.passwordRecovery.name: AuthRedirectType.passwordRecovery,
+    AuthChangeEvent.userUpdated.name: AuthRedirectType.emailChange,
+  };
+
+  /// Parses a stored record: a JSON object, or `verifier[/name]` as written
+  /// before start times were stored.
+  static ({String verifier, AuthRedirectType purpose, DateTime? startedAt})?
+  _parseRecord(String? raw) {
+    if (raw == null || raw.isEmpty) {
+      return null;
+    }
+    if (!raw.startsWith('{')) {
+      final [verifier, ...name] = raw.split('/');
+      final purpose =
+          _legacyPurposes[name.lastOrNull] ?? AuthRedirectType.signIn;
+      return (verifier: verifier, purpose: purpose, startedAt: null);
+    }
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(raw);
+    } on FormatException {
+      return null;
+    }
+    if (decoded case {
+      'verifier': final String verifier,
+      'purpose': final String purpose,
+      'started_at': final String startedAt,
+    }) {
+      return (
+        verifier: verifier,
+        purpose: AuthRedirectType.values.firstWhere(
+          (value) => value.snakeCase == purpose,
+          orElse: () => AuthRedirectType.signIn,
+        ),
+        startedAt: DateTime.tryParse(startedAt) ?? DateTime(0),
+      );
+    }
+    return null;
   }
 
   /// The index goes through the same validation as a flow id read off a URL:

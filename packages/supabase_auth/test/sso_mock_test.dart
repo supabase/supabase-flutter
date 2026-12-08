@@ -116,7 +116,7 @@ void main() {
       final expectedVerifier = await PKCEVerifierStore(
         storage,
         storageKey: client.storageKey,
-      ).retrieve(flowId: sso.flowId);
+      ).verifierOf(sso.flowId);
       mockClient.stubSignIn();
 
       await client.exchangeCodeForSession('my-auth-code', flowId: sso.flowId);
