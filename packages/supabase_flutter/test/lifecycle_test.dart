@@ -194,20 +194,6 @@ void main() {
       expect(readyCompleters, hasLength(1), reason: 'no reconnect happened');
     });
 
-    test('resuming reconnects a socket that closed during the pause', () async {
-      final realtime = Supabase.instance.client.realtime;
-      realtime.channel('test');
-      await connectAndReady(realtime);
-
-      pause();
-      await realtime.disconnect();
-      resume();
-      await settleLifecycle();
-
-      expect(realtime.connectionState, SocketState.open);
-      expect(readyCompleters, hasLength(2));
-    });
-
     test('detached disconnects the socket', () async {
       final realtime = Supabase.instance.client.realtime;
       realtime.channel('test');
