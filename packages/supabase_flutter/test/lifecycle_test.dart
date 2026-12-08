@@ -115,6 +115,7 @@ void main() {
       publishableKey: supabaseKey,
       authOptions: FlutterAuthClientOptions(asyncStorage: MockAsyncStorage()),
       realtimeOptions: RealtimeClientOptions(
+        reconnectAfter: (_) => const Duration(minutes: 1),
         transport: (url, headers) {
           final completer = Completer<void>();
           readyCompleters.add(completer);
