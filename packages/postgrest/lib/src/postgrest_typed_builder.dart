@@ -7,8 +7,8 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' show sha256;
 import 'package:meta/meta.dart';
-import 'package:postgrest/src/abortable_timeout.dart';
 import 'package:postgrest/postgrest.dart';
+import 'package:postgrest/src/abortable_timeout.dart';
 import 'package:postgrest/src/postgrest_builder.dart' show withPostgrestHeader;
 import 'package:supabase_common/supabase_common.dart'
     show ClientInfoFeature, JsonFields, SortDirection, postgresTimestampLiteral;
@@ -306,8 +306,8 @@ class PostgrestTypedBuilder<T> implements Future<T> {
   /// Bounds how long a single attempt of this request may go without
   /// progress, overriding the timeout configured on [PostgrestClient].
   ///
-  /// Unlike [timeout], which bounds the whole request, this bounds each
-  /// attempt. See [PostgrestBuilder.requestTimeout].
+  /// Unlike [PostgrestTypedBuilder.timeout], which bounds the whole request,
+  /// this bounds each attempt. See [PostgrestBuilder.requestTimeout].
   PostgrestTypedBuilder<T> requestTimeout(Duration timeout) =>
       _with(request._requestTimeout(timeout));
 

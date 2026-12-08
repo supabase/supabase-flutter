@@ -4,8 +4,9 @@ import 'dart:async';
 /// [timeLimit] and [onTimeout], but also cancels the request when the time
 /// limit passes.
 ///
-/// [run] receives the abort signal to send the request with. It completes when
-/// [abortSignal] does or when [timeLimit] passes, whichever is first.
+/// [run] receives the abort signal to send the request with. That signal
+/// completes when [abortSignal] does or when [timeLimit] passes, whichever is
+/// first.
 Future<T> abortableTimeout<T>(
   Duration timeLimit,
   FutureOr<T> Function()? onTimeout, {

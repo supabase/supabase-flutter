@@ -488,8 +488,9 @@ class PostgrestBuilder<T> implements Future<T> {
   /// [PostgrestTransportException] whose cause is a [TimeoutException], unless
   /// it is a GET or HEAD request with retries left, which is retried instead.
   /// See [retry].
-  /// Use [timeout] to bound the whole request, or [abortSignal] to cancel the
-  /// request outright, which both stop retrying immediately.
+  /// Use [PostgrestBuilder.timeout] to bound the whole request, or
+  /// [abortSignal] to cancel the request outright, which both stop retrying
+  /// immediately.
   PostgrestBuilder<T> requestTimeout(Duration timeout) =>
       _copyWith(requestTimeout: timeout);
 
