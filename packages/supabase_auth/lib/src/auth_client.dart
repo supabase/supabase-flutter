@@ -762,13 +762,14 @@ class AuthClient {
   ///
   /// Emits [AuthChangeEvent.signedIn], unless the code was issued by
   /// [resetPasswordForEmail], which emits [AuthChangeEvent.passwordRecovery],
-  /// or by an email change through [updateUser], which emits
-  /// [AuthChangeEvent.userUpdated] when this client already held a session
-  /// of that user, and [AuthChangeEvent.signedIn] otherwise.
+  /// or by an email change through [updateUser] or an identity link through
+  /// [getLinkIdentityUrl], which emit [AuthChangeEvent.userUpdated] when this
+  /// client already held a session of that user, and
+  /// [AuthChangeEvent.signedIn] otherwise.
   ///
-  /// An email change code waits for [initialized] before its session is
-  /// stored. When the client signs in or out during that wait, this throws an
-  /// [AuthException] and the session is not stored.
+  /// An email change or identity link code waits for [initialized] before its
+  /// session is stored. When the client signs in or out during that wait,
+  /// this throws an [AuthException] and the session is not stored.
   ///
   /// When several PKCE flows are pending at the same time, pass the [flowId] of
   /// the flow the [authCode] belongs to, so the code is exchanged with the code
@@ -823,16 +824,7 @@ class AuthClient {
       throw AuthException('Code verifier could not be found in local storage.');
     }
     final codeVerifier = codeVerifierRawString.split('/').first;
-    // The event name stored with the code verifier names the flow that issued
-    // the code, so a code that was issued without one is a plain sign in.
-    final storedEvent = AuthChangeEvent.fromValue(
-      codeVerifierRawString.split('/').last,
-    );
-    final redirectType = storedEvent == AuthChangeEvent.passwordRecovery
-        ? AuthRedirectType.passwordRecovery
-        : storedEvent == AuthChangeEvent.userUpdated
-        ? AuthRedirectType.emailChange
-        : AuthRedirectType.signIn;
+    final redirectType = _purposeOf(codeVerifierRawString);
 
     final ({dynamic body, Response response, DateTime sentAt}) response;
     try {
@@ -866,11 +858,11 @@ class AuthClient {
   /// slot of its own, and returns the derived code challenge together with the
   /// id of the flow it belongs to.
   ///
-  /// Returns `null` when the client is not using the PKCE flow. When
-  /// [storageEventName] is provided it is appended to the stored verifier so it
-  /// can be recovered in [exchangeCodeForSession].
+  /// Returns `null` when the client is not using the PKCE flow. A [purpose]
+  /// other than [AuthRedirectType.signIn] is appended to the stored verifier,
+  /// so [exchangeCodeForSession] can tell which event the code emits.
   Future<({String codeChallenge, String flowId})?> _startPKCEFlow({
-    String? storageEventName,
+    AuthRedirectType purpose = AuthRedirectType.signIn,
   }) async {
     if (_flowType != AuthFlowType.pkce) {
       return null;
@@ -879,9 +871,9 @@ class AuthClient {
     final flowId = PKCEVerifierStore.generateFlowId();
     final evicted = await _pkceVerifierStore!.store(
       flowId: flowId,
-      verifier: storageEventName == null
+      verifier: purpose == AuthRedirectType.signIn
           ? codeVerifier
-          : '$codeVerifier/$storageEventName',
+          : '$codeVerifier/${purpose.snakeCase}',
     );
     for (final evictedFlowId in evicted) {
       authLogger.warning(
@@ -890,6 +882,26 @@ class AuthClient {
       );
     }
     return (codeChallenge: generatePKCEChallenge(codeVerifier), flowId: flowId);
+  }
+
+  /// The purpose stored with a code verifier by [_startPKCEFlow], or by an
+  /// earlier version, which stored the name of the event instead.
+  static AuthRedirectType _purposeOf(String storedVerifier) {
+    final separator = storedVerifier.indexOf('/');
+    if (separator == -1) return AuthRedirectType.signIn;
+    final stored = storedVerifier.substring(separator + 1);
+    final purpose = AuthRedirectType.values
+        .where((candidate) => candidate.snakeCase == stored)
+        .firstOrNull;
+    if (purpose != null) return purpose;
+    final storedEvent = AuthChangeEvent.fromValue(stored);
+    if (storedEvent == AuthChangeEvent.passwordRecovery) {
+      return AuthRedirectType.passwordRecovery;
+    }
+    if (storedEvent == AuthChangeEvent.userUpdated) {
+      return AuthRedirectType.emailChange;
+    }
+    return AuthRedirectType.signIn;
   }
 
   /// Sends [request], the request that hands the code challenge of the PKCE
@@ -939,17 +951,16 @@ class AuthClient {
 
   /// Stores [session] from a [redirectType] link and emits its event.
   ///
-  /// An email change link waits for [initialized] first, so its event is
-  /// decided against the session restored from storage rather than against
-  /// none. A sign-in or sign-out during that wait is newer than [session],
-  /// which is then not stored, and this throws. The restore, and other email
-  /// change links that waited for it, do not count as newer.
+  /// An email change or identity link waits for [initialized] first, so its
+  /// event is decided against the session restored from storage rather than
+  /// against none. A sign-in or sign-out during that wait is newer than
+  /// [session], which is then not stored, and this throws. The restore, and
+  /// other such links that waited for it, do not count as newer.
   Future<void> _storeRedirectSession(
     AuthRedirectType redirectType,
     Session session,
   ) async {
-    if (redirectType != AuthRedirectType.emailChange ||
-        _initialized.isCompleted) {
+    if (!_changesUser(redirectType) || _initialized.isCompleted) {
       final event = _eventOf(redirectType, session);
       _saveSession(session);
       notifyAllSubscribers(event);
@@ -965,8 +976,8 @@ class AuthClient {
         (_restoreSessionChanges - restoreChangesBeforeWait);
     if (newerChanges != 0) {
       throw AuthException(
-        'The client signed in or out while the email change link waited for '
-        'the restored session, so the session of the link was not stored.',
+        'The client signed in or out while the link waited for the restored '
+        'session, so the session of the link was not stored.',
       );
     }
     final event = _eventOf(redirectType, session);
@@ -986,18 +997,22 @@ class AuthClient {
   /// The event that saving [session] from a [redirectType] link emits, read
   /// before [session] replaces the current one.
   ///
-  /// An email change updates the user only on a client that already held a
-  /// session of that user. On a client without one, or with another user's,
-  /// the link signs [session] in.
+  /// An email change or identity link updates the user only on a client that
+  /// already held a session of that user. On a client without one, or with
+  /// another user's, the link signs [session] in.
   AuthChangeEvent _eventOf(AuthRedirectType redirectType, Session session) =>
       switch (redirectType) {
         AuthRedirectType.signIn => AuthChangeEvent.signedIn,
         AuthRedirectType.passwordRecovery => AuthChangeEvent.passwordRecovery,
-        AuthRedirectType.emailChange =>
+        AuthRedirectType.emailChange || AuthRedirectType.linkIdentity =>
           _currentSession?.user.id == session.user.id
               ? AuthChangeEvent.userUpdated
               : AuthChangeEvent.signedIn,
       };
+
+  static bool _changesUser(AuthRedirectType redirectType) =>
+      redirectType == AuthRedirectType.emailChange ||
+      redirectType == AuthRedirectType.linkIdentity;
 
   /// Caps untrusted input echoed back in an exception message to the longest
   /// flow id the store accepts.
@@ -1396,9 +1411,9 @@ class AuthClient {
 
     final pkceFlow = email != null
         ? await _startPKCEFlow(
-            storageEventName: type == OtpType.emailChange
-                ? AuthChangeEvent.userUpdated.name
-                : null,
+            purpose: type == OtpType.emailChange
+                ? AuthRedirectType.emailChange
+                : AuthRedirectType.signIn,
           )
         : null;
 
@@ -1454,7 +1469,7 @@ class AuthClient {
 
     final pkceFlow = attributes.email != null
         ? await _startPKCEFlow(
-            storageEventName: AuthChangeEvent.userUpdated.name,
+            purpose: AuthRedirectType.emailChange,
           )
         : null;
 
@@ -1972,7 +1987,7 @@ class AuthClient {
     String? captchaToken,
   }) async {
     final pkceFlow = await _startPKCEFlow(
-      storageEventName: AuthChangeEvent.passwordRecovery.name,
+      purpose: AuthRedirectType.passwordRecovery,
     );
 
     final body = {
@@ -2061,6 +2076,7 @@ class AuthClient {
       scopes: scopes,
       queryParameters: queryParameters,
       skipBrowserRedirect: true,
+      purpose: AuthRedirectType.linkIdentity,
     );
     return _sendPKCEFlowRequest(
       authorizeUrl.flowId,
@@ -2360,8 +2376,9 @@ class AuthClient {
     required String? redirectTo,
     required Map<String, String>? queryParameters,
     bool skipBrowserRedirect = false,
+    AuthRedirectType purpose = AuthRedirectType.signIn,
   }) async {
-    final pkceFlow = await _startPKCEFlow();
+    final pkceFlow = await _startPKCEFlow(purpose: purpose);
     final urlParameters = {
       'provider': provider.name,
       'scopes': ?scopes,

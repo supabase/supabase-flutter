@@ -1381,6 +1381,13 @@ always emits `userUpdated`. You can also branch on the `redirectType` of the res
 `getSessionFromUrl()` or `exchangeCodeForSession()`, which is `AuthRedirectType.emailChange` for
 these, see below.
 
+#### Linking an identity emits `userUpdated`
+
+With the PKCE flow, the redirect of `linkIdentity()`, or of a URL from `getLinkIdentityUrl()`,
+emits `AuthChangeEvent.userUpdated` instead of `signedIn` when the device holds a session of the
+user whose identity was linked, and its `redirectType` is the new `AuthRedirectType.linkIdentity`.
+A device that held no session, or another user's, still gets `signedIn`.
+
 #### `AuthSessionUrlResponse.redirectType` is an `AuthRedirectType`
 
 `redirectType` held the raw `type` of an implicit link, such as `'recovery'`, but the name of the
