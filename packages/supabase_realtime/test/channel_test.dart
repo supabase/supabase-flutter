@@ -1716,6 +1716,51 @@ void main() {
       );
     });
 
+    test('omits Authorization when there is no access token', () async {
+      socket = RealtimeClient(
+        'ws://${mockServer.address.host}:${mockServer.port}/realtime/v1',
+        parameters: {'apikey': 'supabaseKey'},
+      );
+      channel = socket.channel('myTopic');
+
+      final requestFuture = mockServer.first;
+      final sendFuture = channel.httpSend(event: 'test', payload: {'a': 1});
+      final request = await requestFuture;
+      expect(request.headers.value('authorization'), isNull);
+      expect(request.headers.value('apikey'), 'supabaseKey');
+      request.response.statusCode = 202;
+      await request.response.close();
+      await sendFuture;
+    });
+
+    test('reports the message of a 404 body', () async {
+      socket = RealtimeClient(
+        'ws://${mockServer.address.host}:${mockServer.port}/realtime/v1',
+        parameters: {'apikey': 'abc123'},
+      );
+      channel = socket.channel('topic');
+
+      final requestFuture = mockServer.first;
+      final sendFuture = channel.httpSend(
+        event: 'test',
+        payload: {'data': 'test'},
+      );
+
+      final request = await requestFuture;
+      request.response.statusCode = 404;
+      request.response.write(json.encode({'message': 'not found'}));
+      await request.response.close();
+
+      await expectLater(
+        sendFuture,
+        throwsA(
+          isA<RealtimeApiException>()
+              .having((error) => error.statusCode, 'statusCode', 404)
+              .having((error) => error.message, 'message', 'not found'),
+        ),
+      );
+    });
+
     test('points at the server version on a 404', () async {
       socket = RealtimeClient(
         'ws://${mockServer.address.host}:${mockServer.port}/realtime/v1',
@@ -1873,7 +1918,7 @@ void main() {
       },
     );
 
-    test('falls back to the API key when the callback returns null', () async {
+    test('omits Authorization when the callback returns null', () async {
       socket = RealtimeClient(
         'ws://${mockServer.address.host}:${mockServer.port}/realtime/v1',
         parameters: {'apikey': 'supabaseKey'},
@@ -1884,7 +1929,8 @@ void main() {
       final requestFuture = mockServer.first;
       final sendFuture = channel.httpSend(event: 'test', payload: {'a': 1});
       final request = await requestFuture;
-      expect(request.headers.value('authorization'), 'Bearer supabaseKey');
+      expect(request.headers.value('authorization'), isNull);
+      expect(request.headers.value('apikey'), 'supabaseKey');
       request.response.statusCode = 202;
       await request.response.close();
       await sendFuture;

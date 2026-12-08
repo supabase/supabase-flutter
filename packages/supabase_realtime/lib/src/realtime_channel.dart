@@ -1131,25 +1131,17 @@ class RealtimeChannel {
 
     final requestId = response.headers.requestId;
     final traceId = request.headers.traceId;
-    if (response.statusCode == 404) {
-      throw RealtimeApiException(
-        'httpSend() requires Realtime server v2.97.0 or newer; the endpoint '
-        'returned 404. Update your Supabase CLI to a recent version, or '
-        'upgrade the Realtime server in your self-hosted setup.',
-        statusCode: response.statusCode,
-        requestId: requestId,
-        traceId: traceId,
-        headers: response.headers,
-        body: response.body,
-      );
-    }
-
     final errorBody = tryDecodeJsonObject(response.body);
     final reported = errorBody?['error'] ?? errorBody?['message'];
     throw RealtimeApiException(
-      reported is String
-          ? reported
-          : (response.reasonPhrase ?? 'HTTP ${response.statusCode}'),
+      switch (reported) {
+        final String message => message,
+        _ when response.statusCode == 404 =>
+          'httpSend() requires Realtime server v2.97.0 or newer; the endpoint '
+              'returned 404. Update your Supabase CLI to a recent version, or '
+              'upgrade the Realtime server in your self-hosted setup.',
+        _ => response.reasonPhrase ?? 'HTTP ${response.statusCode}',
+      },
       statusCode: response.statusCode,
       requestId: requestId,
       traceId: traceId,
@@ -1372,8 +1364,6 @@ class RealtimeChannel {
     if (socket.parameters['apikey'] != null)
       HttpHeader.apiKey: socket.parameters['apikey']!,
     ...socket.headers,
-    if (socket.accessToken != null)
-      HttpHeader.authorization: 'Bearer ${socket.accessToken}',
   };
 
   /// Sends [accessToken] with the next join, and [version] as the client
