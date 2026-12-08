@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' show sha256;
 import 'package:meta/meta.dart';
+import 'package:postgrest/src/abortable_timeout.dart';
 import 'package:postgrest/postgrest.dart';
 import 'package:postgrest/src/postgrest_builder.dart' show withPostgrestHeader;
 import 'package:supabase_common/supabase_common.dart'
@@ -305,8 +306,8 @@ class PostgrestTypedBuilder<T> implements Future<T> {
   /// Bounds how long a single attempt of this request may go without
   /// progress, overriding the timeout configured on [PostgrestClient].
   ///
-  /// Unlike [timeout], which only stops waiting for the result, this cancels
-  /// the attempt. See [PostgrestBuilder.requestTimeout].
+  /// Unlike [timeout], which bounds the whole request, this bounds each
+  /// attempt. See [PostgrestBuilder.requestTimeout].
   PostgrestTypedBuilder<T> requestTimeout(Duration timeout) =>
       _with(request._requestTimeout(timeout));
 
@@ -353,9 +354,17 @@ class PostgrestTypedBuilder<T> implements Future<T> {
     Function? onError,
   }) => _execute().then(onValue, onError: onError);
 
+  /// Completes like [Future.timeout], and also cancels the request when
+  /// [timeLimit] passes. See [PostgrestBuilder.timeout].
   @override
   Future<T> timeout(Duration timeLimit, {FutureOr<T> Function()? onTimeout}) =>
-      _execute().timeout(timeLimit, onTimeout: onTimeout);
+      abortableTimeout(
+        timeLimit,
+        onTimeout,
+        abortSignal: request.options.abortSignal,
+        run: (abortSignal) =>
+            _with(request._abortSignal(abortSignal))._execute(),
+      );
 
   @override
   Future<T> whenComplete(FutureOr<void> Function() action) =>
