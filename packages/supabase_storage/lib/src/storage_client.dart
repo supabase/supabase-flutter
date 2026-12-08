@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:http/http.dart';
+import 'package:http_parser/http_parser.dart';
 import 'package:iceberg/iceberg.dart';
 import 'package:supabase_storage/src/logger.dart';
 import 'package:meta/meta.dart';
@@ -81,7 +82,8 @@ class SupabaseStorageClient extends StorageBucketApi {
        ),
        super(
          useNewHostname ? _transformStorageUrl(url) : url,
-         headers.withDefaults(StorageConstants.defaultHeaders),
+         CaseInsensitiveMap.from(StorageConstants.defaultHeaders)
+           ..addAll(headers),
          httpClient: accessToken == null
              ? httpClient
              : AccessTokenClient(accessToken, httpClient),

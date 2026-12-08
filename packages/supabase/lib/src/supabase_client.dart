@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:http/http.dart';
+import 'package:http_parser/http_parser.dart';
 import 'package:meta/meta.dart';
 import 'package:supabase/src/logger.dart';
 import 'package:supabase/src/supabase_constants.dart';
@@ -132,9 +133,8 @@ class SupabaseClient {
        _functionsOptions = functionsOptions,
        _postgrestOptions = postgrestOptions,
        _requestTimeout = requestTimeout,
-       _headers = {
-         ...?headers,
-       }.withDefaults(SupabaseConstants.defaultHeaders),
+       _headers = CaseInsensitiveMap.from(SupabaseConstants.defaultHeaders)
+         ..addAll({...?headers}),
        _clientInfo =
            headers?.header(HttpHeader.clientInfo) ??
            SupabaseConstants.defaultHeaders[HttpHeader.clientInfo]!,

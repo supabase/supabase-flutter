@@ -19,6 +19,7 @@ resolution: workspace
 
 dependencies:
   http: ^1.6.0
+  http_parser: ^4.1.2
   iceberg: 0.5.0
   mime: ^2.0.0
   meta: ^1.16.0

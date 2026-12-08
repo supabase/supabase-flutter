@@ -6,6 +6,7 @@ import 'package:supabase_functions/src/functions_constants.dart';
 import 'package:supabase_functions/src/types.dart';
 import 'package:supabase_functions/src/version.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import 'package:http/http.dart' show MultipartRequest;
 import 'package:meta/meta.dart';
 import 'package:supabase_functions/src/logger.dart';
@@ -46,7 +47,8 @@ class FunctionsClient {
          'header would win over the resolved token on every invocation.',
        ),
        _url = url,
-       _headers = headers.withDefaults(FunctionsConstants.defaultHeaders),
+       _headers = CaseInsensitiveMap.from(FunctionsConstants.defaultHeaders)
+         ..addAll(headers),
        _jsonCodec = jsonCodec ?? YAJsonIsolate(),
        _ownsJsonCodec = jsonCodec == null,
        _ownedHttpClient = httpClient == null ? createDefaultHttpClient() : null,

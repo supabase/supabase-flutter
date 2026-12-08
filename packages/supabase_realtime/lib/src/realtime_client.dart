@@ -3,6 +3,7 @@ import 'dart:core';
 
 import 'package:collection/collection.dart';
 import 'package:http/http.dart';
+import 'package:http_parser/http_parser.dart';
 import 'package:meta/meta.dart';
 import 'package:supabase_common/supabase_common.dart';
 import 'package:supabase_realtime/supabase_realtime.dart';
@@ -211,9 +212,8 @@ class RealtimeClient {
     this.customAccessToken,
     Stream<bool>? networkReachability,
   }) : endpoint = _socketEndpoint(endpoint, logLevel),
-       _headers = {
-         ...?headers,
-       }.withDefaults(RealtimeConstants.defaultHeaders),
+       _headers = CaseInsensitiveMap.from(RealtimeConstants.defaultHeaders)
+         ..addAll({...?headers}),
        parameters = Map.unmodifiable(parameters),
        transport = transport ?? createWebSocketClient {
     realtimeLogger.config(

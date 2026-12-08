@@ -13,6 +13,7 @@ import 'package:supabase_auth/src/helper.dart';
 import 'package:supabase_auth/src/pkce_verifier_store.dart';
 import 'package:supabase_auth/src/types/fetch_options.dart';
 import 'package:http/http.dart';
+import 'package:http_parser/http_parser.dart';
 import 'package:supabase_auth/src/logger.dart';
 import 'package:meta/meta.dart';
 import 'package:supabase_common/supabase_common.dart';
@@ -151,7 +152,8 @@ class AuthClient {
     this.retryOptions = const SupabaseRetryOptions(count: 8),
     Duration? requestTimeout,
   }) : _url = url ?? AuthConstants.defaultAuthUrl,
-       _headers = {...?headers}.withDefaults(AuthConstants.defaultHeaders),
+       _headers = CaseInsensitiveMap.from(AuthConstants.defaultHeaders)
+         ..addAll({...?headers}),
        _httpClient = httpClient,
        _requestTimeout = requestTimeout,
        _asyncStorage = asyncStorage,
