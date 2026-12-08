@@ -218,6 +218,26 @@ void main() {
       });
     });
 
+    test('does not reconnect after a refused upgrade', () {
+      fakeAsync((async) {
+        var connects = 0;
+        final client = RealtimeClient(
+          'ws://localhost:0',
+          transport: (url, headers) {
+            connects++;
+            throw const WebSocketException('upgrade refused', 403);
+          },
+          reconnectAfter: (_) => const Duration(seconds: 1),
+        );
+        client.onStatusChange.listen((_) {}, onError: (_) {});
+        unawaited(client.connect());
+        async.elapse(const Duration(seconds: 5));
+
+        expect(connects, 1);
+        expect(client.connectionState, SocketState.closed);
+      });
+    });
+
     test('does not reconnect after a disconnect', () {
       fakeAsync((async) {
         final client = createClient(
