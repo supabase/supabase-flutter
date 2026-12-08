@@ -2360,10 +2360,10 @@ void _writeFunctionMethod(
 ) {
   final _FunctionMethod(:function, :overload) = method;
   final arguments = overload.arguments;
-  final readOnly = !overload.isVolatile && arguments.every(_isQueryParameter);
+  final takesGet = arguments.every(_isQueryParameter);
   final parameterNames = _uniqueMemberNames(
     [for (final argument in arguments) argument.name],
-    reserved: {...typeNames, ..._rpcMembers, ..._codecs, if (readOnly) 'get'},
+    reserved: {...typeNames, ..._rpcMembers, ..._codecs, if (takesGet) 'get'},
   );
 
   String? rowTypeOf(FunctionArgumentDescription argument) =>
@@ -2413,9 +2413,9 @@ void _writeFunctionMethod(
   final parameters = [
     ...requiredParameters,
     ...optionalParameters,
-    if (readOnly) redirects ? 'bool get' : 'bool get = false',
+    if (takesGet) redirects ? 'bool get' : 'bool get = false',
   ];
-  if (readOnly) targetParameters.add('bool get = false');
+  if (takesGet) targetParameters.add('bool get = false');
   final unnamed = arguments.isNotEmpty && arguments.first.name == '';
   String parameterListOf(List<String> declarations) => declarations.isEmpty
       ? ''
@@ -2434,12 +2434,17 @@ void _writeFunctionMethod(
     decoders,
   );
   final displayName = _displayName(function.schema, function.name);
-  final nullArgument = redirects ? ', or that is passed as `null`,' : '';
-  final getDocumentation = readOnly
+  final nullArgument = redirects ? ', or that is passed as `null`,' : ',';
+  final filterLikeDocumentation = arguments.isEmpty
+      ? ''
+      : ' An argument that starts like a filter, such as '
+            '`eq.foo`$nullArgument keeps it a `POST`, which is not retried '
+            'and may write.';
+  final getDocumentation = takesGet
       ? ' When [get] is set, it is called with a `GET` request in read-only '
-            'access mode, so that it is retried like a select. An argument '
-            'that starts like a filter, such as `eq.foo`$nullArgument keeps '
-            'it a `POST`, which is not retried.'
+            'access mode, so that it is retried like a select, and fails if '
+            'the function writes.'
+            '$filterLikeDocumentation'
       : '';
   _writeDocComment(
     buffer,
@@ -2469,7 +2474,7 @@ void _writeFunctionMethod(
   buffer
     ..writeln('        ${call.converter},')
     ..writeln('        schema: ${_stringLiteral(function.schema)},');
-  if (readOnly) {
+  if (takesGet) {
     buffer.writeln('        get: get,');
   }
   buffer.writeln('      );');

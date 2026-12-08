@@ -1420,6 +1420,15 @@ void main() {
       expect(lastRequest().method, HttpMethod.post.value);
     });
 
+    test('a volatile function called with get is sent as a GET', () async {
+      httpClient.stub(null);
+
+      await client.rpc.touchBook(bookId: 2, get: true);
+
+      expect(lastRequest().method, HttpMethod.get.value);
+      expect(lastRequest().url.queryParameters, {'book_id': '2'});
+    });
+
     test('a function of another schema is called in its schema', () async {
       httpClient.stub(5);
 

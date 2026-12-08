@@ -2109,9 +2109,9 @@ void main() {
       );
     });
 
-    test('a stable function takes get unless an argument only fits in a '
+    test('a function takes get unless an argument only fits in a '
         'request body', () {
-      FunctionDescription stable(
+      FunctionDescription function(
         String name,
         ValueTypeDescription type,
       ) => FunctionDescription(
@@ -2128,7 +2128,6 @@ void main() {
               ),
             ],
             result: const FunctionNoResult(),
-            isVolatile: false,
           ),
         ],
       );
@@ -2136,15 +2135,15 @@ void main() {
       final code = _normalize(
         generateDartCode(
           withFunctions([
-            stable('with_integers', integer),
-            stable(
+            function('with_integers', integer),
+            function(
               'with_json',
               const ValueTypeDescription(
                 postgresFormat: 'jsonb',
                 typeKind: ColumnTypeKind.json,
               ),
             ),
-            stable(
+            function(
               'with_json_array',
               const ValueTypeDescription(
                 postgresFormat: '_jsonb',
@@ -2152,14 +2151,14 @@ void main() {
                 elementTypeKind: ColumnTypeKind.json,
               ),
             ),
-            stable(
+            function(
               'with_integer_vector',
               const ValueTypeDescription(
                 postgresFormat: 'int2vector',
                 typeKind: ColumnTypeKind.integerVector,
               ),
             ),
-            stable(
+            function(
               'with_integer_vector_array',
               const ValueTypeDescription(
                 postgresFormat: '_int2vector',
@@ -2169,7 +2168,7 @@ void main() {
             ),
             FunctionDescription(
               schema: 'public',
-              name: 'volatile',
+              name: 'required_only',
               overloads: [
                 FunctionOverloadDescription(
                   arguments: [argument('id')],
@@ -2191,7 +2190,6 @@ void main() {
                 FunctionOverloadDescription(
                   arguments: [argument('limit')],
                   result: const FunctionNoResult(),
-                  isVolatile: false,
                 ),
               ],
             ),
@@ -2212,10 +2210,10 @@ void main() {
       expect(call('with_integer_vector'), contains('get: get'));
       expect(call('with_integer_vector'), contains(".join(' ')"));
       expect(call('with_integer_vector_array'), isNot(contains('get')));
-      expect(call('volatile'), isNot(contains('get')));
+      expect(call('required_only'), contains('get: get'));
     });
 
-    test('an argument named get of a stable function is renamed', () {
+    test('an argument named get is renamed', () {
       final code = _normalize(
         generateDartCode(
           withFunctions([
@@ -2226,7 +2224,6 @@ void main() {
                 FunctionOverloadDescription(
                   arguments: [argument('get')],
                   result: const FunctionNoResult(),
-                  isVolatile: false,
                 ),
               ],
             ),
@@ -2273,7 +2270,10 @@ void main() {
           'required int limit, })',
         ),
       );
-      expect(code, contains('findBooks({required int title})'));
+      expect(
+        code,
+        contains('findBooks({ required int title, bool get = false, })'),
+      );
     });
 
     test('an overload that cannot be called is noted, a computed field '
@@ -2373,8 +2373,8 @@ void main() {
         ]),
       );
 
-      expect(code, contains('PostgrestTypedBuilder<int?> int\$()'));
-      expect(code, contains('PostgrestTypedBuilder<void> postgresBytea\$()'));
+      expect(code, contains(r'PostgrestTypedBuilder<int?> int$({bool get'));
+      expect(code, contains(r'PostgrestTypedBuilder<void> postgresBytea$({'));
     });
 
     test('a result row type keeps a name a partial row extension wants', () {

@@ -3205,21 +3205,33 @@ class Map$$ {
 /// passes an unnamed parameter that is the sole one and of type json or jsonb;
 /// call it through `client.rpc` instead
 extension DatabaseFunctions on PostgrestRpc {
-  /// Calls the `call` function.
-  PostgrestTypedBuilder<int?> call$() =>
-      value('call', fromJson: (json) => json as int?, schema: 'public');
+  /// Calls the `call` function. When [get] is set, it is called with a `GET`
+  /// request in read-only access mode, so that it is retried like a select, and
+  /// fails if the function writes.
+  PostgrestTypedBuilder<int?> call$({bool get = false}) => value(
+    'call',
+    fromJson: (json) => json as int?,
+    schema: 'public',
+    get: get,
+  );
 
-  /// Calls the `rows` function.
+  /// Calls the `rows` function. When [get] is set, it is called with a `GET`
+  /// request in read-only access mode, so that it is retried like a select, and
+  /// fails if the function writes. An argument that starts like a filter, such
+  /// as `eq.foo`, or that is passed as `null`, keeps it a `POST`, which is not
+  /// retried and may write.
   PostgrestTypedBuilder<List<List<double>?>> Function({
     required PostgresRange<int> rows$,
     required String$ value$,
     Uint8List? postgresBytea$,
+    bool get,
   })
   get rows$ =>
       ({
         Object? postgresBytea$ = const _Omitted(),
         required PostgresRange<int> rows$,
         required String$ value$,
+        bool get = false,
       }) => value(
         'rows',
         arguments: {
@@ -3236,11 +3248,16 @@ extension DatabaseFunctions on PostgrestRpc {
             element == null ? null : _doubleListFromJson$(element),
         ],
         schema: 'public',
+        get: get,
       );
 
   /// Calls the `class` function, which returns rows filterable through `Class`.
-  PostgrestTypedFilterBuilder<ClassRow, List<ClassRow>> class$() =>
-      rows('class', rowFromJson: ClassRow.new, schema: 'public');
+  /// When [get] is set, it is called with a `GET` request in read-only access
+  /// mode, so that it is retried like a select, and fails if the function
+  /// writes.
+  PostgrestTypedFilterBuilder<ClassRow, List<ClassRow>> class$({
+    bool get = false,
+  }) => rows('class', rowFromJson: ClassRow.new, schema: 'public', get: get);
 
   /// Calls the `map` function, which returns rows filterable through `Map$$`.
   PostgrestTypedFilterBuilder<MapRow$, List<MapRow$>> map({
@@ -3252,13 +3269,17 @@ extension DatabaseFunctions on PostgrestRpc {
     schema: 'public',
   );
 
-  /// Calls the `private_restock` function.
-  PostgrestTypedBuilder<void> privateRestock() =>
-      value('private_restock', fromJson: (_) {}, schema: 'public');
+  /// Calls the `private_restock` function. When [get] is set, it is called with
+  /// a `GET` request in read-only access mode, so that it is retried like a
+  /// select, and fails if the function writes.
+  PostgrestTypedBuilder<void> privateRestock({bool get = false}) =>
+      value('private_restock', fromJson: (_) {}, schema: 'public', get: get);
 
-  /// Calls the `private.restock` function.
-  PostgrestTypedBuilder<void> privateRestock$() =>
-      value('restock', fromJson: (_) {}, schema: 'private');
+  /// Calls the `private.restock` function. When [get] is set, it is called with
+  /// a `GET` request in read-only access mode, so that it is retried like a
+  /// select, and fails if the function writes.
+  PostgrestTypedBuilder<void> privateRestock$({bool get = false}) =>
+      value('restock', fromJson: (_) {}, schema: 'private', get: get);
 
   /// Calls the `private.restock` function, which returns a row of `orders`, or
   /// `null` when it finds none.
@@ -3284,16 +3305,21 @@ extension DatabaseFunctions on PostgrestRpc {
 
   /// Calls the `evil multiline "schema" name.it's` function, which returns rows
   /// of `evil multiline "schema" name.postgrest_column` filterable through
-  /// `EvilMultilineSchemaNamePostgrestColumn`.
+  /// `EvilMultilineSchemaNamePostgrestColumn`. When [get] is set, it is called
+  /// with a `GET` request in read-only access mode, so that it is retried like
+  /// a select, and fails if the function writes. An argument that starts like a
+  /// filter, such as `eq.foo`, keeps it a `POST`, which is not retried and may
+  /// write.
   PostgrestTypedFilterBuilder<
     EvilMultilineSchemaNamePostgrestColumnRow,
     List<EvilMultilineSchemaNamePostgrestColumnRow>
   >
-  evilMultilineSchemaNameItS({required DateTime at}) => rows(
+  evilMultilineSchemaNameItS({required DateTime at, bool get = false}) => rows(
     'it\'s',
     arguments: {'at': postgresTimestamp.encode(at)},
     rowFromJson: EvilMultilineSchemaNamePostgrestColumnRow.new,
     schema: 'evil\nmultiline "schema" name',
+    get: get,
   );
 }
 
