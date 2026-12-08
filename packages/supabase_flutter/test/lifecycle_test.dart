@@ -31,6 +31,8 @@ class FakeWebSocketChannel extends Fake implements WebSocketChannel {
 
   @override
   String? get closeReason => fakeSink.closeReason;
+
+  Future<void> closeFromServer() => _streamController.close();
 }
 
 class FakeWebSocketSink extends Fake implements WebSocketSink {
@@ -72,6 +74,7 @@ void main() {
   const supabaseKey = '';
 
   late List<Completer<void>> readyCompleters;
+  late List<FakeWebSocketChannel> sockets;
 
   /// Walks the binding back to [AppLifecycleState.resumed] through valid
   /// transitions, since [AppLifecycleListener] asserts on them and the state
@@ -104,6 +107,7 @@ void main() {
     mockAppLink();
     resetLifecycleToResumed();
     readyCompleters = [];
+    sockets = [];
     await Supabase.initialize(
       url: supabaseUrl,
       publishableKey: supabaseKey,
@@ -112,7 +116,9 @@ void main() {
         transport: (url, headers) {
           final completer = Completer<void>();
           readyCompleters.add(completer);
-          return FakeWebSocketChannel(readyCompleter: completer);
+          final socket = FakeWebSocketChannel(readyCompleter: completer);
+          sockets.add(socket);
+          return socket;
         },
       ),
       realtimeLifecycleOptions: realtimeLifecycleOptions,
@@ -343,6 +349,36 @@ void main() {
       expect(realtime.connectionState, SocketState.disconnected);
       expect(realtime.connection, isNull);
     });
+
+    test('resuming does not reconnect a socket the app closed', () async {
+      final realtime = Supabase.instance.client.realtime;
+      realtime.channel('test');
+      await connectAndReady(realtime);
+      await realtime.disconnect();
+
+      pause();
+      resume();
+      await settleLifecycle();
+
+      expect(realtime.connectionState, SocketState.disconnected);
+      expect(readyCompleters, hasLength(1));
+    });
+
+    test('resuming reconnects a socket the server closed', () async {
+      final realtime = Supabase.instance.client.realtime;
+      realtime.channel('test');
+      await connectAndReady(realtime);
+      await sockets.single.closeFromServer();
+      await pumpEventQueue();
+      expect(realtime.connectionState, SocketState.closed);
+
+      pause();
+      resume();
+      await settleLifecycle();
+
+      expect(realtime.connectionState, SocketState.open);
+      expect(readyCompleters, hasLength(2));
+    });
   });
   group('RealtimeLifecycleOptions.disconnectAfterPause', () {
     const delay = Duration(milliseconds: 100);
@@ -497,6 +533,37 @@ void main() {
       await Supabase.instance.dispose();
 
       expect(timers.where((timer) => timer.isActive), isEmpty);
+    });
+
+    test('a pause longer than the delay does not reconnect a socket the '
+        'app closed', () async {
+      final realtime = Supabase.instance.client.realtime;
+      realtime.channel('test');
+      await connectAndReady(realtime);
+      await realtime.disconnect();
+
+      pause();
+      await Future<void>.delayed(delay * 2);
+      resume();
+      await settleLifecycle();
+
+      expect(realtime.connectionState, SocketState.disconnected);
+      expect(readyCompleters, hasLength(1));
+    });
+
+    test('a pause shorter than the delay does not reconnect a socket the '
+        'app closed', () async {
+      final realtime = Supabase.instance.client.realtime;
+      realtime.channel('test');
+      await connectAndReady(realtime);
+      await realtime.disconnect();
+
+      pause();
+      resume();
+      await settleLifecycle();
+
+      expect(realtime.connectionState, SocketState.disconnected);
+      expect(readyCompleters, hasLength(1));
     });
   });
 

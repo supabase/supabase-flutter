@@ -5,8 +5,9 @@
 /// when the app returns to the foreground the socket is probed with
 /// `RealtimeClient.probeConnection`, which replaces it if the server does not
 /// answer within a few seconds. A socket that closed in the meantime is
-/// reconnected, and every channel that was joined is rejoined. The app being
-/// detached disconnects the socket.
+/// reconnected, and every channel that was joined is rejoined, unless the app
+/// closed it itself with `RealtimeClient.disconnect`. The app being detached
+/// disconnects the socket.
 ///
 /// Set [disconnectAfterPause] to disconnect the socket once the app has been
 /// paused for that long. Use [RealtimeLifecycleOptions.manual] to keep the

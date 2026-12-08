@@ -374,6 +374,11 @@ class Supabase {
   /// brings it back to the foreground.
   bool _hiddenSinceResume = false;
 
+  /// Whether the realtime socket was last closed by the lifecycle handling
+  /// rather than by the app, so that a resume only reopens a socket the app
+  /// did not close itself.
+  bool _realtimeClosedByLifecycle = false;
+
   /// Serial queue for lifecycle operations (connect/disconnect). Each event
   /// appends via `.then()` so operations never overlap. Null while no
   /// operation is in flight, so [dispose] has nothing to await.
@@ -413,6 +418,7 @@ class Supabase {
 
     _targetLifecycleState = null;
     _hiddenSinceResume = false;
+    _realtimeClosedByLifecycle = false;
     _cancelPendingPause();
     lifecycleListener?.dispose();
 
@@ -631,6 +637,9 @@ class Supabase {
     if (captured == AppLifecycleState.resumed) {
       if (!_realtimeLifecycleOptions.managed) return;
 
+      var closedByLifecycle = _realtimeClosedByLifecycle;
+      _realtimeClosedByLifecycle = false;
+
       if (probeConnection && !replaceConnection && realtime.isConnected) {
         realtime.probeConnection();
         return;
@@ -640,13 +649,24 @@ class Supabase {
       if (realtime.channels.isEmpty) return;
 
       if (replaceConnection && realtime.isConnected) {
+        _realtimeClosedByLifecycle = true;
         await realtime.disconnect();
         if (_targetLifecycleState != AppLifecycleState.resumed) return;
+        _realtimeClosedByLifecycle = false;
+        closedByLifecycle = true;
       }
 
       // Already connected (e.g. coming from [AppLifecycleState.inactive]
       // where no disconnect happened).
       if (realtime.isConnected) return;
+
+      // A socket the app closed with [RealtimeClient.disconnect] stays
+      // closed. One that dropped is reconnected right away instead of
+      // waiting for the backoff of the client.
+      if (realtime.connectionState == SocketState.disconnected &&
+          !closedByLifecycle) {
+        return;
+      }
 
       // The client rejoins the channels the disconnect left behind once the
       // connection opens.
@@ -659,6 +679,7 @@ class Supabase {
       // These states are not triggered on web
       if (realtime.isConnected ||
           realtime.connectionState == SocketState.connecting) {
+        _realtimeClosedByLifecycle = true;
         await realtime.disconnect();
       }
     }
