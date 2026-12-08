@@ -1069,7 +1069,6 @@ class RealtimeChannel {
 
     final headers = {
       ..._broadcastHeaders,
-      // After the configured headers, so it replaces one in any letter case.
       HttpHeader.contentType: contentType.value,
     };
 
