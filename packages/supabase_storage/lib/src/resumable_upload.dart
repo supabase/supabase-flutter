@@ -1074,25 +1074,31 @@ class ResumableUpload {
         ? start + _registry.options.chunkSize
         : totalBytes;
     var sent = start;
-    final response = await _registry.fetch.sendTus(
-      HttpMethod.patch,
-      _record!._uploadUrl,
-      {
-        ..._requestHeaders,
-        'Upload-Offset': '$start',
-        HttpHeader.contentType: 'application/offset+octet-stream',
-        if (_token == null) 'x-upsert': '$_upsert',
-      },
-      createBody: () => _source.read(start, end).map((chunk) {
-        sent += chunk.length;
-        if (sent <= end) _setBytesUploaded(sent);
-        return chunk;
-      }),
-      contentLength: end - start,
-      abortSignal: abortSignal,
-    );
-    if (response.statusCode == 409) _setBytesUploaded(start);
-    _throwUnlessSuccessful(response);
+    final http.Response response;
+    try {
+      response = await _registry.fetch.sendTus(
+        HttpMethod.patch,
+        _record!._uploadUrl,
+        {
+          ..._requestHeaders,
+          'Upload-Offset': '$start',
+          HttpHeader.contentType: 'application/offset+octet-stream',
+          if (_token == null) 'x-upsert': '$_upsert',
+        },
+        createBody: () => _source.read(start, end).map((chunk) {
+          sent += chunk.length;
+          if (sent <= end) _setBytesUploaded(sent);
+          return chunk;
+        }),
+        contentLength: end - start,
+        abortSignal: abortSignal,
+      );
+      _throwUnlessSuccessful(response);
+    } on Object {
+      // The chunk is no longer in flight, so only the confirmed bytes count.
+      _setBytesUploaded(start);
+      rethrow;
+    }
     final offset = _offset(response);
     _setBytesUploaded(offset);
     if (response.headers['tus-complete'] == '1') {
