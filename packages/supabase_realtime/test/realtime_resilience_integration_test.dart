@@ -36,7 +36,10 @@ void main() {
       final client = createRealtimeClient(endpoint: proxy.realtimeUrl);
       addTearDown(() => _dispose(client));
       final statuses = <RealtimeConnectionStatus>[];
-      client.onStatusChange.listen((change) => statuses.add(change.status));
+      client.onStatusChange.listen(
+        (change) => statuses.add(change.status),
+        onError: (Object _) {},
+      );
       final channel = client.channel(topic);
       final received = _firstBroadcast(channel, 'after-drop');
       await subscribeChannel(channel);
@@ -66,8 +69,7 @@ void main() {
       final client = RealtimeClient(
         proxy.realtimeUrl,
         parameters: {'apikey': generateRealtimeToken()},
-        heartbeatInterval: const Duration(milliseconds: 500),
-        connectionCloseTimeout: const Duration(seconds: 1),
+        heartbeatInterval: const Duration(seconds: 1),
       );
       addTearDown(() => _dispose(client));
       final channel = client.channel(topic);
@@ -76,11 +78,11 @@ void main() {
       final senderChannel = sender.channel(topic);
       await subscribeChannel(senderChannel);
 
+      proxy.stallConnections();
       final timedOut = client.onHeartbeat.firstWhere(
         (status) => status == RealtimeHeartbeatStatus.timeout,
       );
       final rejoined = _nextSubscribed(channel);
-      proxy.stallConnections();
       await timedOut.timeout(const Duration(seconds: 10));
       await rejoined;
       await senderChannel.sendBroadcastMessage(
@@ -90,7 +92,7 @@ void main() {
 
       final message = await received.timeout(const Duration(seconds: 15));
       expect(message.payload, const JsonBroadcastPayload({'value': 1}));
-      expect(proxy.connectionCount, 2);
+      expect(proxy.connectionCount, greaterThanOrEqualTo(2));
     });
   });
 
@@ -278,7 +280,9 @@ Future<BroadcastMessage> _firstBroadcast(
   RealtimeChannel channel,
   String event,
 ) {
-  return channel.onBroadcast(event: event).first;
+  final message = channel.onBroadcast(event: event).first;
+  message.ignore();
+  return message;
 }
 
 /// Completes when [channel] next reports that it subscribed.

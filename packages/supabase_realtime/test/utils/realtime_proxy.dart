@@ -18,7 +18,7 @@ class RealtimeProxy {
   }
 
   final ServerSocket _server;
-  final _connections = <_ProxiedConnection>[];
+  final _connections = <_ProxiedConnection>{};
 
   /// The Realtime WebSocket endpoint that goes through the proxy.
   String get realtimeUrl =>
@@ -31,18 +31,12 @@ class RealtimeProxy {
 
   Future<void> _forward(Socket client) async {
     _connectionCount++;
-    final Socket upstream;
-    try {
-      upstream = await Socket.connect(localStackHost, localStackPort);
-    } catch (_) {
-      client.destroy();
-      return;
-    }
-    final connection = _ProxiedConnection(client, upstream);
+    final connection = _ProxiedConnection(client);
     _connections.add(connection);
     unawaited(
       connection.done.whenComplete(() => _connections.remove(connection)),
     );
+    await connection.connectUpstream();
   }
 
   /// Closes every open connection without a WebSocket close frame, as when the
@@ -63,28 +57,47 @@ class RealtimeProxy {
 
   /// Stops the proxy and closes its connections.
   Future<void> close() async {
-    dropConnections();
     await _server.close();
+    dropConnections();
   }
 }
 
 class _ProxiedConnection {
-  _ProxiedConnection(this._client, this._upstream) {
-    _pipe(_client, _upstream);
-    _pipe(_upstream, _client);
+  _ProxiedConnection(this._client) {
+    _client.done.ignore();
   }
 
   final Socket _client;
-  final Socket _upstream;
+  Socket? _upstream;
   final _done = Completer<void>();
   var stalled = false;
 
   Future<void> get done => _done.future;
 
+  bool get _isDestroyed => _done.isCompleted;
+
+  Future<void> connectUpstream() async {
+    final Socket upstream;
+    try {
+      upstream = await Socket.connect(localStackHost, localStackPort);
+    } catch (_) {
+      destroy();
+      return;
+    }
+    upstream.done.ignore();
+    if (_isDestroyed) {
+      upstream.destroy();
+      return;
+    }
+    _upstream = upstream;
+    _pipe(_client, upstream);
+    _pipe(upstream, _client);
+  }
+
   void _pipe(Socket from, Socket to) {
     from.listen(
       (data) {
-        if (!stalled) to.add(data);
+        if (!stalled && !_isDestroyed) to.add(data);
       },
       onError: (Object _) => destroy(),
       onDone: destroy,
@@ -93,8 +106,9 @@ class _ProxiedConnection {
   }
 
   void destroy() {
+    if (_isDestroyed) return;
+    _done.complete();
     _client.destroy();
-    _upstream.destroy();
-    if (!_done.isCompleted) _done.complete();
+    _upstream?.destroy();
   }
 }
