@@ -28,23 +28,21 @@ void main() {
   late String refreshedToken;
 
   setUpAll(() async {
-    final admin = _createClient(localStackServiceRoleKey);
-    await _deleteBucket(admin);
-    await admin.storage.createBucket(_bucket);
-    await admin.dispose();
+    _admin = _createClient(localStackServiceRoleKey);
+    await _deleteBucket();
+    await _admin.storage.createBucket(_bucket);
   });
 
   tearDownAll(() async {
-    final admin = _createClient(localStackServiceRoleKey);
-    await _deleteBucket(admin);
-    await admin.dispose();
+    await _deleteBucket();
+    await _admin.dispose();
   });
 
   setUp(() async {
-    _admin = _createClient(localStackServiceRoleKey);
     _supabase = _createClient(localStackAnonKey);
     final session = await _supabase.auth.signInAnonymously();
     userId = session.user.id;
+    addTearDown(() => _admin.auth.admin.deleteUser(userId));
     originalToken = session.accessToken;
     // The issue time has a resolution of seconds, so the refreshed token
     // only differs from the original one in a later second.
@@ -55,8 +53,6 @@ void main() {
   tearDown(() async {
     await _supabase.removeAllChannels();
     await _supabase.dispose();
-    await _admin.auth.admin.deleteUser(userId);
-    await _admin.dispose();
   });
 
   String issuedAt(String token) => '${decodeTestJwtClaims(token)['iat']}';
@@ -175,10 +171,10 @@ Future<RealtimeSubscribeStatus> _join(
   return outcome;
 }
 
-Future<void> _deleteBucket(SupabaseClient admin) async {
+Future<void> _deleteBucket() async {
   try {
-    await admin.storage.emptyBucket(_bucket);
-    await admin.storage.deleteBucket(_bucket);
+    await _admin.storage.emptyBucket(_bucket);
+    await _admin.storage.deleteBucket(_bucket);
   } on StorageApiException catch (error) {
     if (error.statusCode != 404) {
       rethrow;

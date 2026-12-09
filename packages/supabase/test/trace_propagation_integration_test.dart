@@ -16,13 +16,13 @@ const _traceparent = '00-$_traceId-$_spanId-01';
 const _tracestate = 'vendor=value';
 const _baggage = 'user=alice';
 
-/// The local stack reached through a host that is not a Supabase host, since
-/// it is not one of the loopback hosts trace headers are sent to.
-const _thirdPartyStackUrl = 'http://[::ffff:127.0.0.1]:$localStackPort';
+/// The path prefix the redirector moves every request under, and forwards
+/// the requests under it to the local stack.
+const _movedPrefix = '/moved';
 
-/// Asserts that the trace headers of [TracePropagationOptions] reach
-/// PostgREST, and that a redirect keeps them on the way to a Supabase host and
-/// drops them on the way to any other host.
+/// Asserts that trace headers reach PostgREST, and that a redirect within the
+/// origin of a request keeps them and the access token, while a redirect to
+/// another origin is not followed.
 void main() {
   test('trace headers reach PostgREST', () async {
     final supabase = _createClient(localStackUrl);
@@ -35,62 +35,92 @@ void main() {
     expect(headers['baggage'], _baggage);
   });
 
+  test('an originated trace reaches PostgREST', () async {
+    final supabase = SupabaseClient(
+      localStackUrl,
+      localStackServiceRoleKey,
+      authOptions: AuthClientOptions(asyncStorage: TestAsyncStorage()),
+    );
+    addTearDown(supabase.dispose);
+
+    final headers = await _requestHeaders(supabase);
+
+    expect(
+      headers['traceparent'],
+      matches(RegExp(r'^00-[0-9a-f]{32}-[0-9a-f]{16}-0[01]$')),
+    );
+  });
+
   group('a redirect', () {
     late HttpServer redirector;
+    late HttpClient forwarder;
     late String redirectTarget;
 
     setUp(() async {
+      forwarder = HttpClient()..autoUncompress = false;
       redirector = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       redirector.listen(
-        (request) => unawaited(_redirect(request, to: redirectTarget)),
+        (request) => unawaited(
+          request.uri.path.startsWith('$_movedPrefix/')
+              ? _forward(request, forwarder)
+              : _redirect(request, to: redirectTarget),
+        ),
       );
     });
 
     tearDown(() async {
       await redirector.close(force: true);
+      forwarder.close(force: true);
     });
 
-    SupabaseClient redirectingClient() {
+    String redirectorUrl() => 'http://$localStackHost:${redirector.port}';
+
+    test('within the origin keeps the trace headers and the token', () async {
+      redirectTarget = '${redirectorUrl()}$_movedPrefix';
       final supabase = _createClient(
-        'http://$localStackHost:${redirector.port}',
-      );
-      addTearDown(supabase.dispose);
-      return supabase;
-    }
-
-    test('to a Supabase host keeps the trace headers', () async {
-      redirectTarget = 'http://localhost:$localStackPort';
-
-      final headers = await _requestHeaders(redirectingClient());
-
-      expect(headers['traceparent'], _traceparent);
-      expect(headers['tracestate'], _tracestate);
-      expect(headers['baggage'], _baggage);
-    });
-
-    test('to another host drops the trace headers', () async {
-      redirectTarget = _thirdPartyStackUrl;
-
-      final headers = await _requestHeaders(redirectingClient());
-
-      expect(headers, isNot(contains('traceparent')));
-      expect(headers, isNot(contains('tracestate')));
-      expect(headers, isNot(contains('baggage')));
-    });
-
-    test('to another origin drops the access token', () async {
-      redirectTarget = 'http://localhost:$localStackPort';
-      final supabase = _createClient(
-        'http://$localStackHost:${redirector.port}',
+        redirectorUrl(),
         key: localStackAnonKey,
         accessToken: () async => localStackServiceRoleKey,
       );
       addTearDown(supabase.dispose);
 
+      final headers = await _requestHeaders(supabase);
       final claims =
           await supabase.rpc('request_claims') as Map<String, dynamic>;
 
-      expect(claims['role'], 'anon');
+      expect(headers['traceparent'], _traceparent);
+      expect(headers['tracestate'], _tracestate);
+      expect(headers['baggage'], _baggage);
+      expect(headers['authorization'], 'Bearer $localStackServiceRoleKey');
+      expect(claims['role'], 'service_role');
+    });
+
+    test('to another origin is not followed', () async {
+      final otherOrigin = await HttpServer.bind(
+        InternetAddress.loopbackIPv4,
+        0,
+      );
+      addTearDown(() => otherOrigin.close(force: true));
+      final reachedOtherOrigin = <Uri>[];
+      otherOrigin.listen((request) {
+        reachedOtherOrigin.add(request.uri);
+        unawaited(request.response.close());
+      });
+      redirectTarget = 'http://$localStackHost:${otherOrigin.port}';
+      final supabase = _createClient(redirectorUrl());
+      addTearDown(supabase.dispose);
+
+      await expectLater(
+        _requestHeaders(supabase),
+        throwsA(
+          isA<PostgrestApiException>().having(
+            (error) => error.statusCode,
+            'statusCode',
+            HttpStatus.temporaryRedirect,
+          ),
+        ),
+      );
+      expect(reachedOtherOrigin, isEmpty);
     });
   });
 }
@@ -123,5 +153,34 @@ Future<void> _redirect(HttpRequest request, {required String to}) async {
   request.response
     ..statusCode = HttpStatus.temporaryRedirect
     ..headers.set(HttpHeaders.locationHeader, '$to${request.uri}');
+  await request.response.close();
+}
+
+/// Sends [request] on to the local stack without the [_movedPrefix] and
+/// answers it with the response of the stack.
+Future<void> _forward(HttpRequest request, HttpClient forwarder) async {
+  final path = request.uri.toString().substring(_movedPrefix.length);
+  final upstream = await forwarder.openUrl(
+    request.method,
+    Uri.parse('$localStackUrl$path'),
+  );
+  request.headers.forEach((name, values) {
+    if (name != HttpHeaders.hostHeader) {
+      for (final value in values) {
+        upstream.headers.add(name, value);
+      }
+    }
+  });
+  await upstream.addStream(request);
+  final response = await upstream.close();
+  request.response.statusCode = response.statusCode;
+  response.headers.forEach((name, values) {
+    if (name != HttpHeaders.transferEncodingHeader) {
+      for (final value in values) {
+        request.response.headers.add(name, value);
+      }
+    }
+  });
+  await request.response.addStream(response);
   await request.response.close();
 }

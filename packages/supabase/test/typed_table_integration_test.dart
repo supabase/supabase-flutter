@@ -82,7 +82,7 @@ class _HoldingExecutor implements PostgrestTableExecutor {
   }
 }
 
-const _prefix = 'typed_table_';
+const _username = 'typed_table_user';
 
 /// Asserts that the typed table API returns the rows the untyped builders
 /// return from PostgREST, with and without a [SupabaseClientInterceptor]
@@ -95,7 +95,7 @@ void main() {
   });
 
   tearDown(() async {
-    await untyped.from('users').delete().like('username', '$_prefix%');
+    await untyped.from('users').delete().eq('username', _username);
     await untyped.dispose();
   });
 
@@ -148,12 +148,12 @@ void main() {
 
       test('insert, update and delete return the rows they wrote', () async {
         final users = typed.table(_Users.table);
-        final username = _Users.username.eq('${_prefix}a');
+        final username = _Users.username.eq(_username);
         Future<List<Map<String, dynamic>>> stored() =>
-            untyped.from('users').select().eq('username', '${_prefix}a');
+            untyped.from('users').select().eq('username', _username);
 
         final inserted = await users
-            .insert(_UserInsert(username: '${_prefix}a', status: 'ONLINE'))
+            .insert(_UserInsert(username: _username, status: 'ONLINE'))
             .select();
         expect(inserted, await stored());
 

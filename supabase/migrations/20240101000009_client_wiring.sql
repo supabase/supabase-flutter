@@ -16,7 +16,7 @@ grant execute on function public.request_headers(), public.request_claims()
   to anon, authenticated, service_role;
 
 -- A user may only upload to `<user id>/<iat>` and join the private realtime
--- topic `<user id>:<iat>`, where `iat` is the issue time of the access token
+-- topic `client-wiring:<user id>:<iat>`, where `iat` is the issue time of the access token
 -- the request carries, so a test can tell which token a service received.
 create policy "client wiring uploads carry the issue time of the token"
 on storage.objects for insert to authenticated
