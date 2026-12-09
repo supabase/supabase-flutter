@@ -144,36 +144,35 @@ void main() {
       expect(channel.isJoined, isTrue);
     });
 
-    test('keeps delivering broadcasts after a token refresh', () async {
-      final client = createRealtimeClient(
-        token: generateRealtimeToken(role: 'authenticated'),
-      );
+    test('stays joined past the expiry of a refreshed token', () async {
+      const lifetime = Duration(seconds: 4);
+      final client = createRealtimeClient();
       addTearDown(() => _dispose(client));
+      await client.setAccessToken(
+        generateRealtimeToken(role: 'authenticated', expiresIn: lifetime),
+      );
       final channel = client.channel(
         uniqueTopic(),
         const RealtimeChannelConfig(private: true, self: true, ack: true),
       );
-      final received = <BroadcastMessage>[];
-      channel.onBroadcast(event: 'tick').listen(received.add);
+      final changes = <RealtimeSubscribeStatusChange>[];
+      channel.onStatusChange.listen(changes.add);
+      final received = channel.onBroadcast(event: 'tick').first;
       await subscribeChannel(channel);
-      await channel.sendBroadcastMessage(event: 'tick', payload: {'value': 1});
-      await waitUntil(() => received.length == 1);
 
-      await client.setAccessToken(
-        generateRealtimeToken(
-          role: 'authenticated',
-          expiresIn: const Duration(hours: 2),
-        ),
-      );
+      await client.setAccessToken(generateRealtimeToken(role: 'authenticated'));
+      await Future<void>.delayed(lifetime + const Duration(seconds: 2));
       final status = await channel.sendBroadcastMessage(
         event: 'tick',
-        payload: {'value': 2},
+        payload: {'value': 1},
       );
 
       expect(status, ChannelResponse.ok);
-      await waitUntil(() => received.length == 2);
-      expect(received.last.payload, const JsonBroadcastPayload({'value': 2}));
-      expect(channel.isJoined, isTrue);
+      final message = await received.timeout(const Duration(seconds: 15));
+      expect(message.payload, const JsonBroadcastPayload({'value': 1}));
+      expect(changes.map((change) => change.status), [
+        RealtimeSubscribeStatus.subscribed,
+      ]);
     });
 
     test('refreshes an expired token and rejoins', () async {
