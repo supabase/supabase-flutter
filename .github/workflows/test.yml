@@ -78,7 +78,11 @@ jobs:
               postgrest|supabase|supabase_auth|supabase_realtime|supabase_storage|supabase_typegen) backend=true ;;
               *) backend=false ;;
             esac
-            entries+=("{\"name\":\"$package\",\"backend\":$backend}")
+            case "$package" in
+              iceberg) catalog=true ;;
+              *) catalog=false ;;
+            esac
+            entries+=("{\"name\":\"$package\",\"backend\":$backend,\"catalog\":$catalog}")
           done
 
           if [ "${#entries[@]}" -eq 0 ]; then
@@ -175,6 +179,12 @@ jobs:
               "$RUNNER_TEMP/supabase-start.status"
           ' > /dev/null 2>&1 < /dev/null &
 
+      - name: Start Iceberg REST catalog
+        if: ${{ matrix.package.catalog }}
+        run: |
+          docker run -d --name iceberg-catalog -p 14430:8181 \
+            apache/iceberg-rest-fixture:1.10.1
+
       - name: Setup Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
@@ -222,11 +232,19 @@ jobs:
                 docker save "$image" -o "/tmp/supabase-images/${file}.tar"
               done
 
+      - name: Wait for Iceberg REST catalog
+        if: ${{ matrix.package.catalog }}
+        timeout-minutes: 2
+        run: |
+          until curl -sf -o /dev/null http://127.0.0.1:14430/v1/config; do
+            sleep 1
+          done
+
       - name: Run tests
         working-directory: packages/${{ matrix.package.name }}
         env:
           PACKAGE: ${{ matrix.package.name }}
-          BACKEND: ${{ matrix.package.backend }}
+          INTEGRATION: ${{ matrix.package.backend || matrix.package.catalog }}
           COVERAGE: ${{ matrix.channel == 'stable' }}
         run: |
           set -euo pipefail
@@ -246,9 +264,9 @@ jobs:
           }
           rm -rf coverage
           status=0
-          if [ "$BACKEND" = "true" ]; then
-            # Only the tests tagged "integration" use the shared stack, so the
-            # rest can run concurrently.
+          if [ "$INTEGRATION" = "true" ]; then
+            # Only the tests tagged "integration" use the shared stack or
+            # catalog, so the rest can run concurrently.
             run_tests unit -x integration || status=1
             run_tests integration -t integration --concurrency=1 || status=1
           else
@@ -290,6 +308,10 @@ jobs:
           docker logs supabase_auth_supabase-flutter --tail 100 2>&1 || true
           docker logs supabase_realtime_supabase-flutter --tail 100 2>&1 || true
           docker logs supabase_storage_supabase-flutter --tail 100 2>&1 || true
+
+      - name: Dump Iceberg REST catalog logs on failure
+        if: ${{ matrix.package.catalog && failure() }}
+        run: docker logs iceberg-catalog --tail 200 2>&1 || true
 
       - name: Stop Supabase
         if: ${{ matrix.package.backend && always() }}
