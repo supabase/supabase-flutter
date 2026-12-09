@@ -98,6 +98,19 @@ still needs to bind.
 The `-j 1` flag runs tests sequentially (not concurrently), which is required
 since tests share the same backend.
 
+**For the iceberg package:**
+
+The local Supabase stack does not serve analytics buckets, so the `iceberg`
+integration tests run against the Apache Iceberg reference REST catalog instead:
+
+```bash
+docker run -d --rm --name iceberg-catalog -p 14430:8181 \
+  apache/iceberg-rest-fixture:1.10.1
+cd packages/iceberg
+dart test
+docker stop iceberg-catalog
+```
+
 **For packages without a backend requirement:**
 
 ```bash
