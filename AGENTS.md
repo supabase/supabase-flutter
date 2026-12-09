@@ -106,6 +106,7 @@ integration tests run against the Apache Iceberg reference REST catalog instead:
 ```bash
 docker run -d --rm --name iceberg-catalog -p 14430:8181 \
   apache/iceberg-rest-fixture:1.10.1
+until curl -sf -o /dev/null http://127.0.0.1:14430/v1/config; do sleep 1; done
 cd packages/iceberg
 dart test
 docker stop iceberg-catalog
