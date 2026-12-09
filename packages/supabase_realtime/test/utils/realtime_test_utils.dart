@@ -19,21 +19,28 @@ const _postgresEndpoint = (
 
 /// Generates an HS256 JWT signed with [localStackJwtSecret] that the Realtime
 /// server accepts as the connection apikey.
-String generateRealtimeToken({String role = 'anon'}) {
+///
+/// A negative [expiresIn] generates a token that has already expired.
+String generateRealtimeToken({
+  String role = 'anon',
+  Duration expiresIn = const Duration(hours: 1),
+}) {
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
   return signedTestJwt({
     'role': role,
     'iat': now,
-    'exp': now + 60 * 60,
+    'exp': now + expiresIn.inSeconds,
   }, secret: localStackJwtSecret);
 }
 
 /// Creates a [RealtimeClient] connected to the local Supabase CLI Realtime
 /// service.
-RealtimeClient createRealtimeClient({String? token}) {
+///
+/// [endpoint] defaults to [localStackRealtimeUrl].
+RealtimeClient createRealtimeClient({String? token, String? endpoint}) {
   final apikey = token ?? generateRealtimeToken();
   return RealtimeClient(
-    localStackRealtimeUrl,
+    endpoint ?? localStackRealtimeUrl,
     parameters: {'apikey': apikey},
     heartbeatInterval: const Duration(seconds: 5),
   );
@@ -130,9 +137,7 @@ Future<void> primePostgresChanges({
       ]);
     }
     if (!received.isCompleted) {
-      throw StateError(
-        'postgres_changes did not become ready within $timeout',
-      );
+      throw StateError('postgres_changes did not become ready within $timeout');
     }
   } finally {
     await database.execute('TRUNCATE public.todos RESTART IDENTITY');
@@ -205,4 +210,42 @@ Future<void> waitForRealtimeServer({
     'attempts. HTTP reachable: $httpReachable. Last subscribe status: '
     '$lastStatus. Last error: $lastError',
   );
+}
+
+/// Subscribes to [channel] and resolves with the terminal subscribe status.
+Future<RealtimeSubscribeStatus> subscribeChannel(
+  RealtimeChannel channel, {
+  Duration timeout = const Duration(seconds: 15),
+}) {
+  final completer = Completer<RealtimeSubscribeStatus>();
+  channel.onStatusChange.listen((change) {
+    if (completer.isCompleted) return;
+    if (change.status == RealtimeSubscribeStatus.subscribed) {
+      completer.complete(change.status);
+    } else if (change.status == RealtimeSubscribeStatus.channelError ||
+        change.status == RealtimeSubscribeStatus.timedOut ||
+        change.status == RealtimeSubscribeStatus.closed) {
+      completer.completeError(
+        StateError(
+          'Failed to subscribe: ${change.status.name} (${change.error})',
+        ),
+        StackTrace.current,
+      );
+    }
+  });
+  channel.subscribe();
+  return completer.future.timeout(timeout);
+}
+
+/// Polls [condition] until it returns true or the timeout elapses.
+Future<void> waitUntil(
+  bool Function() condition, {
+  Duration timeout = const Duration(seconds: 15),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(deadline)) {
+    if (condition()) return;
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+  }
+  throw TimeoutException('Condition not met within $timeout');
 }

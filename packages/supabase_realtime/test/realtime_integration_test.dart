@@ -73,7 +73,7 @@ void main() {
 
     test('subscribes to a channel', () async {
       final channel = client.channel('subscribe');
-      final status = await _subscribe(channel);
+      final status = await subscribeChannel(channel);
       expect(status, RealtimeSubscribeStatus.subscribed);
       expect(channel.isJoined, isTrue);
     });
@@ -115,7 +115,7 @@ void main() {
 
     test('unsubscribes from a channel', () async {
       final channel = client.channel('unsubscribe');
-      await _subscribe(channel);
+      await subscribeChannel(channel);
       final result = await channel.unsubscribe();
       expect(result, ChannelResponse.ok);
       expect(channel.isJoined, isFalse);
@@ -130,11 +130,8 @@ void main() {
       channel.onBroadcast(event: 'ping').listen((message) {
         if (!received.isCompleted) received.complete(message);
       });
-      await _subscribe(channel);
-      await channel.sendBroadcastMessage(
-        event: 'ping',
-        payload: {'value': 42},
-      );
+      await subscribeChannel(channel);
+      await channel.sendBroadcastMessage(event: 'ping', payload: {'value': 42});
 
       final message = await received.future.timeout(
         const Duration(seconds: 15),
@@ -157,10 +154,10 @@ void main() {
       receiverChannel.onBroadcast(event: 'cursor').listen((message) {
         if (!received.isCompleted) received.complete(message);
       });
-      await _subscribe(receiverChannel);
+      await subscribeChannel(receiverChannel);
 
       final senderChannel = sender.channel(topic);
-      await _subscribe(senderChannel);
+      await subscribeChannel(senderChannel);
       await senderChannel.sendBroadcastMessage(
         event: 'cursor',
         payload: {'x': 1, 'y': 2},
@@ -186,7 +183,7 @@ void main() {
           allReceived.complete();
         }
       });
-      await _subscribe(channel);
+      await subscribeChannel(channel);
 
       await channel.sendBroadcastMessage(event: 'socket', payload: {'x': 1});
       await channel.httpSend(event: 'http', payload: {'x': 1});
@@ -223,7 +220,7 @@ void main() {
       channel.onBroadcast(event: 'file').listen((message) {
         if (!received.isCompleted) received.complete(message);
       });
-      await _subscribe(channel);
+      await subscribeChannel(channel);
 
       final bytes = Uint8List.fromList([1, 2, 3]);
       await channel.sendBinaryBroadcastMessage(event: 'file', bytes: bytes);
@@ -252,7 +249,7 @@ void main() {
         if (!joined.isCompleted) joined.complete(payload);
       });
 
-      await _subscribe(channel);
+      await subscribeChannel(channel);
       await channel.track({'online_at': '2026-06-15T00:00:00Z'});
 
       await synced.future.timeout(const Duration(seconds: 15));
@@ -276,7 +273,7 @@ void main() {
         'presence-after-track',
         const RealtimeChannelConfig(presenceKey: 'user-3'),
       );
-      await _subscribe(channel);
+      await subscribeChannel(channel);
 
       expect(() => channel.onPresenceSync, throwsStateError);
 
@@ -303,9 +300,9 @@ void main() {
         if (!left.isCompleted) left.complete(payload);
       });
 
-      await _subscribe(channel);
+      await subscribeChannel(channel);
       await channel.track({'online_at': '2026-06-15T00:00:00Z'});
-      await _waitFor(() => channel.presenceState().isNotEmpty);
+      await waitUntil(() => channel.presenceState().isNotEmpty);
       await channel.untrack();
 
       final leavePayload = await left.future.timeout(
@@ -353,7 +350,7 @@ void main() {
               }
             });
 
-        await _subscribe(channel);
+        await subscribeChannel(channel);
         await Future<void>.delayed(const Duration(seconds: 2));
 
         await database.execute(
@@ -397,7 +394,7 @@ void main() {
           table: 'todos',
         );
 
-        final status = await _subscribe(
+        final status = await subscribeChannel(
           channel,
           timeout: const Duration(seconds: 30),
         );
@@ -456,7 +453,7 @@ void main() {
               if (!matched.isCompleted) matched.complete(payload);
             });
 
-        await _subscribe(channel);
+        await subscribeChannel(channel);
         await Future<void>.delayed(const Duration(seconds: 2));
 
         await database.execute(
@@ -620,7 +617,7 @@ void main() {
         uniqueTopic(storedPrefix),
         const RealtimeChannelConfig(private: true, ack: true),
       );
-      await _subscribe(channel);
+      await subscribeChannel(channel);
 
       final status = await channel.sendBroadcastMessage(
         event: 'stored',
@@ -647,7 +644,7 @@ void main() {
         uniqueTopic(deniedPrefix),
         const RealtimeChannelConfig(private: true, ack: true),
       );
-      await _subscribe(channel);
+      await subscribeChannel(channel);
 
       final status = await channel.sendBroadcastMessage(
         event: 'denied',
@@ -664,7 +661,7 @@ void main() {
         uniqueTopic(storedPrefix),
         const RealtimeChannelConfig(private: true, ack: true),
       );
-      await _subscribe(channel);
+      await subscribeChannel(channel);
 
       final status = await channel.sendBroadcastMessage(
         event: 'refused',
@@ -753,7 +750,7 @@ void main() {
           allReceived.complete();
         }
       });
-      await _subscribe(channel);
+      await subscribeChannel(channel);
 
       for (var index = 0; index < _asyncCodecMessageCount; index++) {
         await channel.sendBroadcastMessage(
@@ -802,42 +799,4 @@ Future<void> _delayInReverseOrder(Object? payload) async {
   await Future<void>.delayed(
     Duration(milliseconds: 20 * (_asyncCodecMessageCount - index)),
   );
-}
-
-/// Subscribes to [channel] and resolves with the terminal subscribe status.
-Future<RealtimeSubscribeStatus> _subscribe(
-  RealtimeChannel channel, {
-  Duration timeout = const Duration(seconds: 15),
-}) {
-  final completer = Completer<RealtimeSubscribeStatus>();
-  channel.onStatusChange.listen((change) {
-    if (completer.isCompleted) return;
-    if (change.status == RealtimeSubscribeStatus.subscribed) {
-      completer.complete(change.status);
-    } else if (change.status == RealtimeSubscribeStatus.channelError ||
-        change.status == RealtimeSubscribeStatus.timedOut ||
-        change.status == RealtimeSubscribeStatus.closed) {
-      completer.completeError(
-        StateError(
-          'Failed to subscribe: ${change.status.name} (${change.error})',
-        ),
-        StackTrace.current,
-      );
-    }
-  });
-  channel.subscribe();
-  return completer.future.timeout(timeout);
-}
-
-/// Polls [condition] until it returns true or the timeout elapses.
-Future<void> _waitFor(
-  bool Function() condition, {
-  Duration timeout = const Duration(seconds: 15),
-}) async {
-  final deadline = DateTime.now().add(timeout);
-  while (DateTime.now().isBefore(deadline)) {
-    if (condition()) return;
-    await Future<void>.delayed(const Duration(milliseconds: 100));
-  }
-  throw TimeoutException('Condition not met within $timeout');
 }
