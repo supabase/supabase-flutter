@@ -123,7 +123,8 @@ dart test
 
 ```bash
 # Runs `dart test`/`flutter test` in each package that has a test/ directory.
-# Start the local Supabase stack first (see above) so the backend packages pass.
+# Start the local Supabase stack and the Iceberg catalog first (see above) so
+# the integration tests pass.
 melos test
 ```
 

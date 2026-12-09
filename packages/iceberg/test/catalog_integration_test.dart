@@ -305,7 +305,8 @@ void main() {
 
     test('updateTable commits properties and a new schema', () async {
       final table = await createTable('orders');
-      final before = await catalog.loadTable(table);
+      final loaded = await catalog.loadTableResult(table);
+      final before = loaded!.metadata;
 
       final result = await catalog.updateTable(
         table,
@@ -333,7 +334,8 @@ void main() {
         ],
       );
 
-      expect(result.metadataLocation, isNot(before.metadataLocation));
+      expect(loaded.metadataLocation, isNotNull);
+      expect(result.metadataLocation, isNot(loaded.metadataLocation));
       expect(result.metadata.properties, containsPair('comment', 'Orders'));
       expect(result.metadata.schemas, hasLength(2));
       expect(result.metadata.currentSchemaId, 1);
