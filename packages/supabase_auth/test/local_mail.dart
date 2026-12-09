@@ -9,29 +9,30 @@ Future<void> deleteAllMail() async {
   await http.delete(Uri.parse('$localStackMailUrl/api/v1/messages'));
 }
 
-/// Waits for the auth service to deliver a mail to [toEmail] and returns the
-/// auth link in it.
+/// Waits for the auth service to deliver a mail with an auth link to
+/// [toEmail] and returns that link.
 Future<Uri> waitForAuthLink(String authUrl, String toEmail) async {
+  // The link is followed by the text of the mail, so it ends at the first
+  // whitespace or wrapping bracket.
+  final linkPattern = RegExp(
+    '${RegExp.escape(authUrl)}'
+    r'/verify\?[^\s)>]+',
+  );
+  final searchUrl = Uri.parse(
+    '$localStackMailUrl/api/v1/search',
+  ).replace(queryParameters: {'query': 'to:$toEmail'});
   for (var attempt = 0; attempt < 40; attempt++) {
-    final search = await _getJson(
-      '$localStackMailUrl/api/v1/search?query=${Uri.encodeQueryComponent('to:$toEmail')}',
-    );
-    final messages = search['messages'] as List;
-    if (messages.isNotEmpty) {
+    final search = await _getJson(searchUrl);
+    for (final summary in search['messages'] as List) {
       final message = await _getJson(
-        '$localStackMailUrl/api/v1/message/${messages.first['ID']}',
+        Uri.parse('$localStackMailUrl/api/v1/message/${summary['ID']}'),
       );
-      // The link is followed by the text of the mail, so it ends at the
-      // first whitespace or wrapping bracket.
-      final link = RegExp(
-        '${RegExp.escape(authUrl)}'
-        r'/verify\?[^\s)>]+',
-      ).firstMatch(message['Text'] as String)!.group(0)!;
-      return Uri.parse(link);
+      final link = linkPattern.firstMatch(message['Text'] as String);
+      if (link != null) return Uri.parse(link.group(0)!);
     }
     await Future<void>.delayed(const Duration(milliseconds: 250));
   }
-  throw StateError('No mail was delivered to $toEmail');
+  throw StateError('No mail with an auth link was delivered to $toEmail');
 }
 
 /// Opens the auth [link] like a browser would and returns the URL the auth
@@ -42,7 +43,14 @@ Future<Uri> followAuthLink(Uri link) async {
   try {
     final request = http.Request('GET', link)..followRedirects = false;
     final response = await client.send(request);
-    return Uri.parse(response.headers['location']!);
+    final location = response.headers['location'];
+    if (location == null) {
+      throw StateError(
+        'The auth link did not redirect: ${response.statusCode} '
+        '${await response.stream.bytesToString()}',
+      );
+    }
+    return Uri.parse(location);
   } finally {
     client.close();
   }
@@ -53,5 +61,5 @@ Future<Uri> followAuthLink(Uri link) async {
 Future<Uri> openMailedAuthLink(String authUrl, String toEmail) async =>
     followAuthLink(await waitForAuthLink(authUrl, toEmail));
 
-Future<Map<String, dynamic>> _getJson(String url) async =>
-    jsonDecode((await http.get(Uri.parse(url))).body) as Map<String, dynamic>;
+Future<Map<String, dynamic>> _getJson(Uri url) async =>
+    jsonDecode((await http.get(url)).body) as Map<String, dynamic>;

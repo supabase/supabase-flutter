@@ -81,7 +81,7 @@ void main() {
       client.verifyOTP(phone: phone1, token: '000000', type: OtpType.sms),
       throwsA(
         isA<AuthApiException>().having(
-          (e) => e.errorCode,
+          (exception) => exception.errorCode,
           'errorCode',
           ErrorCode.otpExpired.code,
         ),

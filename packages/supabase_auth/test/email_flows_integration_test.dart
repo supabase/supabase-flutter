@@ -73,11 +73,15 @@ void main() {
           result,
           isA<AuthSessionUrlResponse>()
               .having(
-                (r) => r.redirectType,
+                (response) => response.redirectType,
                 'redirectType',
                 AuthRedirectType.signIn,
               )
-              .having((r) => r.session.user.id, 'user id', userId1),
+              .having(
+                (response) => response.session.user.id,
+                'user id',
+                userId1,
+              ),
         );
         expect(client.currentUser?.id, userId1);
         await pumpEventQueue();
@@ -95,7 +99,7 @@ void main() {
         expect(
           result,
           isA<AuthSessionUrlResponse>().having(
-            (r) => r.session.user.email,
+            (response) => response.session.user.email,
             'email',
             email,
           ),
@@ -116,11 +120,15 @@ void main() {
             result,
             isA<AuthSessionUrlResponse>()
                 .having(
-                  (r) => r.redirectType,
+                  (response) => response.redirectType,
                   'redirectType',
                   AuthRedirectType.passwordRecovery,
                 )
-                .having((r) => r.session.user.id, 'user id', userId1),
+                .having(
+                  (response) => response.session.user.id,
+                  'user id',
+                  userId1,
+                ),
           );
           await pumpEventQueue();
           expect(events, [AuthChangeEvent.passwordRecovery]);
@@ -143,11 +151,11 @@ void main() {
         final events = await eventsOf(client);
         final newEmail = getNewEmail();
 
-        final response = await client.updateUser(
+        final updated = await client.updateUser(
           UserAttributes(email: newEmail),
           emailRedirectTo: redirectTo,
         );
-        expect(response.user?.newEmail, newEmail);
+        expect(updated.user?.newEmail, newEmail);
 
         final result = await client.getSessionFromUrl(
           await openMailedAuthLink(authUrl, newEmail),
@@ -156,18 +164,20 @@ void main() {
           result,
           isA<AuthSessionUrlResponse>()
               .having(
-                (r) => r.redirectType,
+                (response) => response.redirectType,
                 'redirectType',
                 AuthRedirectType.emailChange,
               )
-              .having((r) => r.session.user.email, 'email', newEmail),
+              .having(
+                (response) => response.session.user.email,
+                'email',
+                newEmail,
+              ),
         );
         expect((await client.getUser()).user?.email, newEmail);
         await pumpEventQueue();
         expect(events, [
-          // updateUser requested the change
           AuthChangeEvent.userUpdated,
-          // the link confirmed it
           AuthChangeEvent.userUpdated,
         ]);
       });
@@ -190,7 +200,7 @@ void main() {
       client.getSessionFromUrl(await followAuthLink(link)),
       throwsA(
         isA<AuthException>().having(
-          (e) => e.errorCode,
+          (exception) => exception.errorCode,
           'errorCode',
           ErrorCode.otpExpired.code,
         ),

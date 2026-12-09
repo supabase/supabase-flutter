@@ -15,7 +15,7 @@ import 'package:test/test.dart';
 import 'utils.dart';
 
 /// The relying party `[auth.webauthn]` in `supabase/config.toml` configures.
-const _rpId = 'localhost';
+const _relyingPartyId = 'localhost';
 const _origin = 'http://localhost:3000';
 
 void main() {
@@ -59,7 +59,9 @@ void main() {
 
     final passkey = await register();
     expect(passkey.id, isNotEmpty);
-    expect((await client.passkey.list()).map((p) => p.id), [passkey.id]);
+    expect((await client.passkey.list()).map((listed) => listed.id), [
+      passkey.id,
+    ]);
 
     final renamed = await client.passkey.update(
       passkeyId: passkey.id,
@@ -158,9 +160,10 @@ class _SoftwareAuthenticator {
       -1: 6, // crv: Ed25519
       -2: _publicKey, // x
     });
+    final aaguid = Uint8List(16);
     final authenticatorData = _authenticatorData(
       attestedCredential: [
-        ...Uint8List(16), // aaguid
+        ...aaguid,
         _credentialId.length >> 8,
         _credentialId.length & 0xff,
         ..._credentialId,
@@ -229,12 +232,13 @@ class _SoftwareAuthenticator {
     const userPresent = 0x01;
     const userVerified = 0x04;
     const attestedCredentialIncluded = 0x40;
+    final signatureCounter = Uint8List(4);
     return Uint8List.fromList([
-      ...sha256.convert(utf8.encode(_rpId)).bytes,
+      ...sha256.convert(utf8.encode(_relyingPartyId)).bytes,
       userPresent |
           userVerified |
           (attestedCredential == null ? 0 : attestedCredentialIncluded),
-      ...Uint8List(4), // signature counter
+      ...signatureCounter,
       ...?attestedCredential,
     ]);
   }
@@ -284,11 +288,13 @@ abstract final class _Cbor {
       builder
         ..addByte(type | 24)
         ..addByte(argument);
-    } else {
+    } else if (argument < 0x10000) {
       builder
         ..addByte(type | 25)
         ..addByte(argument >> 8)
         ..addByte(argument & 0xff);
+    } else {
+      throw ArgumentError.value(argument, 'argument', 'Too large');
     }
   }
 }
