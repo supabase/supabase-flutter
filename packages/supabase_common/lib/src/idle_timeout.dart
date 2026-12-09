@@ -182,39 +182,50 @@ final class IdleTimeout {
   }
 }
 
-final class _IdleTimeoutRequest extends Request with Abortable {
+/// A request whose progress restarts [idleTimeout].
+abstract interface class IdleTimeoutRequest implements BaseRequest {
+  /// The timeout the progress of this request restarts.
+  IdleTimeout get idleTimeout;
+}
+
+final class _IdleTimeoutRequest extends Request
+    with Abortable
+    implements IdleTimeoutRequest {
   _IdleTimeoutRequest(
     super.method,
     super.url,
-    this._idleTimeout,
+    this.idleTimeout,
     this.abortTrigger,
   );
 
-  final IdleTimeout _idleTimeout;
+  @override
+  final IdleTimeout idleTimeout;
 
   @override
   final Future<void>? abortTrigger;
 
   @override
   ByteStream finalize() =>
-      ByteStream(_idleTimeout.watchRequestBody(super.finalize()));
+      ByteStream(idleTimeout.watchRequestBody(super.finalize()));
 }
 
 final class _IdleTimeoutMultipartRequest extends MultipartRequest
-    with Abortable {
+    with Abortable
+    implements IdleTimeoutRequest {
   _IdleTimeoutMultipartRequest(
     super.method,
     super.url,
-    this._idleTimeout,
+    this.idleTimeout,
     this.abortTrigger,
   );
 
-  final IdleTimeout _idleTimeout;
+  @override
+  final IdleTimeout idleTimeout;
 
   @override
   final Future<void>? abortTrigger;
 
   @override
   ByteStream finalize() =>
-      ByteStream(_idleTimeout.watchRequestBody(super.finalize()));
+      ByteStream(idleTimeout.watchRequestBody(super.finalize()));
 }
