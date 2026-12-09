@@ -1,3 +1,9 @@
+## 0.4.0
+
+> Note: This release has breaking changes.
+
+ - **BREAKING** **FEAT**(auth): decide what a session URL holds from its parameters ([#2320](https://github.com/supabase/supabase-flutter/issues/2320)). ([22e8fc44](https://github.com/supabase/supabase-flutter/commit/22e8fc44a1210f0e33b0572c4d23fd0667f5b6db))
+
 ## 0.3.3
 
  - **FIX**(supabase_flutter): open only http and https OAuth URLs and match the callback against redirectTo ([#2219](https://github.com/supabase/supabase-flutter/issues/2219)). ([b0eda306](https://github.com/supabase/supabase-flutter/commit/b0eda306d6cdd0a92f0210f426144c8a6ae371ee))

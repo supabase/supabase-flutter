@@ -1,3 +1,20 @@
+## 3.0.0-dev.18
+
+> Note: This release has breaking changes.
+
+ - **FIX**(realtime): let the broadcast content type replace a configured one in any letter case ([#2314](https://github.com/supabase/supabase-flutter/issues/2314)). ([268b556b](https://github.com/supabase/supabase-flutter/commit/268b556b2577ac637beaf41db75dcab2a17ef868))
+ - **FIX**(supabase_flutter): keep a realtime socket the app closed closed on resume ([#2328](https://github.com/supabase/supabase-flutter/issues/2328)). ([db33a5a4](https://github.com/supabase/supabase-flutter/commit/db33a5a487f5d8ee48f9c987b632ecffd56bcdc0))
+ - **FIX**(realtime): reconnect when creating the transport throws ([#2324](https://github.com/supabase/supabase-flutter/issues/2324)). ([0c1f4cce](https://github.com/supabase/supabase-flutter/commit/0c1f4ccec8e0f817964a93b9ae8ef7c23e0e82f1))
+ - **FIX**(realtime): send httpSend without a bearer API key and keep the 404 body message ([#2325](https://github.com/supabase/supabase-flutter/issues/2325)). ([42f764f4](https://github.com/supabase/supabase-flutter/commit/42f764f404f57e290eade7279d8bdaa8cc640894))
+ - **FIX**(realtime): count only failed joins as rejoin attempts ([#2297](https://github.com/supabase/supabase-flutter/issues/2297)). ([76962a4f](https://github.com/supabase/supabase-flutter/commit/76962a4fca8c5b840801703810d155bc1e5ee82c))
+ - **FIX**: correct dartdocs that contradict the code ([#2287](https://github.com/supabase/supabase-flutter/issues/2287)). ([c133afcc](https://github.com/supabase/supabase-flutter/commit/c133afcc4c8581bb882266e58c7a6d8947a00f87))
+ - **FIX**(realtime): compare PostgresChangePayload with any object without throwing ([#2281](https://github.com/supabase/supabase-flutter/issues/2281)). ([4c8cd720](https://github.com/supabase/supabase-flutter/commit/4c8cd720440303c9226d3790b53c1c17f2dc3348))
+ - **FIX**(realtime): keep a channel subscribed while removeAllChannels waits ([#2266](https://github.com/supabase/supabase-flutter/issues/2266)). ([bb5230a0](https://github.com/supabase/supabase-flutter/commit/bb5230a07e68df1d4d78341e159e44101e0f359f))
+ - **FIX**(realtime): drop presence messages from an earlier join ([#2275](https://github.com/supabase/supabase-flutter/issues/2275)). ([c30a9d1f](https://github.com/supabase/supabase-flutter/commit/c30a9d1fb98d977e4c2a24de02559ebed2519459))
+ - **FIX**(realtime): report presence joins and leaves as the change to the state ([#2255](https://github.com/supabase/supabase-flutter/issues/2255)). ([0361087c](https://github.com/supabase/supabase-flutter/commit/0361087c21be185ec84eb57465e2487aab93a84e))
+ - **FIX**(realtime): drop a buffered push from the channel once it times out ([#2268](https://github.com/supabase/supabase-flutter/issues/2268)). ([913eb679](https://github.com/supabase/supabase-flutter/commit/913eb679fbca42911df3482477f4891d5bae138b))
+ - **BREAKING** **FIX**(realtime): fix the presence flag of the join at subscribe ([#2327](https://github.com/supabase/supabase-flutter/issues/2327)). ([e6917fc6](https://github.com/supabase/supabase-flutter/commit/e6917fc6708dc126c47c7f0397ab49aa6489c3fc))
+
 ## 3.0.0-dev.17
 
 > Note: This release has breaking changes.

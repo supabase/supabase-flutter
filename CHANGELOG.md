@@ -3,6 +3,149 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## 2026-12-08
+
+### Changes
+
+---
+
+Packages with breaking changes:
+
+ - [`iceberg` - `v0.6.0`](#iceberg---v060)
+ - [`postgrest` - `v3.0.0-dev.20`](#postgrest---v300-dev20)
+ - [`supabase` - `v3.0.0-dev.20`](#supabase---v300-dev20)
+ - [`supabase_auth` - `v3.0.0-dev.17`](#supabase_auth---v300-dev17)
+ - [`supabase_common` - `v3.0.0-dev.13`](#supabase_common---v300-dev13)
+ - [`supabase_flutter` - `v3.0.0-dev.20`](#supabase_flutter---v300-dev20)
+ - [`supabase_flutter_web_auth` - `v0.4.0`](#supabase_flutter_web_auth---v040)
+ - [`supabase_realtime` - `v3.0.0-dev.18`](#supabase_realtime---v300-dev18)
+ - [`supabase_storage` - `v3.0.0-dev.17`](#supabase_storage---v300-dev17)
+ - [`supabase_typegen` - `v0.10.0`](#supabase_typegen---v0100)
+
+Packages with other changes:
+
+ - [`supabase_test` - `v0.9.2`](#supabase_test---v092)
+ - [`supabase_functions` - `v3.0.0-dev.15`](#supabase_functions---v300-dev15)
+
+Packages with dependency updates only:
+
+> Packages listed below depend on other packages in this workspace that have had changes. Their versions have been incremented to bump the minimum dependency versions of the packages they depend upon in this project.
+
+ - `supabase_functions` - `v3.0.0-dev.15`
+
+---
+
+#### `iceberg` - `v0.6.0`
+
+ - **BREAKING** **FIX**: dispose and await every service client from SupabaseClient.dispose ([#2292](https://github.com/supabase/supabase-flutter/issues/2292)). ([439093b6](https://github.com/supabase/supabase-flutter/commit/439093b6b819c4406d1083c2783307cd41ebeb1c))
+
+#### `postgrest` - `v3.0.0-dev.20`
+
+ - **FIX**(postgrest): cancel the request when timeout() on a query passes ([#2332](https://github.com/supabase/supabase-flutter/issues/2332)). ([bec7ecdd](https://github.com/supabase/supabase-flutter/commit/bec7ecdd335174655998a70235255ef5a380ec12))
+ - **FIX**(postgrest): make PostgrestApiException.toJson round-trip through fromJson ([#2290](https://github.com/supabase/supabase-flutter/issues/2290)). ([e9f0b3ba](https://github.com/supabase/supabase-flutter/commit/e9f0b3bac59ce38d84377d9584ee45bb77937551))
+ - **FIX**(postgrest): merge a Prefer set on a typed builder like the untyped builders ([#2289](https://github.com/supabase/supabase-flutter/issues/2289)). ([cb2ca11c](https://github.com/supabase/supabase-flutter/commit/cb2ca11ce21627d936ab2ef96feacfef2b33ecc4))
+ - **FIX**(postgrest): reject list and map arguments in an rpc head() ([#2276](https://github.com/supabase/supabase-flutter/issues/2276)). ([ec2d1aa3](https://github.com/supabase/supabase-flutter/commit/ec2d1aa3688d50312729fd7d04ecbaaf8f7bba20))
+ - **FIX**(postgrest): merge a Prefer set on the query builder instead of replacing it ([#2249](https://github.com/supabase/supabase-flutter/issues/2249)). ([6d3f2cc5](https://github.com/supabase/supabase-flutter/commit/6d3f2cc5a454e3635288ed25143910da381e8e42))
+ - **FIX**(postgrest): send NaN and Infinity as text in rpc() arguments ([#2277](https://github.com/supabase/supabase-flutter/issues/2277)). ([cbe3359f](https://github.com/supabase/supabase-flutter/commit/cbe3359f0d221e75cb18593b47d4ea1c0f54f052))
+ - **FIX**(postgrest): send an rpc(get: true) argument starting with not. as a POST ([#2278](https://github.com/supabase/supabase-flutter/issues/2278)). ([1ab1ce48](https://github.com/supabase/supabase-flutter/commit/1ab1ce4863ea706e32eb8834653ce5b27cbf7f6f))
+ - **FIX**(postgrest): send rpc(get: true) as a POST for list, map and not. arguments ([#2273](https://github.com/supabase/supabase-flutter/issues/2273)). ([ef2b5495](https://github.com/supabase/supabase-flutter/commit/ef2b5495af455ad7d5c110446ab1c44da0510c31))
+ - **FIX**(postgrest): read NaN and Infinity floats instead of throwing ([#2257](https://github.com/supabase/supabase-flutter/issues/2257)). ([ba643a11](https://github.com/supabase/supabase-flutter/commit/ba643a1186a4c53da1b2bd29ec29fdf66568d753))
+ - **FIX**(postgrest): send an empty query parameter as key= so an RPC gets it ([#2261](https://github.com/supabase/supabase-flutter/issues/2261)). ([0f813094](https://github.com/supabase/supabase-flutter/commit/0f8130945fa988662cc0cc68797b5ecd07b03744))
+ - **BREAKING** **REFACTOR**(postgrest): name the server time value serverTime ([#2264](https://github.com/supabase/supabase-flutter/issues/2264)). ([322c0d5e](https://github.com/supabase/supabase-flutter/commit/322c0d5ec8cb58747ae0e2c071182ea1e7f5b3ef))
+
+#### `supabase` - `v3.0.0-dev.20`
+
+ - **FIX**(supabase): follow no redirect on the web ([#2335](https://github.com/supabase/supabase-flutter/issues/2335)). ([69ad7998](https://github.com/supabase/supabase-flutter/commit/69ad79984a0b58d9c70a22f0167244fbfe1ba9c1))
+ - **FIX**(realtime): send httpSend without a bearer API key and keep the 404 body message ([#2325](https://github.com/supabase/supabase-flutter/issues/2325)). ([42f764f4](https://github.com/supabase/supabase-flutter/commit/42f764f404f57e290eade7279d8bdaa8cc640894))
+ - **FIX**(supabase): listen to typed table changes in the client's default schema ([#2284](https://github.com/supabase/supabase-flutter/issues/2284)). ([0616a354](https://github.com/supabase/supabase-flutter/commit/0616a354b8f741d79291de10961cbb1eb758eca7))
+ - **FIX**(supabase): refill a limited stream after a deletion ([#2279](https://github.com/supabase/supabase-flutter/issues/2279)). ([3bda9004](https://github.com/supabase/supabase-flutter/commit/3bda900434e4df9ab1fa58ce94c3a1348622f9c1))
+ - **FIX**(supabase): keep the client's X-Client-Info when its headers are replaced ([#2251](https://github.com/supabase/supabase-flutter/issues/2251)). ([a6e497f8](https://github.com/supabase/supabase-flutter/commit/a6e497f84ce40faaa734e92af325e80a829a0f66))
+ - **BREAKING** **FIX**(auth): emit signedOut without a session and sign out on any rejected refresh ([#2319](https://github.com/supabase/supabase-flutter/issues/2319)). ([2f199b6a](https://github.com/supabase/supabase-flutter/commit/2f199b6aa309d6e20d2deae27e8eb2cbc799858f))
+ - **BREAKING** **FIX**(supabase): return a redirect to another origin instead of following it ([#2293](https://github.com/supabase/supabase-flutter/issues/2293)). ([1be830a3](https://github.com/supabase/supabase-flutter/commit/1be830a343d050f3578e573a86e5b2e4d6ae4c59))
+ - **BREAKING** **FIX**: dispose and await every service client from SupabaseClient.dispose ([#2292](https://github.com/supabase/supabase-flutter/issues/2292)). ([439093b6](https://github.com/supabase/supabase-flutter/commit/439093b6b819c4406d1083c2783307cd41ebeb1c))
+ - **BREAKING** **FEAT**(auth): decide what a session URL holds from its parameters ([#2320](https://github.com/supabase/supabase-flutter/issues/2320)). ([22e8fc44](https://github.com/supabase/supabase-flutter/commit/22e8fc44a1210f0e33b0572c4d23fd0667f5b6db))
+
+#### `supabase_auth` - `v3.0.0-dev.17`
+
+ - **REFACTOR**(auth): leave unset request fields to the service defaults ([#2316](https://github.com/supabase/supabase-flutter/issues/2316)). ([c3f5ead7](https://github.com/supabase/supabase-flutter/commit/c3f5ead7189c4282ae80a64a771c62a67d7d8a32))
+ - **FIX**(supabase_auth): revoke the session a pending-flow exchange got after a sign out ([#2333](https://github.com/supabase/supabase-flutter/issues/2333)). ([6f17ea88](https://github.com/supabase/supabase-flutter/commit/6f17ea88f1e90cff45f2831e03c8bcd2c311bf2e))
+ - **FIX**(auth): handle a redirect once and cancel it on sign-out ([#2322](https://github.com/supabase/supabase-flutter/issues/2322)). ([76a32aeb](https://github.com/supabase/supabase-flutter/commit/76a32aebe30fc03e6c5a4765e0466c80ff47f845))
+ - **FIX**(auth): align getClaims local verification with the spec ([#2317](https://github.com/supabase/supabase-flutter/issues/2317)). ([20c3ac5b](https://github.com/supabase/supabase-flutter/commit/20c3ac5b4d6290041297391e55ebee2e992fb696))
+ - **FIX**(auth): remove the verifier of a PKCE flow whose exchange was rejected ([#2300](https://github.com/supabase/supabase-flutter/issues/2300)). ([ed1b4a5e](https://github.com/supabase/supabase-flutter/commit/ed1b4a5e8aff97aaa4921d2477f67a7f887e522d))
+ - **FIX**(auth): sign in on an email change link without that user's session ([#2296](https://github.com/supabase/supabase-flutter/issues/2296)). ([6feff892](https://github.com/supabase/supabase-flutter/commit/6feff892cb321ad829dcc96a4b75d54f8d06d2eb))
+ - **FIX**(auth): align getClaims ES384 and ES512 verification with the spec ([#2280](https://github.com/supabase/supabase-flutter/issues/2280)). ([47fd5f58](https://github.com/supabase/supabase-flutter/commit/47fd5f5874bac5645fe401621ac744669d7e0c60))
+ - **FIX**(auth): use error as the message of a URL without error_description ([#2295](https://github.com/supabase/supabase-flutter/issues/2295)). ([9de2d98e](https://github.com/supabase/supabase-flutter/commit/9de2d98e3bf732e5a11c82a00fc5dab3b7fa3f0e))
+ - **FIX**(auth): export the admin MFA, OAuth and custom providers APIs ([#2288](https://github.com/supabase/supabase-flutter/issues/2288)). ([b873f857](https://github.com/supabase/supabase-flutter/commit/b873f857c7d9ab065a9a94340c857e16805d89d2))
+ - **FIX**(auth): honor the == and hashCode contract in UserAttributes ([#2282](https://github.com/supabase/supabase-flutter/issues/2282)). ([d457b825](https://github.com/supabase/supabase-flutter/commit/d457b825116ec97140e70654ac0bb6510d60e052))
+ - **FIX**(auth): refresh with the token another client persisted ([#2271](https://github.com/supabase/supabase-flutter/issues/2271)). ([21f5393b](https://github.com/supabase/supabase-flutter/commit/21f5393bc24cbdf0a5411a29b3869212f6f27cae))
+ - **FIX**(auth): sign out after a global signOut that a refresh overlapped ([#2263](https://github.com/supabase/supabase-flutter/issues/2263)). ([b8ca96c2](https://github.com/supabase/supabase-flutter/commit/b8ca96c2d7937ffbe49ab13596b2887d759a8924))
+ - **FIX**(auth): fail getClaims on a JWK Set without keys instead of emptying the cache ([#2253](https://github.com/supabase/supabase-flutter/issues/2253)). ([299a66aa](https://github.com/supabase/supabase-flutter/commit/299a66aae32fd53ddb4427ea2de8b0ca606d2fc4))
+ - **BREAKING** **FIX**(auth): try every pending PKCE flow when a code carries no flow id ([#2318](https://github.com/supabase/supabase-flutter/issues/2318)). ([ef1ec38c](https://github.com/supabase/supabase-flutter/commit/ef1ec38c16212c78bfd0600f28454bead1f659da))
+ - **BREAKING** **FIX**(auth): emit userUpdated for an identity link of the held user ([#2321](https://github.com/supabase/supabase-flutter/issues/2321)). ([e1008d70](https://github.com/supabase/supabase-flutter/commit/e1008d7035712c1c25ab03e874879aae76038e3f))
+ - **BREAKING** **FIX**(auth): emit signedOut without a session and sign out on any rejected refresh ([#2319](https://github.com/supabase/supabase-flutter/issues/2319)). ([2f199b6a](https://github.com/supabase/supabase-flutter/commit/2f199b6aa309d6e20d2deae27e8eb2cbc799858f))
+ - **BREAKING** **FIX**(auth): return OAuthClient from the admin OAuth client methods ([#2291](https://github.com/supabase/supabase-flutter/issues/2291)). ([39ba30bc](https://github.com/supabase/supabase-flutter/commit/39ba30bce77c5c88cee943c61464f63e2c28f991))
+ - **BREAKING** **FIX**: dispose and await every service client from SupabaseClient.dispose ([#2292](https://github.com/supabase/supabase-flutter/issues/2292)). ([439093b6](https://github.com/supabase/supabase-flutter/commit/439093b6b819c4406d1083c2783307cd41ebeb1c))
+ - **BREAKING** **FIX**(auth): return the PKCE flow id from getSSOSignInUrl ([#2285](https://github.com/supabase/supabase-flutter/issues/2285)). ([e66fe2fc](https://github.com/supabase/supabase-flutter/commit/e66fe2fca31479153d1714b89f00269a455244c2))
+ - **BREAKING** **FEAT**(auth): decide what a session URL holds from its parameters ([#2320](https://github.com/supabase/supabase-flutter/issues/2320)). ([22e8fc44](https://github.com/supabase/supabase-flutter/commit/22e8fc44a1210f0e33b0572c4d23fd0667f5b6db))
+
+#### `supabase_common` - `v3.0.0-dev.13`
+
+ - **FIX**: correct dartdocs that contradict the code ([#2287](https://github.com/supabase/supabase-flutter/issues/2287)). ([c133afcc](https://github.com/supabase/supabase-flutter/commit/c133afcc4c8581bb882266e58c7a6d8947a00f87))
+ - **BREAKING** **REFACTOR**(postgrest): name the server time value serverTime ([#2264](https://github.com/supabase/supabase-flutter/issues/2264)). ([322c0d5e](https://github.com/supabase/supabase-flutter/commit/322c0d5ec8cb58747ae0e2c071182ea1e7f5b3ef))
+ - **BREAKING** **FEAT**(auth): decide what a session URL holds from its parameters ([#2320](https://github.com/supabase/supabase-flutter/issues/2320)). ([22e8fc44](https://github.com/supabase/supabase-flutter/commit/22e8fc44a1210f0e33b0572c4d23fd0667f5b6db))
+
+#### `supabase_flutter` - `v3.0.0-dev.20`
+
+ - **FIX**(supabase_flutter): keep a realtime socket the app closed closed on resume ([#2328](https://github.com/supabase/supabase-flutter/issues/2328)). ([db33a5a4](https://github.com/supabase/supabase-flutter/commit/db33a5a487f5d8ee48f9c987b632ecffd56bcdc0))
+ - **FIX**(realtime): reconnect when creating the transport throws ([#2324](https://github.com/supabase/supabase-flutter/issues/2324)). ([0c1f4cce](https://github.com/supabase/supabase-flutter/commit/0c1f4ccec8e0f817964a93b9ae8ef7c23e0e82f1))
+ - **FIX**(auth): sign in on an email change link without that user's session ([#2296](https://github.com/supabase/supabase-flutter/issues/2296)). ([6feff892](https://github.com/supabase/supabase-flutter/commit/6feff892cb321ad829dcc96a4b75d54f8d06d2eb))
+ - **FIX**: correct dartdocs that contradict the code ([#2287](https://github.com/supabase/supabase-flutter/issues/2287)). ([c133afcc](https://github.com/supabase/supabase-flutter/commit/c133afcc4c8581bb882266e58c7a6d8947a00f87))
+ - **BREAKING** **FIX**(supabase_flutter): keep the realtime socket open when the app is paused ([#2326](https://github.com/supabase/supabase-flutter/issues/2326)). ([171fc387](https://github.com/supabase/supabase-flutter/commit/171fc38771f6ffa1daf37090fee182fb901e1e47))
+ - **BREAKING** **FIX**(auth): try every pending PKCE flow when a code carries no flow id ([#2318](https://github.com/supabase/supabase-flutter/issues/2318)). ([ef1ec38c](https://github.com/supabase/supabase-flutter/commit/ef1ec38c16212c78bfd0600f28454bead1f659da))
+ - **BREAKING** **FIX**(supabase): return a redirect to another origin instead of following it ([#2293](https://github.com/supabase/supabase-flutter/issues/2293)). ([1be830a3](https://github.com/supabase/supabase-flutter/commit/1be830a343d050f3578e573a86e5b2e4d6ae4c59))
+ - **BREAKING** **FIX**(auth): return the PKCE flow id from getSSOSignInUrl ([#2285](https://github.com/supabase/supabase-flutter/issues/2285)). ([e66fe2fc](https://github.com/supabase/supabase-flutter/commit/e66fe2fca31479153d1714b89f00269a455244c2))
+ - **BREAKING** **FEAT**(auth): decide what a session URL holds from its parameters ([#2320](https://github.com/supabase/supabase-flutter/issues/2320)). ([22e8fc44](https://github.com/supabase/supabase-flutter/commit/22e8fc44a1210f0e33b0572c4d23fd0667f5b6db))
+
+#### `supabase_flutter_web_auth` - `v0.4.0`
+
+ - **BREAKING** **FEAT**(auth): decide what a session URL holds from its parameters ([#2320](https://github.com/supabase/supabase-flutter/issues/2320)). ([22e8fc44](https://github.com/supabase/supabase-flutter/commit/22e8fc44a1210f0e33b0572c4d23fd0667f5b6db))
+
+#### `supabase_realtime` - `v3.0.0-dev.18`
+
+ - **FIX**(realtime): let the broadcast content type replace a configured one in any letter case ([#2314](https://github.com/supabase/supabase-flutter/issues/2314)). ([268b556b](https://github.com/supabase/supabase-flutter/commit/268b556b2577ac637beaf41db75dcab2a17ef868))
+ - **FIX**(supabase_flutter): keep a realtime socket the app closed closed on resume ([#2328](https://github.com/supabase/supabase-flutter/issues/2328)). ([db33a5a4](https://github.com/supabase/supabase-flutter/commit/db33a5a487f5d8ee48f9c987b632ecffd56bcdc0))
+ - **FIX**(realtime): reconnect when creating the transport throws ([#2324](https://github.com/supabase/supabase-flutter/issues/2324)). ([0c1f4cce](https://github.com/supabase/supabase-flutter/commit/0c1f4ccec8e0f817964a93b9ae8ef7c23e0e82f1))
+ - **FIX**(realtime): send httpSend without a bearer API key and keep the 404 body message ([#2325](https://github.com/supabase/supabase-flutter/issues/2325)). ([42f764f4](https://github.com/supabase/supabase-flutter/commit/42f764f404f57e290eade7279d8bdaa8cc640894))
+ - **FIX**(realtime): count only failed joins as rejoin attempts ([#2297](https://github.com/supabase/supabase-flutter/issues/2297)). ([76962a4f](https://github.com/supabase/supabase-flutter/commit/76962a4fca8c5b840801703810d155bc1e5ee82c))
+ - **FIX**: correct dartdocs that contradict the code ([#2287](https://github.com/supabase/supabase-flutter/issues/2287)). ([c133afcc](https://github.com/supabase/supabase-flutter/commit/c133afcc4c8581bb882266e58c7a6d8947a00f87))
+ - **FIX**(realtime): compare PostgresChangePayload with any object without throwing ([#2281](https://github.com/supabase/supabase-flutter/issues/2281)). ([4c8cd720](https://github.com/supabase/supabase-flutter/commit/4c8cd720440303c9226d3790b53c1c17f2dc3348))
+ - **FIX**(realtime): keep a channel subscribed while removeAllChannels waits ([#2266](https://github.com/supabase/supabase-flutter/issues/2266)). ([bb5230a0](https://github.com/supabase/supabase-flutter/commit/bb5230a07e68df1d4d78341e159e44101e0f359f))
+ - **FIX**(realtime): drop presence messages from an earlier join ([#2275](https://github.com/supabase/supabase-flutter/issues/2275)). ([c30a9d1f](https://github.com/supabase/supabase-flutter/commit/c30a9d1fb98d977e4c2a24de02559ebed2519459))
+ - **FIX**(realtime): report presence joins and leaves as the change to the state ([#2255](https://github.com/supabase/supabase-flutter/issues/2255)). ([0361087c](https://github.com/supabase/supabase-flutter/commit/0361087c21be185ec84eb57465e2487aab93a84e))
+ - **FIX**(realtime): drop a buffered push from the channel once it times out ([#2268](https://github.com/supabase/supabase-flutter/issues/2268)). ([913eb679](https://github.com/supabase/supabase-flutter/commit/913eb679fbca42911df3482477f4891d5bae138b))
+ - **BREAKING** **FIX**(realtime): fix the presence flag of the join at subscribe ([#2327](https://github.com/supabase/supabase-flutter/issues/2327)). ([e6917fc6](https://github.com/supabase/supabase-flutter/commit/e6917fc6708dc126c47c7f0397ab49aa6489c3fc))
+
+#### `supabase_storage` - `v3.0.0-dev.17`
+
+ - **FIX**(storage): report only the confirmed bytes once a resumable chunk fails ([#2311](https://github.com/supabase/supabase-flutter/issues/2311)). ([183d7b76](https://github.com/supabase/supabase-flutter/commit/183d7b769e7f489b93a5658b15fa0917aba90acb))
+ - **FIX**(storage): keep the trace of a resumable upload request across retries and errors ([#2315](https://github.com/supabase/supabase-flutter/issues/2315)). ([4f15ada1](https://github.com/supabase/supabase-flutter/commit/4f15ada1a678f717ea4f2e146bf54070b44f2074))
+ - **FIX**(storage): drop client-side checks the storage service already enforces ([#2312](https://github.com/supabase/supabase-flutter/issues/2312)). ([3a8810c7](https://github.com/supabase/supabase-flutter/commit/3a8810c74f2c79cbe5405ea65207ba627b77978b))
+ - **FIX**(storage): report a resumable upload over an existing object as KeyAlreadyExists ([#2299](https://github.com/supabase/supabase-flutter/issues/2299)). ([cba2fc34](https://github.com/supabase/supabase-flutter/commit/cba2fc342c556607e790b4cd0a9da995a56c7353))
+ - **FIX**(storage): make StorageFileApi.bucketId non-nullable ([#2286](https://github.com/supabase/supabase-flutter/issues/2286)). ([5d676a90](https://github.com/supabase/supabase-flutter/commit/5d676a909a8ae4564dda51a5ae99231a8c241f0c))
+ - **BREAKING** **FIX**: dispose and await every service client from SupabaseClient.dispose ([#2292](https://github.com/supabase/supabase-flutter/issues/2292)). ([439093b6](https://github.com/supabase/supabase-flutter/commit/439093b6b819c4406d1083c2783307cd41ebeb1c))
+
+#### `supabase_typegen` - `v0.10.0`
+
+ - **FIX**(postgrest): send rpc(get: true) as a POST for list, map and not. arguments ([#2273](https://github.com/supabase/supabase-flutter/issues/2273)). ([ef2b5495](https://github.com/supabase/supabase-flutter/commit/ef2b5495af455ad7d5c110446ab1c44da0510c31))
+ - **FIX**(postgrest): read NaN and Infinity floats instead of throwing ([#2257](https://github.com/supabase/supabase-flutter/issues/2257)). ([ba643a11](https://github.com/supabase/supabase-flutter/commit/ba643a1186a4c53da1b2bd29ec29fdf66568d753))
+ - **BREAKING** **REFACTOR**(postgrest): name the server time value serverTime ([#2264](https://github.com/supabase/supabase-flutter/issues/2264)). ([322c0d5e](https://github.com/supabase/supabase-flutter/commit/322c0d5ec8cb58747ae0e2c071182ea1e7f5b3ef))
+ - **BREAKING** **FEAT**(typegen): offer get on generated calls of volatile functions ([#2331](https://github.com/supabase/supabase-flutter/issues/2331)). ([807d4f37](https://github.com/supabase/supabase-flutter/commit/807d4f37c910ae4bb5eb7dddf67c6b3e2df0ed10))
+
+#### `supabase_test` - `v0.9.2`
+
+ - **FIX**(realtime): reconnect when creating the transport throws ([#2324](https://github.com/supabase/supabase-flutter/issues/2324)). ([0c1f4cce](https://github.com/supabase/supabase-flutter/commit/0c1f4ccec8e0f817964a93b9ae8ef7c23e0e82f1))
+
+
 ## 2026-12-02
 
 ### Changes

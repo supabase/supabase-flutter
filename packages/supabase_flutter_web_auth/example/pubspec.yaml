@@ -13,8 +13,8 @@ resolution: workspace
 dependencies:
   flutter:
     sdk: flutter
-  supabase_flutter: ^3.0.0-dev.19
-  supabase_flutter_web_auth: ^0.3.3
+  supabase_flutter: ^3.0.0-dev.20
+  supabase_flutter_web_auth: ^0.4.0
 
 dev_dependencies:
   flutter_test:
