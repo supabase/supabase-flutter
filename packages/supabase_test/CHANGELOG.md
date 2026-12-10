@@ -1,3 +1,7 @@
+## 0.9.3
+
+ - Update a dependency to the latest release.
+
 ## 0.9.2
 
  - **FIX**(realtime): reconnect when creating the transport throws ([#2324](https://github.com/supabase/supabase-flutter/issues/2324)). ([0c1f4cce](https://github.com/supabase/supabase-flutter/commit/0c1f4ccec8e0f817964a93b9ae8ef7c23e0e82f1))

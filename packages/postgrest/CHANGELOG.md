@@ -1,3 +1,8 @@
+## 3.0.0-dev.21
+
+ - **FIX**(postgrest): retry a 503 or 520 whose body fails to arrive ([#2346](https://github.com/supabase/supabase-flutter/issues/2346)). ([a17ffbd2](https://github.com/supabase/supabase-flutter/commit/a17ffbd239e60101a374a64cd8aded8c09967fc2))
+ - **FIX**: let a custom X-Client-Info in any casing replace the default ([#2337](https://github.com/supabase/supabase-flutter/issues/2337)). ([c1a5b413](https://github.com/supabase/supabase-flutter/commit/c1a5b413276cdd5684a3159776ff6aacf654b289))
+
 ## 3.0.0-dev.20
 
 > Note: This release has breaking changes.
