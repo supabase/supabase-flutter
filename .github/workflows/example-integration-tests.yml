@@ -178,7 +178,8 @@ jobs:
           # knows the name, before anything resolves it through a cache.
           nameserver=$(dig +short NS trycloudflare.com | head -n 1)
           for _ in $(seq 1 60); do
-            if [ -n "$(dig +short "@$nameserver" "$public_hostname" A)" ]; then
+            if dig +short "@$nameserver" "$public_hostname" A \
+              | grep -E '^[0-9]+(\.[0-9]+){3}$' > /dev/null; then
               break
             fi
             sleep 2
