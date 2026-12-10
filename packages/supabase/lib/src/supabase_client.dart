@@ -135,10 +135,8 @@ class SupabaseClient {
        _functionsOptions = functionsOptions,
        _postgrestOptions = postgrestOptions,
        _requestTimeout = requestTimeout,
-       _headers = {
-         ...SupabaseConstants.defaultHeaders,
-         ...?headers,
-       },
+       _headers = CaseInsensitiveMap.from(SupabaseConstants.defaultHeaders)
+         ..addAll({...?headers}),
        _clientInfo =
            headers?.header(HttpHeader.clientInfo) ??
            SupabaseConstants.defaultHeaders[HttpHeader.clientInfo]!,

@@ -6,6 +6,7 @@
 /// a client package. Its API may change without notice.
 library;
 
+export 'package:http_parser/http_parser.dart' show CaseInsensitiveMap;
 export 'src/access_token_client.dart';
 export 'src/auth_callback.dart';
 export 'src/backoff.dart';

@@ -81,7 +81,8 @@ class SupabaseStorageClient extends StorageBucketApi {
        ),
        super(
          useNewHostname ? _transformStorageUrl(url) : url,
-         {...StorageConstants.defaultHeaders, ...headers},
+         CaseInsensitiveMap.from(StorageConstants.defaultHeaders)
+           ..addAll(headers),
          httpClient: accessToken == null
              ? httpClient
              : AccessTokenClient(accessToken, httpClient),

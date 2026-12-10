@@ -61,7 +61,9 @@ class PostgrestClient {
            : AccessTokenClient(accessToken, httpClient),
        _schema = schema,
        _schemaIsExplicit = false,
-       headers = Map.unmodifiable({...defaultHeaders, ...?headers}),
+       headers = Map.unmodifiable(
+         CaseInsensitiveMap.from(defaultHeaders)..addAll({...?headers}),
+       ),
        _jsonCodec = jsonCodec ?? YAJsonIsolate(),
        _ownsJsonCodec = jsonCodec == null {
     postgrestLogger.config(

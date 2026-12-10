@@ -46,7 +46,8 @@ class FunctionsClient {
          'header would win over the resolved token on every invocation.',
        ),
        _url = url,
-       _headers = {...FunctionsConstants.defaultHeaders, ...headers},
+       _headers = CaseInsensitiveMap.from(FunctionsConstants.defaultHeaders)
+         ..addAll(headers),
        _jsonCodec = jsonCodec ?? YAJsonIsolate(),
        _ownsJsonCodec = jsonCodec == null,
        _ownedHttpClient = httpClient == null ? createDefaultHttpClient() : null,

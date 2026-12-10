@@ -211,10 +211,8 @@ class RealtimeClient {
     this.customAccessToken,
     Stream<bool>? networkReachability,
   }) : endpoint = _socketEndpoint(endpoint, logLevel),
-       _headers = {
-         ...RealtimeConstants.defaultHeaders,
-         ...?headers,
-       },
+       _headers = CaseInsensitiveMap.from(RealtimeConstants.defaultHeaders)
+         ..addAll({...?headers}),
        parameters = Map.unmodifiable(parameters),
        transport = transport ?? createWebSocketClient {
     realtimeLogger.config(
