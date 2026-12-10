@@ -696,11 +696,19 @@ class PostgrestBuilder<T> implements Future<T> {
         return send();
       },
       options: _retry,
-      retryIf: (error) => error is PostgrestTransportException,
+      // A 503 or 520 whose body failed to arrive is retried like any other,
+      // since the body of a retried response is discarded anyway.
+      retryIf: (error) =>
+          error is PostgrestTransportException ||
+          (error is PostgrestApiException &&
+              PostgrestClient.retryableStatusCodes.contains(error.statusCode)),
       retryIfResult: (response) =>
           PostgrestClient.retryableStatusCodes.contains(response.statusCode),
-      retryAfter: (outcome) =>
-          outcome is http.Response ? parseRetryAfter(outcome.headers) : null,
+      retryAfter: (outcome) => switch (outcome) {
+        http.Response(:final headers) ||
+        PostgrestApiException(:final headers) => parseRetryAfter(headers),
+        _ => null,
+      },
       abortSignal: _abortSignal,
     );
   }

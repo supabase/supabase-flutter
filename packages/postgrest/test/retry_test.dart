@@ -31,6 +31,19 @@ _ResponseFactory _status(int code, {Map<String, String> headers = const {}}) =>
       ),
     );
 
+_ResponseFactory _unreadable(
+  int code, {
+  Map<String, String> headers = const {},
+}) =>
+    (request) => Future.value(
+      StreamedResponse(
+        Stream.error(ClientException('Connection reset', request.url)),
+        code,
+        request: request,
+        headers: headers,
+      ),
+    );
+
 _ResponseFactory _networkError() =>
     (_) => Future.error(
       const SocketException('Connection refused'),
@@ -213,6 +226,53 @@ void main() {
         throwsA(isA<PostgrestApiException>()),
       );
       expect(mock.callCount, 4);
+    });
+
+    test('GET retries a 503 whose body fails to arrive', () async {
+      final mock = _MockRetryClient(
+        [
+          _unreadable(503, headers: {'retry-after': '1'}),
+          _ok(),
+        ],
+        responseLatency: (_) => Duration.zero,
+      );
+      final client = PostgrestClient(
+        'http://localhost:3000',
+        httpClient: mock,
+        retryOptions: const SupabaseRetryOptions(
+          count: 1,
+          initialDelay: Duration(hours: 1),
+        ),
+      );
+
+      final result = await client
+          .from('users')
+          .select()
+          .timeout(const Duration(seconds: 5));
+
+      expect(result, isEmpty);
+      expect(mock.callCount, 2);
+      expect(mock.requests[1].headers['x-retry-count'], '1');
+    });
+
+    test('a 520 whose body fails to arrive on the last attempt keeps its '
+        'status', () async {
+      final mock = _MockRetryClient([_unreadable(520), _unreadable(520)]);
+      final client = _buildClient(mock, count: 1);
+
+      await expectLater(
+        () => client.from('users').select(),
+        throwsA(
+          isA<PostgrestApiException>()
+              .having((error) => error.statusCode, 'statusCode', 520)
+              .having(
+                (error) => error.details,
+                'details',
+                isA<ClientException>(),
+              ),
+        ),
+      );
+      expect(mock.callCount, 2);
     });
 
     test('.retry(enabled: false) disables retry per-request', () async {
