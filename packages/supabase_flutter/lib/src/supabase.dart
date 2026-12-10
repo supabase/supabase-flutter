@@ -94,6 +94,10 @@ class Supabase {
   ///
   /// Default headers can be overridden by specifying [headers].
   ///
+  /// [clientInfoParameters] lets a library built on this SDK identify itself
+  /// in the `X-Client-Info` header without replacing the value of the SDK.
+  /// See [SupabaseClient] for details.
+  ///
   /// Custom http client can be used by passing [httpClient] parameter. Without
   /// one the client creates its own transport, which on `dart:io` platforms
   /// keeps idle connections open for 60 seconds, and closes it when the client
@@ -153,6 +157,7 @@ class Supabase {
     required String url,
     required String publishableKey,
     Map<String, String>? headers,
+    Map<String, String> clientInfoParameters = const {},
     Client? httpClient,
     RealtimeClientOptions realtimeOptions = const RealtimeClientOptions(),
     RealtimeLifecycleOptions realtimeLifecycleOptions =
@@ -198,6 +203,7 @@ class Supabase {
       url: url,
       publishableKey: publishableKey,
       headers: headers,
+      clientInfoParameters: clientInfoParameters,
       httpClient: httpClient,
       realtimeOptions: realtimeOptions,
       realtimeLifecycleOptions: realtimeLifecycleOptions,
@@ -236,6 +242,7 @@ class Supabase {
     required String url,
     required String publishableKey,
     required Map<String, String>? headers,
+    required Map<String, String> clientInfoParameters,
     required Client? httpClient,
     required RealtimeClientOptions realtimeOptions,
     required RealtimeLifecycleOptions realtimeLifecycleOptions,
@@ -271,6 +278,7 @@ class Supabase {
       publishableKey,
       httpClient: httpClient,
       customHeaders: headers,
+      clientInfoParameters: clientInfoParameters,
       realtimeOptions: realtimeOptions,
       realtimeLifecycleOptions: realtimeLifecycleOptions,
       authOptions: authOptions,
@@ -462,6 +470,7 @@ class Supabase {
     String supabaseKey, {
     Client? httpClient,
     Map<String, String>? customHeaders,
+    required Map<String, String> clientInfoParameters,
     required RealtimeClientOptions realtimeOptions,
     required RealtimeLifecycleOptions realtimeLifecycleOptions,
     required PostgrestClientOptions postgrestOptions,
@@ -488,6 +497,7 @@ class Supabase {
       supabaseKey,
       httpClient: httpClient,
       headers: headers,
+      clientInfoParameters: clientInfoParameters,
       realtimeOptions: realtimeOptions,
       postgrestOptions: postgrestOptions,
       storageOptions: storageOptions,
