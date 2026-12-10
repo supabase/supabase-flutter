@@ -1,3 +1,8 @@
+## 3.0.0-dev.21
+
+ - **FIX**: let a custom X-Client-Info in any casing replace the default ([#2337](https://github.com/supabase/supabase-flutter/issues/2337)). ([c1a5b413](https://github.com/supabase/supabase-flutter/commit/c1a5b413276cdd5684a3159776ff6aacf654b289))
+ - **FIX**(supabase): keep the abort signal on a redirect within the origin ([#2338](https://github.com/supabase/supabase-flutter/issues/2338)). ([2217f991](https://github.com/supabase/supabase-flutter/commit/2217f991db65f46728558634b93758a139c8415b))
+
 ## 3.0.0-dev.20
 
 > Note: This release has breaking changes.

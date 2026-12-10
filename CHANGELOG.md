@@ -3,6 +3,78 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## 2026-12-10
+
+### Changes
+
+---
+
+Packages with breaking changes:
+
+ - There are no breaking changes in this release.
+
+Packages with other changes:
+
+ - [`postgrest` - `v3.0.0-dev.21`](#postgrest---v300-dev21)
+ - [`supabase` - `v3.0.0-dev.21`](#supabase---v300-dev21)
+ - [`supabase_auth` - `v3.0.0-dev.18`](#supabase_auth---v300-dev18)
+ - [`supabase_common` - `v3.0.0-dev.14`](#supabase_common---v300-dev14)
+ - [`supabase_flutter` - `v3.0.0-dev.21`](#supabase_flutter---v300-dev21)
+ - [`supabase_functions` - `v3.0.0-dev.16`](#supabase_functions---v300-dev16)
+ - [`supabase_realtime` - `v3.0.0-dev.19`](#supabase_realtime---v300-dev19)
+ - [`supabase_storage` - `v3.0.0-dev.18`](#supabase_storage---v300-dev18)
+ - [`supabase_test` - `v0.9.3`](#supabase_test---v093)
+ - [`iceberg` - `v0.6.1`](#iceberg---v061)
+ - [`supabase_typegen` - `v0.10.1`](#supabase_typegen---v0101)
+ - [`supabase_flutter_web_auth` - `v0.4.1`](#supabase_flutter_web_auth---v041)
+
+Packages with dependency updates only:
+
+> Packages listed below depend on other packages in this workspace that have had changes. Their versions have been incremented to bump the minimum dependency versions of the packages they depend upon in this project.
+
+ - `supabase_test` - `v0.9.3`
+ - `iceberg` - `v0.6.1`
+ - `supabase_typegen` - `v0.10.1`
+ - `supabase_flutter_web_auth` - `v0.4.1`
+
+---
+
+#### `postgrest` - `v3.0.0-dev.21`
+
+ - **FIX**(postgrest): retry a 503 or 520 whose body fails to arrive ([#2346](https://github.com/supabase/supabase-flutter/issues/2346)). ([a17ffbd2](https://github.com/supabase/supabase-flutter/commit/a17ffbd239e60101a374a64cd8aded8c09967fc2))
+ - **FIX**: let a custom X-Client-Info in any casing replace the default ([#2337](https://github.com/supabase/supabase-flutter/issues/2337)). ([c1a5b413](https://github.com/supabase/supabase-flutter/commit/c1a5b413276cdd5684a3159776ff6aacf654b289))
+
+#### `supabase` - `v3.0.0-dev.21`
+
+ - **FIX**: let a custom X-Client-Info in any casing replace the default ([#2337](https://github.com/supabase/supabase-flutter/issues/2337)). ([c1a5b413](https://github.com/supabase/supabase-flutter/commit/c1a5b413276cdd5684a3159776ff6aacf654b289))
+ - **FIX**(supabase): keep the abort signal on a redirect within the origin ([#2338](https://github.com/supabase/supabase-flutter/issues/2338)). ([2217f991](https://github.com/supabase/supabase-flutter/commit/2217f991db65f46728558634b93758a139c8415b))
+
+#### `supabase_auth` - `v3.0.0-dev.18`
+
+ - **FIX**: let a custom X-Client-Info in any casing replace the default ([#2337](https://github.com/supabase/supabase-flutter/issues/2337)). ([c1a5b413](https://github.com/supabase/supabase-flutter/commit/c1a5b413276cdd5684a3159776ff6aacf654b289))
+
+#### `supabase_common` - `v3.0.0-dev.14`
+
+ - **FIX**: let a custom X-Client-Info in any casing replace the default ([#2337](https://github.com/supabase/supabase-flutter/issues/2337)). ([c1a5b413](https://github.com/supabase/supabase-flutter/commit/c1a5b413276cdd5684a3159776ff6aacf654b289))
+ - **FIX**(supabase): keep the abort signal on a redirect within the origin ([#2338](https://github.com/supabase/supabase-flutter/issues/2338)). ([2217f991](https://github.com/supabase/supabase-flutter/commit/2217f991db65f46728558634b93758a139c8415b))
+
+#### `supabase_flutter` - `v3.0.0-dev.21`
+
+ - **FIX**: let a custom X-Client-Info in any casing replace the default ([#2337](https://github.com/supabase/supabase-flutter/issues/2337)). ([c1a5b413](https://github.com/supabase/supabase-flutter/commit/c1a5b413276cdd5684a3159776ff6aacf654b289))
+
+#### `supabase_functions` - `v3.0.0-dev.16`
+
+ - **FIX**: let a custom X-Client-Info in any casing replace the default ([#2337](https://github.com/supabase/supabase-flutter/issues/2337)). ([c1a5b413](https://github.com/supabase/supabase-flutter/commit/c1a5b413276cdd5684a3159776ff6aacf654b289))
+
+#### `supabase_realtime` - `v3.0.0-dev.19`
+
+ - **FIX**: let a custom X-Client-Info in any casing replace the default ([#2337](https://github.com/supabase/supabase-flutter/issues/2337)). ([c1a5b413](https://github.com/supabase/supabase-flutter/commit/c1a5b413276cdd5684a3159776ff6aacf654b289))
+
+#### `supabase_storage` - `v3.0.0-dev.18`
+
+ - **FIX**: let a custom X-Client-Info in any casing replace the default ([#2337](https://github.com/supabase/supabase-flutter/issues/2337)). ([c1a5b413](https://github.com/supabase/supabase-flutter/commit/c1a5b413276cdd5684a3159776ff6aacf654b289))
+
+
 ## 2026-12-08
 
 ### Changes
