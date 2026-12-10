@@ -64,6 +64,16 @@ void main() {
     expect(await realtimeToken(), apiKey);
   });
 
+  test('falls back to the Authorization header after a sign-out', () async {
+    supabase.headers = {'Authorization': 'Bearer header-jwt'};
+    await signInTestUser(supabase.auth);
+    httpClient.stubSignOut();
+
+    await supabase.auth.signOut();
+
+    expect(await realtimeToken(), 'header-jwt');
+  });
+
   test('keeps its token on a sign-out without a session', () async {
     await supabase.realtime.setAccessToken('custom-token');
 
