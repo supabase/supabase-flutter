@@ -1,5 +1,6 @@
 import 'package:http/http.dart';
 import 'package:meta/meta.dart';
+import 'package:supabase_common/supabase_common.dart';
 
 const _isWeb = bool.fromEnvironment('dart.library.js_interop');
 
@@ -33,7 +34,8 @@ const _bodyHeaders = {'content-type', 'content-encoding'};
 /// A 303 is followed with a GET without a body, a 307 or 308 with the same
 /// method and body, and a 301 or 302 only for a GET or HEAD. A body is only
 /// sent again when [request] is a [Request]; a streamed one is returned
-/// unfollowed.
+/// unfollowed. Every hop is aborted by the abort trigger of [request], and
+/// restarts the [IdleTimeout] of an [IdleTimeoutRequest] as it is sent.
 ///
 /// The browser does not hand over where a redirect goes, so on the web
 /// [request] is sent with [BaseRequest.followRedirects] off, which makes the
@@ -56,6 +58,10 @@ Future<StreamedResponse> sendFollowingRedirects(
   var method = request.method.toUpperCase();
   var body = request is Request ? request.bodyBytes : null;
   var url = request.url;
+  final abortTrigger = request is Abortable ? request.abortTrigger : null;
+  final idleTimeout = request is IdleTimeoutRequest
+      ? request.idleTimeout
+      : null;
   var response = await inner.send(request);
   while (true) {
     final location = response.headers['location'];
@@ -92,14 +98,42 @@ Future<StreamedResponse> sendFollowingRedirects(
           (dropsBody && _bodyHeaders.contains(lowercased));
     });
     url = next;
-    final redirected = Request(method, url)
-      ..followRedirects = false
-      ..persistentConnection = request.persistentConnection
-      ..headers.addAll(headers);
+    final redirected =
+        _RedirectRequest(
+            method,
+            url,
+            abortTrigger: abortTrigger,
+            idleTimeout: idleTimeout,
+          )
+          ..followRedirects = false
+          ..persistentConnection = request.persistentConnection
+          ..headers.addAll(headers);
     if (body != null && body.isNotEmpty) {
       redirected.bodyBytes = body;
     }
     response = await inner.send(redirected);
+  }
+}
+
+/// A hop of a followed redirect, aborted by [abortTrigger] and restarting
+/// [idleTimeout] as the HTTP client reads its body.
+final class _RedirectRequest extends Request with Abortable {
+  _RedirectRequest(
+    super.method,
+    super.url, {
+    required this.abortTrigger,
+    required this.idleTimeout,
+  });
+
+  @override
+  final Future<void>? abortTrigger;
+
+  final IdleTimeout? idleTimeout;
+
+  @override
+  ByteStream finalize() {
+    final body = super.finalize();
+    return ByteStream(idleTimeout?.watchRequestBody(body) ?? body);
   }
 }
 

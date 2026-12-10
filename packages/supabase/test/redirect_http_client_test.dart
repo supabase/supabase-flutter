@@ -1,9 +1,12 @@
 @TestOn('vm')
 library;
 
+import 'dart:async';
+
 import 'package:http/http.dart';
 import 'package:supabase/src/redirect_http_client.dart';
 import 'package:supabase/supabase.dart';
+import 'package:supabase_common/supabase_common.dart' show IdleTimeout;
 import 'package:test/test.dart';
 
 import 'utils.dart';
@@ -138,6 +141,95 @@ void main() {
       );
       expect(httpClient.requests, hasLength(2));
     });
+
+    test('aborts a redirect within the origin with the request', () async {
+      stubRedirect('/rest/v1/table', '/landing');
+      httpClient.stubStall(path: '/landing');
+      final abort = Completer<void>();
+      final request = AbortableRequest(
+        HttpMethod.get.value,
+        Uri.parse('$_supabaseUrl/rest/v1/table'),
+        abortTrigger: abort.future,
+      );
+
+      final response = SameOriginRedirectClient(httpClient).send(request);
+      await pumpEventQueue();
+      abort.complete();
+
+      await expectLater(response, throwsA(isA<RequestAbortedException>()));
+      expect(httpClient.requests, hasLength(2));
+    }, timeout: const Timeout(Duration(seconds: 5)));
+
+    test('aborts a redirect within the origin with a request aborted before '
+        'the redirect arrives', () async {
+      final abort = Completer<void>();
+      httpClient
+        ..stubHandler((_) {
+          abort.complete();
+          return Response('', 302, headers: {'location': '/landing'});
+        }, path: '/rest/v1/table')
+        ..stubStall(path: '/landing');
+      final request = AbortableRequest(
+        HttpMethod.get.value,
+        Uri.parse('$_supabaseUrl/rest/v1/table'),
+        abortTrigger: abort.future,
+      );
+
+      await expectLater(
+        SameOriginRedirectClient(httpClient).send(request),
+        throwsA(isA<RequestAbortedException>()),
+      );
+      expect(httpClient.requests, hasLength(2));
+    }, timeout: const Timeout(Duration(seconds: 5)));
+
+    test('aborts a 307 that sends the body again with the request', () async {
+      stubRedirect('/rest/v1/rpc/fn', '/landing', statusCode: 307);
+      httpClient.stubStall(path: '/landing');
+      final abort = Completer<void>();
+      final request = AbortableRequest(
+        HttpMethod.post.value,
+        Uri.parse('$_supabaseUrl/rest/v1/rpc/fn'),
+        abortTrigger: abort.future,
+      )..body = '{"a":1}';
+
+      final response = SameOriginRedirectClient(httpClient).send(request);
+      await pumpEventQueue();
+      abort.complete();
+
+      await expectLater(response, throwsA(isA<RequestAbortedException>()));
+      final redirected = httpClient.requests.last;
+      expect(redirected.method, HttpMethod.post.value);
+      expect(redirected.body, '{"a":1}');
+    }, timeout: const Timeout(Duration(seconds: 5)));
+
+    test(
+      'restarts the idle timeout on every redirect within the origin',
+      () async {
+        const hopDuration = Duration(milliseconds: 200);
+        httpClient
+          ..stubHandler((_) async {
+            await Future<void>.delayed(hopDuration);
+            return Response('', 307, headers: {'location': '/landing'});
+          }, path: '/rest/v1/table')
+          ..stubHandler((_) async {
+            await Future<void>.delayed(hopDuration);
+            return Response('ok', 200);
+          }, path: '/landing');
+        final idleTimeout = IdleTimeout(const Duration(milliseconds: 300));
+        final request = idleTimeout.request(
+          HttpMethod.post.value,
+          Uri.parse('$_supabaseUrl/rest/v1/table'),
+        )..body = '{"a":1}';
+
+        final response = await idleTimeout.send(
+          request,
+          SameOriginRedirectClient(httpClient),
+        );
+
+        expect(await response.stream.bytesToString(), 'ok');
+        expect(httpClient.requests, hasLength(2));
+      },
+    );
 
     test('leaves redirects to the inner client when disabled', () async {
       stubRedirect('/rest/v1/table', '$_thirdPartyUrl/landing');
