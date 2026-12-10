@@ -172,12 +172,24 @@ jobs:
           fi
           public_url="https://$public_hostname"
 
+          # The hostname is published a few seconds after the tunnel is up. A
+          # lookup before that caches NXDOMAIN for the zone's 60 second
+          # negative TTL, so ask Cloudflare's nameserver directly until it
+          # knows the name, before anything resolves it through a cache.
+          nameserver=$(dig +short NS trycloudflare.com | head -n 1)
+          for _ in $(seq 1 60); do
+            if [ -n "$(dig +short "@$nameserver" "$public_hostname" A)" ]; then
+              break
+            fi
+            sleep 2
+          done
+
           # The tunnel answering is not the same as it reaching Supabase, and a
           # url that resolves but serves something else turns into six confusing
           # test failures three quarters of an hour from now.
           status=""
-          for _ in $(seq 1 30); do
-            status=$(curl -s -o /dev/null -w '%{http_code}' \
+          for _ in $(seq 1 45); do
+            status=$(curl -sS -o /dev/null -w '%{http_code}' \
               -H "apikey: $key" "$public_url/rest/v1/" || true)
             case "$status" in
               2??) break ;;
