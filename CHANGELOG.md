@@ -3,6 +3,27 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## 2026-12-11
+
+### Changes
+
+---
+
+Packages with breaking changes:
+
+ - There are no breaking changes in this release.
+
+Packages with other changes:
+
+ - [`supabase_flutter` - `v2.18.5`](#supabase_flutter---v2185)
+
+---
+
+#### `supabase_flutter` - `v2.18.5`
+
+ - **FIX**(supabase_flutter): cancel the armed reconnect of a dropped socket on pause ([#2354](https://github.com/supabase/supabase-flutter/issues/2354)). ([3ca96f4b](https://github.com/supabase/supabase-flutter/commit/3ca96f4bd9fbbb35790f458274395e65d95e8c49))
+
+
 ## 2026-12-07
 
 ### Changes

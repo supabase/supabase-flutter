@@ -1,3 +1,7 @@
+## 2.18.5
+
+ - **FIX**(supabase_flutter): cancel the armed reconnect of a dropped socket on pause ([#2354](https://github.com/supabase/supabase-flutter/issues/2354)). ([3ca96f4b](https://github.com/supabase/supabase-flutter/commit/3ca96f4bd9fbbb35790f458274395e65d95e8c49))
+
 ## 2.18.4
 
  - Update a dependency to the latest release.
