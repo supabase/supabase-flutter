@@ -429,6 +429,7 @@ class PostgrestTransformBuilder<T> extends PostgrestBuilder<T> {
         newHeaders[HttpHeader.accept] ?? HttpMediaType.json.value;
     newHeaders[HttpHeader.accept] =
         'application/vnd.pgrst.plan+${format.name}; for="$forMediatype"; options=$options;';
-    return _copyWithType(headers: newHeaders);
+    // The plan is text, so an earlier maybeSingle() has no rows to check.
+    return _copyWithType(headers: newHeaders, maybeSingle: false);
   }
 }
