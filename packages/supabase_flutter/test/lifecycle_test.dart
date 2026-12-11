@@ -74,6 +74,7 @@ void main() {
 
   const supabaseUrl = 'http://localhost:54321';
   const supabaseKey = '';
+  const reconnectDelay = Duration(minutes: 1);
 
   late List<Completer<void>> readyCompleters;
   late List<FakeWebSocketChannel> sockets;
@@ -105,7 +106,6 @@ void main() {
   Future<void> initializeSupabase({
     RealtimeLifecycleOptions realtimeLifecycleOptions =
         const RealtimeLifecycleOptions(),
-    Duration reconnectDelay = const Duration(minutes: 1),
   }) async {
     mockAppLink();
     resetLifecycleToResumed();
@@ -469,35 +469,34 @@ void main() {
       expect(realtime.connectionState, SocketState.open);
       expect(readyCompleters, hasLength(2));
     });
-  });
-
-  group('Lifecycle realtime reconnection with a short backoff', () {
-    const reconnectDelay = Duration(milliseconds: 500);
-
-    setUp(
-      () => initializeSupabase(
-        realtimeLifecycleOptions: const RealtimeLifecycleOptions(
-          disconnectAfterPause: Duration.zero,
-        ),
-        reconnectDelay: reconnectDelay,
-      ),
-    );
 
     test(
       'pausing cancels the reconnect of a socket the server closed',
       () async {
         final realtime = Supabase.instance.client.realtime;
         realtime.channel('test');
-        await connectAndReady(realtime);
-        await sockets.single.closeFromServer();
-        await pumpEventQueue();
+        final reconnectTimers = <Timer>[];
+        await runZoned(
+          () async {
+            await connectAndReady(realtime);
+            await sockets.single.closeFromServer();
+            await pumpEventQueue();
+          },
+          zoneSpecification: ZoneSpecification(
+            createTimer: (self, parent, zone, duration, callback) {
+              final timer = parent.createTimer(zone, duration, callback);
+              if (duration == reconnectDelay) reconnectTimers.add(timer);
+              return timer;
+            },
+          ),
+        );
         expect(realtime.connectionState, SocketState.closed);
+        expect(reconnectTimers.where((timer) => timer.isActive), hasLength(1));
 
         pause();
-        await Future<void>.delayed(reconnectDelay * 2);
-        await settleLifecycle();
+        await pumpEventQueue();
 
-        expect(readyCompleters, hasLength(1));
+        expect(reconnectTimers.where((timer) => timer.isActive), isEmpty);
         expect(realtime.connectionState, SocketState.disconnected);
 
         resume();
