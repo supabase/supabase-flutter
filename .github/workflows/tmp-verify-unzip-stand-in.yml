@@ -1,0 +1,74 @@
+# TEMPORARY. Checks the unzip stand-in on a Windows runner with no `unzip`,
+# whichever runner image the job lands on. To be removed before this pull
+# request is ready for review.
+#
+# - stand-in: removes `unzip` from the runner, as on the image 20261207, adds
+#   the stand-in, and lets flutter-action download and unpack the SDK.
+# - real: the same with the `unzip` of the runner, to compare the unpacked
+#   files with. It fails on a runner image that has no `unzip`.
+name: Verify unzip stand-in (temporary)
+
+on:
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Flutter setup on Windows (${{ matrix.unzip }} unzip)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        unzip: [stand-in, real]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Remove unzip from the runner
+        if: ${{ matrix.unzip == 'stand-in' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          while command -v unzip > /dev/null; do
+            found="$(command -v unzip)"
+            echo "Removing $found"
+            rm -f "$found" "$found.exe"
+          done
+          echo "No unzip on the PATH now"
+
+      - name: Provide unzip on Windows
+        if: ${{ matrix.unzip == 'stand-in' }}
+        uses: ./.github/actions/unzip-stand-in
+
+      - name: Show which unzip the next step gets
+        shell: bash
+        run: command -v unzip && head -c 200 "$(command -v unzip)" | head -3 || true
+
+      # No cache, so that the action downloads the SDK and unpacks it.
+      - name: Setup Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: 'stable'
+          cache: false
+
+      - name: Count and hash the unpacked files
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$FLUTTER_ROOT"
+          echo "Files: $(find . -type f | wc -l)"
+          echo "Hash of the file list: $(find . -type f | LC_ALL=C sort | sha256sum | cut -d' ' -f1)"
+          echo "Bytes: $(find . -type f -printf '%s\n' | awk '{ total += $1 } END { print total }')"
+
+      - name: Show Flutter version
+        run: flutter --version
+
+      - name: Resolve workspace dependencies
+        run: flutter pub get
