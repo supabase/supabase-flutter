@@ -37,13 +37,13 @@ void main() {
     List<Object> errors,
     bool Function() isDone,
   })
-  listenToTodos() {
+  listenToTodos({bool private = false}) {
     final snapshots = <SupabaseStreamEvent>[];
     final errors = <Object>[];
     var done = false;
     final subscription = supabase
         .from('todos')
-        .stream(primaryKey: ['id'])
+        .stream(primaryKey: ['id'], private: private)
         .order('id')
         .listen(
           snapshots.add,
@@ -359,6 +359,21 @@ void main() {
     await waitFor(() => stream.errors.isNotEmpty);
 
     expect(stream.errors.single, isA<RealtimeSubscribeException>());
+    expect(stream.isDone(), isFalse);
+  });
+
+  test('a join the server rejects for good is reported', () async {
+    httpClient.stubTable('todos', rows: []);
+    realtime.rejectNextJoin(
+      'public:todos:0',
+      reason:
+          'Unauthorized: You do not have permissions to read from this '
+          'Channel topic: public:todos:0',
+    );
+    final stream = listenToTodos(private: true);
+    await waitFor(() => stream.snapshots.isNotEmpty);
+
+    expect(stream.errors, [isA<RealtimeSubscribeException>()]);
     expect(stream.isDone(), isFalse);
   });
 }
