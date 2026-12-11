@@ -329,7 +329,7 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
             unawaited(_fetchSnapshot());
           }
           // ignore: invalid_use_of_internal_member
-          if (channel.isErrored) {
+          if (channel.isErrored && !channel.isJoinRejected) {
             clientLogger.fine(
               'stream channel for table: $_table rejoins after '
               '${change.status.name}',
