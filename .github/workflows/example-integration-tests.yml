@@ -18,7 +18,11 @@ permissions:
   actions: read
 
 env:
-  SUPABASE_CLI_VERSION: 2.109.1
+  SUPABASE_CLI_VERSION: 3.5.0
+  CLOUDFLARED_VERSION: 2026.9.0
+  # The SHA-256 of that version's cloudflared-linux-amd64, as listed in its
+  # release notes. Update the two together.
+  CLOUDFLARED_SHA256: 53b7a7a5420d188758d24341294acb0d1bca54296548ac05e38811a694ac6134
 
 jobs:
   backend:
@@ -32,47 +36,175 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       TARGET_IDS: linux web android macos ios windows
     steps:
+      # The stack keeps the CLI default ports (54320 to 54329) because the
+      # example READMEs document them, but they sit in Linux's ephemeral port
+      # range. Reserve them before anything opens a connection, so no outgoing
+      # connection can be assigned one as its local port and block the bind.
+      - name: Reserve the Supabase ports
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+
       - name: Checkout repository
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Supabase CLI
-        uses: supabase/setup-cli@3c2f5e2ae34c34e428e8e206e2c4d21fa2d20fbf # v2.1.1
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
           version: ${{ env.SUPABASE_CLI_VERSION }}
 
+      # The tunnel below makes the stack public, so it must not accept the
+      # well-known keys every local stack starts with. The CLI reads these
+      # overrides in every later step, and the masks keep the secrets out of
+      # the public log, where `supabase start` prints them.
+      - name: Generate the credentials for this run
+        run: |
+          set -euo pipefail
+          jwt_secret=$(openssl rand -hex 32)
+          secret_key="sb_secret_$(openssl rand -hex 16)"
+          echo "::add-mask::$jwt_secret"
+          echo "::add-mask::$secret_key"
+          # Without a signing key of its own the stack trusts the CLI's
+          # published default one, which anyone can sign a service_role
+          # token with.
+          signing_keys="$RUNNER_TEMP/signing_keys.json"
+          supabase gen signing-key --algorithm ES256 --workdir examples \
+            | jq -s . > "$signing_keys"
+          {
+            echo "SUPABASE_AUTH_JWT_SECRET=$jwt_secret"
+            echo "SUPABASE_AUTH_SECRET_KEY=$secret_key"
+            echo "SUPABASE_AUTH_PUBLISHABLE_KEY=sb_publishable_$(openssl rand -hex 16)"
+            echo "SUPABASE_AUTH_SIGNING_KEYS_PATH=$signing_keys"
+            # Its access keys are fixed defaults that the config cannot
+            # change, and no example uses it.
+            echo "SUPABASE_STORAGE_S3_PROTOCOL_ENABLED=false"
+            # Studio brings pg-meta, which runs any SQL sent to /pg/ without
+            # a key, so keep both off even if the config turns them on.
+            echo "SUPABASE_STUDIO_ENABLED=false"
+            echo "SUPABASE_ANALYTICS_ENABLED=false"
+          } >> "$GITHUB_ENV"
+
       - name: Start Supabase
-        run: supabase start --workdir examples
+        run: |
+          set -euo pipefail
+          supabase start --workdir examples
+
+          # An override the CLI stops reading would quietly bring the default
+          # keys back.
+          status=$(supabase status -o json --workdir examples)
+          echo "::add-mask::$(jq -r .SERVICE_ROLE_KEY <<< "$status")"
+          jq -e --arg jwt_secret "$SUPABASE_AUTH_JWT_SECRET" \
+            --arg secret_key "$SUPABASE_AUTH_SECRET_KEY" \
+            --arg publishable_key "$SUPABASE_AUTH_PUBLISHABLE_KEY" \
+            '.JWT_SECRET == $jwt_secret and .SECRET_KEY == $secret_key
+              and .PUBLISHABLE_KEY == $publishable_key' \
+            <<< "$status" > /dev/null \
+            || { echo "::error::Supabase ignored the generated keys."; exit 1; }
+          kid=$(jq -r '.[0].kid' "$SUPABASE_AUTH_SIGNING_KEYS_PATH")
+          jwks_url="$(jq -r .API_URL <<< "$status")/auth/v1/.well-known/jwks.json"
+          curl -fsS "$jwks_url" \
+            | jq -e --arg kid "$kid" '[.keys[].kid] == [$kid]' > /dev/null \
+            || { echo "::error::Supabase ignored the generated signing key."; exit 1; }
 
       - name: Install cloudflared
         run: |
-          sudo curl -fsSL \
-            https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 \
-            -o /usr/local/bin/cloudflared
-          sudo chmod +x /usr/local/bin/cloudflared
+          set -euo pipefail
+          # Pinned: this suite only runs on release pull requests, which is the
+          # worst place to discover that a new cloudflared behaves differently.
+          curl -fsSL \
+            "https://github.com/cloudflare/cloudflared/releases/download/$CLOUDFLARED_VERSION/cloudflared-linux-amd64" \
+            -o "$RUNNER_TEMP/cloudflared"
+          echo "$CLOUDFLARED_SHA256  $RUNNER_TEMP/cloudflared" | sha256sum --check --strict
+          sudo install -m 755 "$RUNNER_TEMP/cloudflared" /usr/local/bin/cloudflared
 
       - name: Expose Supabase through a tunnel
         id: tunnel
+        env:
+          # Fixed so the metrics server below has a known address; cloudflared
+          # otherwise picks a free port on loopback.
+          METRICS_ADDRESS: 127.0.0.1:20241
         run: |
           set -euo pipefail
-          supabase status -o env --workdir examples > sb.env
-          api_url=$(grep '^API_URL=' sb.env | cut -d= -f2- | tr -d '"')
-          key=$(grep '^PUBLISHABLE_KEY=' sb.env | cut -d= -f2- | tr -d '"')
-          if [ -z "$key" ]; then
-            key=$(grep '^ANON_KEY=' sb.env | cut -d= -f2- | tr -d '"')
-          fi
+          api_url=$(supabase status -o json --workdir examples | jq -r .API_URL)
+          key=$SUPABASE_AUTH_PUBLISHABLE_KEY
 
-          cloudflared tunnel --no-autoupdate --url "$api_url" > cloudflared.log 2>&1 &
-          public_url=""
-          for _ in $(seq 1 30); do
-            public_url=$(grep -Eo 'https://[a-zA-Z0-9.-]+\.trycloudflare\.com' cloudflared.log | head -n1 || true)
-            [ -n "$public_url" ] && break
-            sleep 2
-          done
-          if [ -z "$public_url" ]; then
-            echo "Failed to open a cloudflared tunnel." >&2
+          # Ask cloudflared for the hostname it was assigned instead of reading
+          # it back out of its log: /ready turns 200 once a connection to the
+          # edge is up, and /quicktunnel then answers {"hostname": "..."}.
+          open_tunnel() {
+            cloudflared tunnel --no-autoupdate --url "$api_url" \
+              --metrics "$METRICS_ADDRESS" > cloudflared.log 2>&1 &
+            tunnel_process=$!
+            public_hostname=""
+            for _ in $(seq 1 60); do
+              if ! kill -0 "$tunnel_process" 2>/dev/null; then
+                return 1
+              fi
+              # No -S: a 503 here is the normal answer while it connects.
+              if curl -fs -o /dev/null "http://$METRICS_ADDRESS/ready"; then
+                public_hostname=$(curl -fsS "http://$METRICS_ADDRESS/quicktunnel" \
+                  | jq -r '.hostname // empty' || true)
+                if [ -n "$public_hostname" ]; then
+                  return 0
+                fi
+              fi
+              sleep 2
+            done
+            return 1
+          }
+
+          # trycloudflare.com rate limits quick tunnels with a 429, which
+          # clears after a while, so back off and ask again.
+          attempts=5
+          for attempt in $(seq 1 "$attempts"); do
+            if open_tunnel; then
+              break
+            fi
+            kill "$tunnel_process" 2>/dev/null || true
+            wait "$tunnel_process" 2>/dev/null || true
+            echo "Attempt $attempt of $attempts to open a cloudflared tunnel failed." >&2
             cat cloudflared.log >&2
+            if [ "$attempt" -lt "$attempts" ]; then
+              sleep $((15 * 2 ** (attempt - 1)))
+            fi
+          done
+          if [ -z "$public_hostname" ]; then
+            echo "Failed to open a cloudflared tunnel." >&2
             exit 1
           fi
+          public_url="https://$public_hostname"
+
+          # The hostname is published a few seconds after the tunnel is up. A
+          # lookup before that caches NXDOMAIN for the zone's 60 second
+          # negative TTL, so ask Cloudflare's nameserver directly until it
+          # knows the name, before anything resolves it through a cache.
+          nameserver=$(dig +short NS trycloudflare.com | head -n 1)
+          for _ in $(seq 1 60); do
+            if dig +short "@$nameserver" "$public_hostname" A \
+              | grep -E '^[0-9]+(\.[0-9]+){3}$' > /dev/null; then
+              break
+            fi
+            sleep 2
+          done
+
+          # The tunnel answering is not the same as it reaching Supabase, and a
+          # url that resolves but serves something else turns into six confusing
+          # test failures three quarters of an hour from now.
+          status=""
+          for _ in $(seq 1 45); do
+            status=$(curl -sS -o /dev/null -w '%{http_code}' \
+              -H "apikey: $key" "$public_url/rest/v1/" || true)
+            case "$status" in
+              2??) break ;;
+            esac
+            sleep 2
+          done
+          case "$status" in
+            2??) ;;
+            *)
+              echo "The tunnel at $public_url answered $status rather than serving Supabase." >&2
+              cat cloudflared.log >&2
+              exit 1
+              ;;
+          esac
           echo "Supabase is reachable at $public_url"
 
           mkdir -p endpoint
@@ -80,31 +212,58 @@ jobs:
             > endpoint/endpoint.json
 
       - name: Publish Supabase endpoint
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: supabase-endpoint
+          name: supabase-endpoint-${{ github.run_attempt }}
           path: endpoint/endpoint.json
           retention-days: 1
 
       - name: Wait for the test jobs to finish
         run: |
           set -euo pipefail
+          # Only the test jobs this attempt runs: a rerun of the failed jobs
+          # must neither count nor wait for the ones an earlier attempt ran.
+          jobs_url="repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs"
           deadline=$(( $(date +%s) + 2700 ))
-          while [ "$(date +%s)" -lt "$deadline" ]; do
-            names=$(gh api \
-              "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts" \
-              --paginate -q '.artifacts[].name')
-            missing=""
+          while :; do
+            jobs=$(gh api "$jobs_url" --paginate \
+              -q '.jobs[] | select(.run_attempt == ${{ github.run_attempt }}) | "\(.name) \(.status) \(.conclusion)"')
+            pending=""
+            failed=""
             for id in $TARGET_IDS; do
-              echo "$names" | grep -qx "done-$id" || missing="$missing $id"
+              line=$(echo "$jobs" | awk -v id="$id" '$1 == id')
+              if [ -z "$line" ]; then
+                # The first attempt runs every test job, so one that is not
+                # listed yet is still to come.
+                if [ "${{ github.run_attempt }}" = 1 ]; then
+                  pending="$pending $id"
+                fi
+                continue
+              fi
+              read -r _ status conclusion <<< "$line"
+              if [ "$status" != completed ]; then
+                pending="$pending $id"
+              elif [ "$conclusion" != success ]; then
+                failed="$failed $id"
+              fi
             done
-            if [ -z "$missing" ]; then
-              echo "All test jobs reported done."
+            if [ -z "$pending" ]; then
               break
             fi
-            echo "Still waiting for:$missing"
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              echo "::error::Timed out waiting for:$pending"
+              exit 1
+            fi
+            echo "Still waiting for:$pending"
             sleep 15
           done
+          # Failing with the tests makes "Re-run failed jobs" start a new
+          # backend for them, which they cannot run without.
+          if [ -n "$failed" ]; then
+            echo "::error::Test jobs failed:$failed"
+            exit 1
+          fi
+          echo "All test jobs passed."
 
       - name: Stop Supabase
         if: always()
@@ -131,7 +290,13 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The Windows runners have no `unzip`, which flutter-action needs when
+      # its cache misses. The action says why, and when to remove this.
+      - name: Provide unzip on Windows
+        if: ${{ runner.os == 'Windows' }}
+        uses: ./.github/actions/unzip-stand-in
 
       - name: Setup Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
@@ -174,8 +339,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for _ in $(seq 1 90); do
-            if gh run download "${{ github.run_id }}" -n supabase-endpoint -D endpoint; then
+          for _ in $(seq 1 120); do
+            if gh run download "${{ github.run_id }}" -n "supabase-endpoint-${{ github.run_attempt }}" -D endpoint; then
               break
             fi
             echo "Waiting for the Supabase endpoint..."
@@ -234,7 +399,7 @@ jobs:
 
       - name: Run integration tests (Android emulator)
         if: matrix.target == 'android'
-        uses: reactivecircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc # v2.38.0
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
           arch: x86_64
@@ -247,18 +412,3 @@ jobs:
         run: |
           xcrun simctl spawn "$IOS_DEVICE" log show --last 20m --style compact \
             --predicate 'processImagePath ENDSWITH "Runner"' | tail -n 300
-
-      - name: Signal completion
-        if: always()
-        shell: bash
-        run: |
-          mkdir -p done
-          echo done > "done/${{ matrix.id }}"
-
-      - name: Upload completion marker
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: done-${{ matrix.id }}
-          path: done/${{ matrix.id }}
-          retention-days: 1

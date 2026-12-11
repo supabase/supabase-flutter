@@ -1,0 +1,59 @@
+# subosito/flutter-action unpacks the Flutter SDK with `unzip` whenever its
+# cache misses, which is after every Flutter release. The Windows runner image
+# has had no `unzip` since version 20261207: it came with Git for Windows,
+# which stopped shipping it in 2.56.1(2).
+#
+# This action puts a stand-in on the PATH of the steps after it. The stand-in
+# unpacks with the tar.exe of Windows, which reads zip archives. It takes the
+# form flutter-action uses: unzip -q -o <archive> -d <directory>.
+#
+# Remove this action, and the steps that use it, once one of these is fixed:
+# https://github.com/actions/runner-images/issues/15504
+# https://github.com/subosito/flutter-action/issues/408
+name: Unzip stand-in
+description: Puts a stand-in for unzip on the PATH of a Windows runner that has none.
+
+runs:
+  using: composite
+  steps:
+    - name: Add a stand-in for unzip
+      shell: bash
+      run: |
+        set -euo pipefail
+
+        if command -v unzip > /dev/null; then
+          echo "This runner has unzip: $(command -v unzip)"
+          exit 0
+        fi
+
+        directory="$RUNNER_TEMP/unzip-stand-in"
+        mkdir -p "$directory"
+        cat > "$directory/unzip" << 'STAND_IN'
+        #!/usr/bin/env bash
+        set -euo pipefail
+
+        archive=
+        target=.
+        while [ $# -gt 0 ]; do
+          case "$1" in
+            -d)
+              target="$2"
+              shift
+              ;;
+            # tar.exe prints nothing and overwrites, which is what these ask for.
+            -q | -o) ;;
+            -*)
+              echo "The unzip stand-in does not know the option $1" >&2
+              exit 2
+              ;;
+            *) archive="$1" ;;
+          esac
+          shift
+        done
+
+        exec "$(cygpath --sysdir)/tar.exe" -xf "$archive" -C "$target"
+        STAND_IN
+        chmod +x "$directory/unzip"
+
+        cygpath --windows "$directory" >> "$GITHUB_PATH"
+        echo "Added a stand-in for unzip that unpacks with tar.exe"
