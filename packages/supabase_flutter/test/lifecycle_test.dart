@@ -74,6 +74,7 @@ void main() {
 
   const supabaseUrl = 'http://localhost:54321';
   const supabaseKey = '';
+  const reconnectDelay = Duration(minutes: 1);
 
   late List<Completer<void>> readyCompleters;
   late List<FakeWebSocketChannel> sockets;
@@ -115,7 +116,7 @@ void main() {
       publishableKey: supabaseKey,
       authOptions: FlutterAuthClientOptions(asyncStorage: MockAsyncStorage()),
       realtimeOptions: RealtimeClientOptions(
-        reconnectAfter: (_) => const Duration(minutes: 1),
+        reconnectAfter: (_) => reconnectDelay,
         transport: (url, headers) {
           final completer = Completer<void>();
           readyCompleters.add(completer);
@@ -468,7 +469,45 @@ void main() {
       expect(realtime.connectionState, SocketState.open);
       expect(readyCompleters, hasLength(2));
     });
+
+    test(
+      'pausing cancels the reconnect of a socket the server closed',
+      () async {
+        final realtime = Supabase.instance.client.realtime;
+        realtime.channel('test');
+        final reconnectTimers = <Timer>[];
+        await runZoned(
+          () async {
+            await connectAndReady(realtime);
+            await sockets.single.closeFromServer();
+            await pumpEventQueue();
+          },
+          zoneSpecification: ZoneSpecification(
+            createTimer: (self, parent, zone, duration, callback) {
+              final timer = parent.createTimer(zone, duration, callback);
+              if (duration == reconnectDelay) reconnectTimers.add(timer);
+              return timer;
+            },
+          ),
+        );
+        expect(realtime.connectionState, SocketState.closed);
+        expect(reconnectTimers.where((timer) => timer.isActive), hasLength(1));
+
+        pause();
+        await pumpEventQueue();
+
+        expect(reconnectTimers.where((timer) => timer.isActive), isEmpty);
+        expect(realtime.connectionState, SocketState.disconnected);
+
+        resume();
+        await settleLifecycle();
+
+        expect(realtime.connectionState, SocketState.open);
+        expect(readyCompleters, hasLength(2));
+      },
+    );
   });
+
   group('RealtimeLifecycleOptions.disconnectAfterPause', () {
     const delay = Duration(milliseconds: 100);
 

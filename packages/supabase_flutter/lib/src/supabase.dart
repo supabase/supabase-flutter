@@ -675,10 +675,13 @@ class Supabase {
     } else {
       if (!_realtimeLifecycleOptions.managed) return;
 
-      // paused or detached — disconnect the WebSocket if it is active.
-      // These states are not triggered on web
-      if (realtime.isConnected ||
-          realtime.connectionState == SocketState.connecting) {
+      // Paused or detached, states that are not triggered on web. A dropped
+      // socket is disconnected too, so that its armed backoff does not
+      // reconnect it in the background.
+      if (realtime.connectionState
+          case SocketState.open ||
+              SocketState.connecting ||
+              SocketState.closed) {
         await _disconnectRealtime(realtime);
       }
     }
