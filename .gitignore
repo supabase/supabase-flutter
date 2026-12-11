@@ -82,4 +82,4 @@ packages/**/pubspec.lock
 /packages/*/coverage
 
 # The npm packages of the spec test tooling, see tool/spec-tests/README.md
-/tool/spec-tests/node_modules/
+/tool/spec-tests/test-generator/node_modules/

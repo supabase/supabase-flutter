@@ -1,0 +1,19 @@
+name: spec_test_reader
+description: Reads the spec tests in the Dart test files of this repository, for the spec test sync of supabase/sdk. Never published.
+publish_to: none
+
+# A package of its own, outside the workspace of the repository. It pins the
+# analyzer package in its own pubspec.lock, so the version here says nothing
+# about the packages that are published, and theirs say nothing about this one.
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  # The reader uses the syntax tree of the analyzer, which changes between
+  # major versions. It is tested with 13 and 14.
+  analyzer: '>=13.3.0 <15.0.0'
+
+dev_dependencies:
+  supabase_lints:
+    path: ../../../packages/supabase_lints
+  test: ^1.25.0

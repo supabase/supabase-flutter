@@ -1,0 +1,45 @@
+name: Spec test tooling
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  reader:
+    name: Dart reader of the spec tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    # The reader is a package of its own, outside the workspace, so the jobs
+    # of the packages do not cover it.
+    defaults:
+      run:
+        working-directory: tool/spec-tests/dart-analyzer
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Dart
+        uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+
+      - name: Resolve dependencies
+        run: dart pub get --enforce-lockfile
+
+      - name: Run formatter
+        run: dart format bin lib test -l 80 --set-exit-if-changed
+
+      - name: Run analyzer
+        run: dart analyze --fatal-infos .
+
+      - name: Run tests
+        run: dart test
