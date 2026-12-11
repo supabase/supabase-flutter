@@ -33,6 +33,8 @@ class FakeWebSocketChannel extends Fake implements WebSocketChannel {
 
   @override
   String? get closeReason => fakeSink.closeReason;
+
+  Future<void> closeFromServer() => _streamController.close();
 }
 
 class FakeWebSocketSink extends Fake implements WebSocketSink {
@@ -74,7 +76,10 @@ void main() {
   const supabaseUrl = '';
   const supabaseKey = '';
 
+  const firstReconnectDelay = Duration(seconds: 1);
+
   late List<Completer<void>> readyCompleters;
+  late List<FakeWebSocketChannel> sockets;
 
   /// Walks the binding back to [AppLifecycleState.resumed] through valid
   /// transitions, since [AppLifecycleListener] asserts on them and the state
@@ -107,6 +112,7 @@ void main() {
     mockAppLink();
     resetLifecycleToResumed();
     readyCompleters = [];
+    sockets = [];
     await Supabase.initialize(
       url: supabaseUrl,
       publishableKey: supabaseKey,
@@ -119,7 +125,9 @@ void main() {
         transport: (url, headers) {
           final completer = Completer<void>();
           readyCompleters.add(completer);
-          return FakeWebSocketChannel(readyCompleter: completer);
+          final socket = FakeWebSocketChannel(readyCompleter: completer);
+          sockets.add(socket);
+          return socket;
         },
       ),
       realtimeLifecycleOptions: realtimeLifecycleOptions,
@@ -298,7 +306,45 @@ void main() {
       expect(realtime.connState, SocketStates.disconnected);
       expect(realtime.conn, isNull);
     });
+
+    test(
+      'pausing cancels the reconnect of a socket the server closed',
+      () async {
+        final realtime = Supabase.instance.client.realtime;
+        realtime.channel('test');
+        final reconnectTimers = <Timer>[];
+        await runZoned(
+          () async {
+            await connectAndReady(realtime);
+            await sockets.single.closeFromServer();
+            await pumpEventQueue();
+          },
+          zoneSpecification: ZoneSpecification(
+            createTimer: (self, parent, zone, duration, callback) {
+              final timer = parent.createTimer(zone, duration, callback);
+              if (duration == firstReconnectDelay) reconnectTimers.add(timer);
+              return timer;
+            },
+          ),
+        );
+        expect(realtime.connState, SocketStates.closed);
+        expect(reconnectTimers.where((timer) => timer.isActive), hasLength(1));
+
+        pause();
+        await pumpEventQueue();
+
+        expect(reconnectTimers.where((timer) => timer.isActive), isEmpty);
+        expect(realtime.conn, isNull);
+
+        resume();
+        await settleLifecycle();
+
+        expect(realtime.connState, SocketStates.open);
+        expect(readyCompleters, hasLength(2));
+      },
+    );
   });
+
   group('RealtimeLifecycleOptions.disconnectAfterPause', () {
     const delay = Duration(milliseconds: 100);
 
