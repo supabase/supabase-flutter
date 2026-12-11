@@ -470,8 +470,9 @@ void main() {
       expect(readyCompleters, hasLength(2));
     });
   });
+
   group('Lifecycle realtime reconnection with a short backoff', () {
-    const reconnectDelay = Duration(milliseconds: 100);
+    const reconnectDelay = Duration(milliseconds: 500);
 
     setUp(
       () => initializeSupabase(
