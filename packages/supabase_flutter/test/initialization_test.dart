@@ -41,6 +41,22 @@ void main() {
           completes,
         );
       });
+
+      test('appends clientInfoParameters to the value of the SDK', () async {
+        await Supabase.initialize(
+          url: supabaseUrl,
+          publishableKey: supabaseKey,
+          clientInfoParameters: {'via': 'example-lib/1.2.0'},
+        );
+
+        expect(
+          Supabase.instance.client.headers['X-Client-Info'],
+          allOf(
+            startsWith('supabase-flutter/'),
+            endsWith('; via=example-lib/1.2.0'),
+          ),
+        );
+      });
     });
 
     group('API key', () {

@@ -3261,7 +3261,7 @@ features:
     no_public_symbols: true
   client.observability.client_info:
     status: implemented
-    note: "Every client sends the header on its own; no API configures it beyond overriding X-Client-Info through the global headers."
+    note: "Libraries supply their parameters through the clientInfoParameters argument of the SupabaseClient constructor and Supabase.initialize."
     no_public_symbols: true
   client.observability.trace_origination:
     status: implemented
