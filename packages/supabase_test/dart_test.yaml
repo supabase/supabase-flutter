@@ -1,0 +1,3 @@
+tags:
+  # The tag `specTest` gives every test. See lib/src/repo_only/spec_test.dart.
+  spec: {}
