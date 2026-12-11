@@ -1,0 +1,5 @@
+# Code that only the test suites of this repository use. It imports `package:test`, which is a
+# dev dependency of this package, so it must not be published.
+lib/spec_test.dart
+lib/src/repo_only/
+test/spec_test_test.dart

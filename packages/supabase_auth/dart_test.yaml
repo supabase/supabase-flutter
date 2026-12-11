@@ -2,3 +2,6 @@ tags:
   # Tests that use the local Supabase stack. CI runs them one file at a time
   # after the other tests, which run concurrently.
   integration: {}
+  # Tests of the scenarios in the capability specs of supabase/sdk. See
+  # tool/spec-tests/README.md.
+  spec: {}
