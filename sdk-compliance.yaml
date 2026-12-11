@@ -2440,17 +2440,6 @@ features:
     status: implemented
     symbols:
       - IcebergRestCatalog.dropNamespace
-  storage.analytics.update_namespace_properties:
-    status: implemented
-    symbols:
-      - IcebergRestCatalog.updateNamespaceProperties
-    supporting_symbols:
-      - UpdateNamespacePropertiesResult
-      - UpdateNamespacePropertiesResult.UpdateNamespacePropertiesResult
-      - UpdateNamespacePropertiesResult.fromJson
-      - UpdateNamespacePropertiesResult.missing
-      - UpdateNamespacePropertiesResult.removed
-      - UpdateNamespacePropertiesResult.updated
   storage.analytics.create_table:
     status: implemented
     symbols:
@@ -2615,21 +2604,6 @@ features:
     status: implemented
     symbols:
       - IcebergRestCatalog.dropTable
-  storage.analytics.rename_table:
-    status: implemented
-    symbols:
-      - IcebergRestCatalog.renameTable
-  storage.analytics.register_table:
-    status: implemented
-    symbols:
-      - IcebergRestCatalog.registerTable
-    supporting_symbols:
-      - RegisterTableRequest
-      - RegisterTableRequest.RegisterTableRequest
-      - RegisterTableRequest.metadataLocation
-      - RegisterTableRequest.name
-      - RegisterTableRequest.overwrite
-      - RegisterTableRequest.toJson
   storage.analytics.load_namespace_metadata:
     status: implemented
     symbols:
