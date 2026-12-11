@@ -105,6 +105,7 @@ void main() {
   Future<void> initializeSupabase({
     RealtimeLifecycleOptions realtimeLifecycleOptions =
         const RealtimeLifecycleOptions(),
+    Duration reconnectDelay = const Duration(minutes: 1),
   }) async {
     mockAppLink();
     resetLifecycleToResumed();
@@ -115,7 +116,7 @@ void main() {
       publishableKey: supabaseKey,
       authOptions: FlutterAuthClientOptions(asyncStorage: MockAsyncStorage()),
       realtimeOptions: RealtimeClientOptions(
-        reconnectAfter: (_) => const Duration(minutes: 1),
+        reconnectAfter: (_) => reconnectDelay,
         transport: (url, headers) {
           final completer = Completer<void>();
           readyCompleters.add(completer);
@@ -469,6 +470,44 @@ void main() {
       expect(readyCompleters, hasLength(2));
     });
   });
+  group('Lifecycle realtime reconnection with a short backoff', () {
+    const reconnectDelay = Duration(milliseconds: 100);
+
+    setUp(
+      () => initializeSupabase(
+        realtimeLifecycleOptions: const RealtimeLifecycleOptions(
+          disconnectAfterPause: Duration.zero,
+        ),
+        reconnectDelay: reconnectDelay,
+      ),
+    );
+
+    test(
+      'pausing cancels the reconnect of a socket the server closed',
+      () async {
+        final realtime = Supabase.instance.client.realtime;
+        realtime.channel('test');
+        await connectAndReady(realtime);
+        await sockets.single.closeFromServer();
+        await pumpEventQueue();
+        expect(realtime.connectionState, SocketState.closed);
+
+        pause();
+        await Future<void>.delayed(reconnectDelay * 2);
+        await settleLifecycle();
+
+        expect(readyCompleters, hasLength(1));
+        expect(realtime.connectionState, SocketState.disconnected);
+
+        resume();
+        await settleLifecycle();
+
+        expect(realtime.connectionState, SocketState.open);
+        expect(readyCompleters, hasLength(2));
+      },
+    );
+  });
+
   group('RealtimeLifecycleOptions.disconnectAfterPause', () {
     const delay = Duration(milliseconds: 100);
 
