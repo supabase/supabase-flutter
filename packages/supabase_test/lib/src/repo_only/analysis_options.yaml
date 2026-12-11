@@ -1,0 +1,7 @@
+# The files in this folder are not published, see .pubignore. So they may import a dev
+# dependency of this package, such as `test`. This is the one lint that says otherwise.
+include: package:supabase_lints/analysis_options.yaml
+
+linter:
+  rules:
+    depend_on_referenced_packages: false
