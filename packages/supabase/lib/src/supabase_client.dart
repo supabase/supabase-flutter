@@ -581,8 +581,7 @@ class SupabaseClient {
           RealtimeConstants.defaultHeartbeatInterval,
       reconnectAfter: options.reconnectAfter,
       customAccessToken: () async =>
-          await _getAccessToken() ??
-          _headers.header(HttpHeader.authorization)?.split(' ').last,
+          await _getAccessToken() ?? _authorizationHeaderToken,
       transport: options.transport,
       disconnectOnEmptyChannelsAfter: options.disconnectOnEmptyChannelsAfter,
       encode: options.encode,
@@ -651,9 +650,16 @@ class SupabaseClient {
     );
   }
 
+  /// The bearer token of an `Authorization` header the app set, which realtime
+  /// uses instead of the API key while there is no session.
+  String? get _authorizationHeaderToken =>
+      _headers.header(HttpHeader.authorization)?.split(' ').last;
+
   Future<void> _handleTokenChanged(AuthChangeEvent event, String? token) {
     return realtime.setAccessToken(
-      event == AuthChangeEvent.signedOut ? _supabaseKey : token,
+      event == AuthChangeEvent.signedOut
+          ? _authorizationHeaderToken ?? _supabaseKey
+          : token,
     );
   }
 }
