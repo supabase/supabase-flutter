@@ -105,21 +105,27 @@ class AuthMFARecoveryCodesApi {
   /// [ErrorCode.mfaRecoveryCodesLocked]. When recovery code verification is
   /// disabled on the server the code is
   /// [ErrorCode.mfaRecoveryCodesVerifyDisabled].
+  ///
+  /// Throws an [AuthSessionMissingException] and stores nothing when the user
+  /// signed out, or another session replaced theirs, before the response
+  /// arrived.
   Future<Session> verify(String code) async {
+    final sentFor = await _client._userSession();
     final response = await _fetch.requestWithResponse(
       '${_client._url}/factors/recovery-codes/verify',
       HttpMethod.post,
       options: AuthRequestOptions(
         headers: _client._headers,
         body: {'code': code},
-        jwt: await _client._userAccessToken(),
+        jwt: sentFor.accessToken,
       ),
     );
 
-    final session = _client._sessionFromResponse(response);
-    _client._saveSession(session);
-    _client.notifyAllSubscribers(AuthChangeEvent.mfaChallengeVerified);
-    return session;
+    return _client._saveSessionIssuedFor(
+      sentFor,
+      _client._sessionFromResponse(response),
+      AuthChangeEvent.mfaChallengeVerified,
+    );
   }
 
   /// Replaces the user's recovery codes with a brand new set.

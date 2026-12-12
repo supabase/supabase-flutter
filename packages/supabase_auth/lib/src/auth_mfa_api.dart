@@ -104,12 +104,16 @@ class AuthMFAApi {
   /// their authenticator app.
   ///
   /// Returns the upgraded `aal2` session, which also becomes the current one.
+  ///
+  /// Throws an [AuthSessionMissingException] and stores nothing when the user
+  /// signed out, or another session replaced theirs, before the response
+  /// arrived.
   Future<Session> verify({
     required String factorId,
     required String challengeId,
     required String code,
   }) async {
-    final accessToken = await _client._userAccessToken();
+    final sentFor = await _client._userSession();
 
     final response = await _fetch.requestWithResponse(
       '${_factorUrl(factorId)}/verify',
@@ -120,14 +124,15 @@ class AuthMFAApi {
           'challenge_id': challengeId,
           'code': code,
         },
-        jwt: accessToken,
+        jwt: sentFor.accessToken,
       ),
     );
 
-    final session = _client._sessionFromResponse(response);
-    _client._saveSession(session);
-    _client.notifyAllSubscribers(AuthChangeEvent.mfaChallengeVerified);
-    return session;
+    return _client._saveSessionIssuedFor(
+      sentFor,
+      _client._sessionFromResponse(response),
+      AuthChangeEvent.mfaChallengeVerified,
+    );
   }
 
   /// Prepares a challenge used to verify that a user has access to a MFA
