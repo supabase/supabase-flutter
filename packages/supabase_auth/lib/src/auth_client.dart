@@ -571,16 +571,31 @@ class AuthClient {
     }
   }
 
-  /// Returns the access token of the session [getSession] resolves to, for a
-  /// request made on behalf of the signed in user.
+  /// Returns the session [getSession] resolves to, for a request made on
+  /// behalf of the signed in user.
   ///
   /// Throws an [AuthSessionMissingException] when nobody is signed in.
-  Future<String> _userAccessToken() async {
+  Future<Session> _userSession() async {
     final session = await getSession();
     if (session == null) {
       throw AuthSessionMissingException();
     }
-    return session.accessToken;
+    return session;
+  }
+
+  Future<String> _userAccessToken() async => (await _userSession()).accessToken;
+
+  Session _saveSessionIssuedFor(
+    Session sentFor,
+    Session issued,
+    AuthChangeEvent event,
+  ) {
+    if (!_isSameServerSession(sentFor, currentSession)) {
+      throw AuthSessionMissingException();
+    }
+    _saveSession(issued);
+    notifyAllSubscribers(event);
+    return issued;
   }
 
   /// Creates a new anonymous user.
@@ -2153,6 +2168,10 @@ class AuthClient {
   ///
   /// [captchaToken] is the verification token received when the user
   /// completes the captcha on the app.
+  ///
+  /// Throws an [AuthSessionMissingException] and stores nothing when the user
+  /// signed out, or another session replaced theirs, before the response
+  /// arrived.
   Future<Session> linkIdentityWithIdToken({
     required OAuthProvider provider,
     required String idToken,
@@ -2160,12 +2179,13 @@ class AuthClient {
     String? nonce,
     String? captchaToken,
   }) async {
+    final sentFor = await _userSession();
     final response = await _fetch.requestWithResponse(
       '$_url/token',
       HttpMethod.post,
       options: AuthRequestOptions(
         headers: _headers,
-        jwt: await _userAccessToken(),
+        jwt: sentFor.accessToken,
         body: {
           'provider': provider.name,
           'id_token': idToken,
@@ -2178,10 +2198,11 @@ class AuthClient {
       ),
     );
 
-    final session = _sessionFromResponse(response);
-    _saveSession(session);
-    notifyAllSubscribers(AuthChangeEvent.userUpdated);
-    return session;
+    return _saveSessionIssuedFor(
+      sentFor,
+      _sessionFromResponse(response),
+      AuthChangeEvent.userUpdated,
+    );
   }
 
   /// Returns the URL to link the user's identity with an OAuth provider.
