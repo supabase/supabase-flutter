@@ -149,10 +149,10 @@ packages:
     dependency: transitive
     description:
       name: build_web_compilers
-      sha256: "0c41652721f5ae373028e13e140806867b7cb73ee00df18d48cf6b5386cbe090"
+      sha256: f96edadeda5c87d08f1fa2f3c42894a873c376045c80ead61b52041a37a311f5
       url: "https://pub.dev"
     source: hosted
-    version: "4.8.12"
+    version: "4.10.0"
   built_collection:
     dependency: transitive
     description:
