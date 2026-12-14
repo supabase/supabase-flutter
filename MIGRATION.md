@@ -2840,8 +2840,8 @@ final names = page.objects.map((file) => file.key);
 ```
 
 `ListedFile.name` is the path within the bucket, including the prefix, where `FileObject.name` was
-relative to the folder. With `withDelimiter`, the file name without its folders is usually in
-`key`, which is `null` otherwise.
+relative to the folder. With `withDelimiter`, `key` usually holds the last path segment, the file
+name without its folders, and is `null` otherwise.
 
 Some things the old endpoint did have no direct replacement:
 
