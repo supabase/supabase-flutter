@@ -15,12 +15,13 @@ void main() {
   late AuthClient client;
   late Completer<void> releaseResponse;
   late List<AuthChangeEvent> events;
+  late Map<String, dynamic> sessionClaims;
 
   String accessToken(Map<String, dynamic> claims) => unsignedTestJwt({
     'exp': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600,
     'sub': testUserId,
     'role': 'authenticated',
-    'session_id': 'session-1',
+    ...sessionClaims,
     ...claims,
   });
 
@@ -37,13 +38,16 @@ void main() {
 
   setUp(() {
     releaseResponse = Completer<void>();
+    sessionClaims = {'session_id': 'session-1'};
     httpClient = MockSupabaseHttpClient()
       ..stub(null, method: HttpMethod.post, path: '/logout', statusCode: 204)
-      ..stub(
-        testSessionResponseJson(
-          accessToken: accessToken({'aal': 'aal1'}),
-          refreshToken: rotatedRefreshToken,
-          user: testUserJson(),
+      ..stubHandler(
+        (_) => jsonResponse(
+          testSessionResponseJson(
+            accessToken: accessToken({'aal': 'aal1'}),
+            refreshToken: rotatedRefreshToken,
+            user: testUserJson(),
+          ),
         ),
         method: HttpMethod.post,
         path: '/token',
@@ -80,35 +84,34 @@ void main() {
 
   tearDown(() => client.dispose());
 
-  final calls =
-      <String, (Future<Session> Function(AuthClient), AuthChangeEvent)>{
-        'mfa.verify': (
-          (client) => client.mfa.verify(
-            factorId: 'factor-id',
-            challengeId: 'challenge-id',
-            code: '123456',
-          ),
-          AuthChangeEvent.mfaChallengeVerified,
-        ),
-        'mfa.recoveryCodes.verify': (
-          (client) => client.mfa.recoveryCodes.verify('code'),
-          AuthChangeEvent.mfaChallengeVerified,
-        ),
-        'linkIdentityWithIdToken': (
-          (client) => client.linkIdentityWithIdToken(
-            provider: OAuthProvider.google,
-            idToken: 'id-token',
-          ),
-          AuthChangeEvent.userUpdated,
-        ),
-      };
+  final calls = {
+    'mfa.verify': (
+      () => client.mfa.verify(
+        factorId: 'factor-id',
+        challengeId: 'challenge-id',
+        code: '123456',
+      ),
+      AuthChangeEvent.mfaChallengeVerified,
+    ),
+    'mfa.recoveryCodes.verify': (
+      () => client.mfa.recoveryCodes.verify('code'),
+      AuthChangeEvent.mfaChallengeVerified,
+    ),
+    'linkIdentityWithIdToken': (
+      () => client.linkIdentityWithIdToken(
+        provider: OAuthProvider.google,
+        idToken: 'id-token',
+      ),
+      AuthChangeEvent.userUpdated,
+    ),
+  };
 
   for (final MapEntry(key: name, value: (call, event)) in calls.entries) {
     group(name, () {
       test('does not sign the user back in after a sign-out', () async {
         await signInTestUser(client, claims: {'session_id': 'session-1'});
         final pending = expectLater(
-          call(client),
+          call(),
           throwsA(isA<AuthSessionMissingException>()),
         );
         await pumpEventQueue();
@@ -126,7 +129,7 @@ void main() {
       test('leaves the session of a user who signed in meanwhile', () async {
         await signInTestUser(client, claims: {'session_id': 'session-1'});
         final pending = expectLater(
-          call(client),
+          call(),
           throwsA(isA<AuthSessionMissingException>()),
         );
         await pumpEventQueue();
@@ -149,7 +152,26 @@ void main() {
 
       test('stores the session over a refresh of the same session', () async {
         await signInTestUser(client, claims: {'session_id': 'session-1'});
-        final pending = call(client);
+        final pending = call();
+        await pumpEventQueue();
+
+        await client.refreshSession();
+        expect(client.currentSession?.refreshToken, rotatedRefreshToken);
+        events.clear();
+        releaseResponse.complete();
+        final session = await pending;
+        await pumpEventQueue();
+
+        expect(session.refreshToken, upgradedRefreshToken);
+        expect(client.currentSession?.refreshToken, upgradedRefreshToken);
+        expect(events, [event]);
+      });
+
+      test('stores the session over a refresh when no token has a '
+          'session_id', () async {
+        sessionClaims = {};
+        await signInTestUser(client);
+        final pending = call();
         await pumpEventQueue();
 
         await client.refreshSession();

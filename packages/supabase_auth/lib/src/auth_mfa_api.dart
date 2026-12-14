@@ -107,7 +107,7 @@ class AuthMFAApi {
   ///
   /// Throws an [AuthSessionMissingException] and stores nothing when the user
   /// signed out, or another session replaced theirs, before the response
-  /// arrived.
+  /// arrived. The server has still applied the request, so do not retry it.
   Future<Session> verify({
     required String factorId,
     required String challengeId,

@@ -55,13 +55,13 @@ bool _holdSameTokens(Session? a, Session? b) =>
     a.accessToken == b.accessToken &&
     a.refreshToken == b.refreshToken;
 
-/// Whether [current] is the server session [revoked] came from: it holds the
+/// Whether [current] is the server session [session] came from: it holds the
 /// same tokens, or the same `session_id` claim, which a refresh keeps and a
 /// new sign-in changes.
-bool _isSameServerSession(Session revoked, Session? current) {
+bool _isSameServerSession(Session session, Session? current) {
   if (current == null) return false;
-  if (_holdSameTokens(revoked, current)) return true;
-  final sessionId = _sessionIdOf(revoked);
+  if (_holdSameTokens(session, current)) return true;
+  final sessionId = _sessionIdOf(session);
   return sessionId != null && sessionId == _sessionIdOf(current);
 }
 
@@ -585,13 +585,30 @@ class AuthClient {
 
   Future<String> _userAccessToken() async => (await _userSession()).accessToken;
 
+  /// Whether the current session is [sentFor] or a refresh of it. Without a
+  /// `session_id` claim on either access token, a refresh can only be told
+  /// apart from a new sign-in by the user, so the same user counts as the
+  /// same session.
+  bool _isSessionIssuedForCurrent(Session sentFor) {
+    final current = currentSession;
+    if (_isSameServerSession(sentFor, current)) return true;
+    return current != null &&
+        _sessionIdOf(sentFor) == null &&
+        _sessionIdOf(current) == null &&
+        sentFor.user.id == current.user.id;
+  }
+
   Session _saveSessionIssuedFor(
     Session sentFor,
     Session issued,
     AuthChangeEvent event,
   ) {
-    if (!_isSameServerSession(sentFor, currentSession)) {
-      throw AuthSessionMissingException();
+    if (!_isSessionIssuedForCurrent(sentFor)) {
+      throw AuthSessionMissingException(
+        message:
+            'The request succeeded, but its session was not stored because '
+            'the signed in session changed while it was in flight',
+      );
     }
     _saveSession(issued);
     notifyAllSubscribers(event);
@@ -2171,7 +2188,7 @@ class AuthClient {
   ///
   /// Throws an [AuthSessionMissingException] and stores nothing when the user
   /// signed out, or another session replaced theirs, before the response
-  /// arrived.
+  /// arrived. The server has still applied the request, so do not retry it.
   Future<Session> linkIdentityWithIdToken({
     required OAuthProvider provider,
     required String idToken,
