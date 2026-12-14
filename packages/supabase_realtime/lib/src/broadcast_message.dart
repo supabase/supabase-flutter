@@ -109,8 +109,8 @@ final class BinaryBroadcastPayload extends BroadcastPayload {
 /// A broadcast event whose JSON payload is a [T], for
 /// [RealtimeChannel.onTypedBroadcast].
 ///
-/// Declare one per event and use it on both sides, so the event name and
-/// the payload shape cannot drift apart:
+/// Declare one per event and use it on both sides, so the sender and the
+/// listeners share one event name and payload shape:
 ///
 /// ```dart
 /// final cursorEvent = BroadcastEvent<Cursor>(
@@ -176,7 +176,7 @@ final class TypedBroadcastMessage<T> {
 
   @override
   bool operator ==(Object other) =>
-      other is TypedBroadcastMessage<T> &&
+      other is TypedBroadcastMessage &&
       other.event == event &&
       other.payload == payload &&
       other.id == id &&

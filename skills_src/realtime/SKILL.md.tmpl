@@ -191,7 +191,8 @@ cannot read a v3 broadcast unless the channel is created with
 in both places until the v2 apps are gone.
 
 To read the payload as a model, declare a `BroadcastEvent` once and use it
-on both sides, so the event name and the payload shape stay in sync:
+on both sides, so the sender and the listeners share one event name and
+payload shape:
 
 ```dart file
 import 'package:{{package}}/{{package}}.dart';

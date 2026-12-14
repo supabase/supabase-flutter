@@ -734,7 +734,8 @@ class RealtimeChannel {
   /// A message whose payload is not a JSON object, or that `fromJson` throws
   /// on, arrives as an error event and the stream keeps going, so one bad
   /// message from another client does not stop the listener. Pass `onError`
-  /// to [Stream.listen] to handle it.
+  /// to [Stream.listen] to handle it, since without one the error goes to the
+  /// uncaught error handler of the zone.
   ///
   /// ```dart
   /// final channel = supabase.channel('my_channel');
