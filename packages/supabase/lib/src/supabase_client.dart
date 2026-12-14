@@ -39,6 +39,15 @@ import 'trace_http_client.dart';
 ///
 /// Default headers can be overridden by specifying [headers].
 ///
+/// [clientInfoParameters] lets a library built on this SDK identify itself in
+/// the `X-Client-Info` header without replacing the value of the SDK, for
+/// example `{'via': 'example-lib/1.2.0'}`. Each entry is appended as
+/// `; key=value` in the order given, also to an `X-Client-Info` header set in
+/// [headers]. The constructor throws an [ArgumentError] for a key that holds
+/// anything but ASCII letters, digits, underscores or hyphens, a key the SDK
+/// uses itself, such as `platform` or `features`, a key the header already
+/// has, or an empty value.
+///
 /// Custom http client can be used by passing [httpClient] parameter. Without
 /// one the client creates its own transport, which on `dart:io` platforms
 /// keeps idle connections open for 60 seconds so that a request after a pause
@@ -119,6 +128,7 @@ class SupabaseClient {
         const TracePropagationOptions(),
     this.accessToken,
     Map<String, String>? headers,
+    Map<String, String> clientInfoParameters = const {},
     Client? httpClient,
     AsyncJsonCodec? jsonCodec,
     Duration? requestTimeout,
@@ -135,14 +145,18 @@ class SupabaseClient {
        _functionsOptions = functionsOptions,
        _postgrestOptions = postgrestOptions,
        _requestTimeout = requestTimeout,
+       _clientInfoParameters = Map.unmodifiable(clientInfoParameters),
        _headers = CaseInsensitiveMap.from(SupabaseConstants.defaultHeaders)
          ..addAll({...?headers}),
-       _clientInfo =
-           headers?.header(HttpHeader.clientInfo) ??
-           SupabaseConstants.defaultHeaders[HttpHeader.clientInfo]!,
        _httpClient = httpClient,
        _jsonCodec = jsonCodec ?? YAJsonIsolate(),
        _ownsJsonCodec = jsonCodec == null {
+    final clientInfo = _headers[HttpHeader.clientInfo]!;
+    _clientInfo = appendClientInfoParameters(clientInfo, clientInfoParameters);
+    _clientInfoParametersSuffix = _clientInfo.substring(clientInfo.length);
+    if (clientInfoParameters.isNotEmpty) {
+      _headers[HttpHeader.clientInfo] = _clientInfo;
+    }
     if (accessToken == null &&
         authOptions.asyncStorage == null &&
         authOptions.persistSession) {
@@ -230,7 +244,12 @@ class SupabaseClient {
   /// The `X-Client-Info` the client was created with, such as the one of
   /// `supabase_flutter`, which assigning [headers] keeps unless the new
   /// headers carry their own.
-  final String _clientInfo;
+  late final String _clientInfo;
+  final Map<String, String> _clientInfoParameters;
+
+  /// The encoded `clientInfoParameters` the client appends to an
+  /// `X-Client-Info` header, starting with `; `, or empty without any.
+  late final String _clientInfoParametersSuffix;
   final Client? _httpClient;
   late final Client _authHttpClient;
   late final Client _functionsHttpClient;
@@ -285,19 +304,27 @@ class SupabaseClient {
   PostgrestClient get rest => _rest;
 
   /// The `X-Client-Info` header the client was created with is kept unless
-  /// [newHeaders] carries one.
+  /// [newHeaders] carries one, which then gets the `clientInfoParameters` the
+  /// client was created with appended, unless it already ends with them.
+  /// Throws an [ArgumentError] when it already has one of their keys
+  /// otherwise.
   ///
   /// To apply the new headers in existing realtime channels, manually
   /// unsubscribe and resubscribe these channels.
   set headers(Map<String, String> newHeaders) => _replaceHeaders(newHeaders);
 
   void _replaceHeaders(Map<String, String> newHeaders) {
-    _headers.clear();
-    _headers.addAll({
-      if (newHeaders.header(HttpHeader.clientInfo) == null)
-        HttpHeader.clientInfo: _clientInfo,
-      ...newHeaders,
-    });
+    final replaced = CaseInsensitiveMap.from(newHeaders);
+    final clientInfo = replaced[HttpHeader.clientInfo];
+    if (clientInfo == null ||
+        !clientInfo.endsWith(_clientInfoParametersSuffix)) {
+      replaced[HttpHeader.clientInfo] = clientInfo == null
+          ? _clientInfo
+          : appendClientInfoParameters(clientInfo, _clientInfoParameters);
+    }
+    _headers
+      ..clear()
+      ..addAll(replaced);
 
     _rest = _initRestClient();
 

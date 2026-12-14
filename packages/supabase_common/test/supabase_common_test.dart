@@ -172,6 +172,70 @@ void main() {
     });
   });
 
+  group('appendClientInfoParameters', () {
+    const clientInfo = 'supabase-dart/2.0.0; platform=Linux; runtime=dart';
+
+    test('appends the parameters in the order given', () {
+      expect(
+        appendClientInfoParameters(clientInfo, {
+          'via': 'example-lib/1.2.0',
+          'middleware': 'oauth-protected-resource',
+        }),
+        '$clientInfo; via=example-lib/1.2.0; '
+        'middleware=oauth-protected-resource',
+      );
+    });
+
+    test('trims and encodes the values but not the existing value', () {
+      expect(
+        appendClientInfoParameters('app/1.0; note=50%', {'via': ' a;b ü '}),
+        'app/1.0; note=50%; via=a%3Bb %C3%BC',
+      );
+    });
+
+    test('returns the value unchanged without parameters', () {
+      expect(appendClientInfoParameters(clientInfo, const {}), clientInfo);
+    });
+
+    test('rejects a key with characters outside the allowed set', () {
+      expect(
+        () => appendClientInfoParameters(clientInfo, {'my key': 'value'}),
+        throwsArgumentError,
+      );
+      expect(
+        () => appendClientInfoParameters(clientInfo, {'': 'value'}),
+        throwsArgumentError,
+      );
+    });
+
+    test('rejects a reserved key in any casing, even when absent', () {
+      for (final key in ['Platform', 'framework', 'features']) {
+        expect(
+          () => appendClientInfoParameters(clientInfo, {key: 'value'}),
+          throwsArgumentError,
+        );
+      }
+    });
+
+    test('rejects a key the value or another entry already has', () {
+      expect(
+        () => appendClientInfoParameters('app/1.0; Via=x', {'via': 'y'}),
+        throwsArgumentError,
+      );
+      expect(
+        () => appendClientInfoParameters(clientInfo, {'via': 'a', 'VIA': 'b'}),
+        throwsArgumentError,
+      );
+    });
+
+    test('rejects a value that is empty after trimming', () {
+      expect(
+        () => appendClientInfoParameters(clientInfo, {'via': '  '}),
+        throwsArgumentError,
+      );
+    });
+  });
+
   group('normalizePlatformName', () {
     test('aligns casing with the other Supabase SDKs', () {
       expect(normalizePlatformName('android'), 'Android');
