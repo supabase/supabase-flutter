@@ -2775,12 +2775,18 @@ features:
     status: implemented
     symbols:
       - RealtimeChannel.onBroadcast
+      - RealtimeChannel.onTypedBroadcast
     supporting_symbols:
       - BinaryBroadcastPayload
       - BinaryBroadcastPayload.==
       - BinaryBroadcastPayload.BinaryBroadcastPayload
       - BinaryBroadcastPayload.bytes
       - BinaryBroadcastPayload.hashCode
+      - BroadcastEvent
+      - BroadcastEvent.BroadcastEvent
+      - BroadcastEvent.fromJson
+      - BroadcastEvent.name
+      - BroadcastEvent.toJson
       - BroadcastMessage
       - BroadcastMessage.==
       - BroadcastMessage.BroadcastMessage
@@ -2797,6 +2803,15 @@ features:
       - JsonBroadcastPayload.JsonBroadcastPayload
       - JsonBroadcastPayload.hashCode
       - JsonBroadcastPayload.value
+      - TypedBroadcastMessage
+      - TypedBroadcastMessage.==
+      - TypedBroadcastMessage.TypedBroadcastMessage
+      - TypedBroadcastMessage.event
+      - TypedBroadcastMessage.hashCode
+      - TypedBroadcastMessage.id
+      - TypedBroadcastMessage.isReplayed
+      - TypedBroadcastMessage.payload
+      - TypedBroadcastMessage.toString
   realtime.subscriptions.postgres_changes:
     status: implemented
     symbols:

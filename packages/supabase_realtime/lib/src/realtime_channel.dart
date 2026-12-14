@@ -728,6 +728,42 @@ class RealtimeChannel {
     );
   }
 
+  /// Like [onBroadcast], with each payload decoded through
+  /// [BroadcastEvent.fromJson].
+  ///
+  /// A message whose payload is not a JSON object, or that `fromJson` throws
+  /// on, arrives as an error event and the stream keeps going, so one bad
+  /// message from another client does not stop the listener. Pass `onError`
+  /// to [Stream.listen] to handle it.
+  ///
+  /// ```dart
+  /// final channel = supabase.channel('my_channel');
+  /// channel.onTypedBroadcast(cursorEvent).listen(
+  ///   (message) => print('cursor moved to ${message.payload.x}'),
+  ///   onError: (Object error) => print('unreadable cursor: $error'),
+  /// );
+  /// channel.subscribe();
+  /// ```
+  Stream<TypedBroadcastMessage<T>> onTypedBroadcast<T>(
+    BroadcastEvent<T> event,
+  ) {
+    return onBroadcast(event: event.name).map(
+      (message) => TypedBroadcastMessage(
+        event: message.event,
+        payload: switch (message.payload) {
+          JsonBroadcastPayload(value: final Map<String, dynamic> json) =>
+            event.fromJson(json),
+          final payload => throw FormatException(
+            'Expected the payload of the "${message.event}" broadcast to be a '
+            'JSON object, got $payload',
+          ),
+        },
+        id: message.id,
+        isReplayed: message.isReplayed,
+      ),
+    );
+  }
+
   static const _broadcastEnvelopeKeys = {'type', 'event', 'meta'};
   static const _v2ReservedBroadcastKeys = {
     ..._broadcastEnvelopeKeys,

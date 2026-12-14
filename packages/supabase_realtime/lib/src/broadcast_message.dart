@@ -105,3 +105,88 @@ final class BinaryBroadcastPayload extends BroadcastPayload {
   @override
   int get hashCode => const ListEquality<int>().hash(bytes);
 }
+
+/// A broadcast event whose JSON payload is a [T], for
+/// [RealtimeChannel.onTypedBroadcast].
+///
+/// Declare one per event and use it on both sides, so the event name and
+/// the payload shape cannot drift apart:
+///
+/// ```dart
+/// final cursorEvent = BroadcastEvent<Cursor>(
+///   'cursor',
+///   fromJson: Cursor.fromJson,
+///   toJson: (cursor) => cursor.toJson(),
+/// );
+///
+/// channel.onTypedBroadcast(cursorEvent).listen((message) {
+///   print('cursor moved to ${message.payload.x}');
+/// });
+///
+/// await channel.sendBroadcastMessage(
+///   event: cursorEvent.name,
+///   payload: cursorEvent.toJson(cursor),
+/// );
+/// ```
+///
+/// Give the event a fixed name rather than one derived from the type name,
+/// since clients in other languages use the same name.
+final class BroadcastEvent<T> {
+  /// Creates a [BroadcastEvent] named [name].
+  const BroadcastEvent(
+    this.name, {
+    required this.fromJson,
+    required this.toJson,
+  });
+
+  /// The event name on the wire.
+  final String name;
+
+  /// Decodes the JSON object a sender broadcast into a [T].
+  final T Function(Map<String, dynamic> json) fromJson;
+
+  /// Encodes a [T] as the JSON object to broadcast.
+  final Map<String, dynamic> Function(T payload) toJson;
+}
+
+/// A broadcast whose payload was decoded with a [BroadcastEvent], emitted by
+/// [RealtimeChannel.onTypedBroadcast].
+final class TypedBroadcastMessage<T> {
+  /// Creates a [TypedBroadcastMessage].
+  const TypedBroadcastMessage({
+    required this.event,
+    required this.payload,
+    this.id,
+    this.isReplayed = false,
+  });
+
+  /// The event name the sender chose.
+  final String event;
+
+  /// The decoded payload.
+  final T payload;
+
+  /// The id the server gave the message, set on messages broadcast from the
+  /// database.
+  final String? id;
+
+  /// Whether the server replayed this message from its history when the
+  /// channel joined, as requested with [RealtimeChannelConfig.replay].
+  final bool isReplayed;
+
+  @override
+  bool operator ==(Object other) =>
+      other is TypedBroadcastMessage<T> &&
+      other.event == event &&
+      other.payload == payload &&
+      other.id == id &&
+      other.isReplayed == isReplayed;
+
+  @override
+  int get hashCode => Object.hash(event, payload, id, isReplayed);
+
+  @override
+  String toString() =>
+      'TypedBroadcastMessage(event: $event, payload: $payload, id: $id, '
+      'isReplayed: $isReplayed)';
+}
