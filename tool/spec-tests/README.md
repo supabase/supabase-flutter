@@ -6,11 +6,11 @@ A capability spec in [supabase/sdk](https://github.com/supabase/sdk) can end wit
 section: scenarios that every Supabase SDK tests. A spec test is the test of one of these
 scenarios. It holds the id of its scenario, so the same string finds the test in every SDK.
 
-One tool does the work: `spec-tests`, from the package `@supabase/spec-test-sync` in
-supabase/sdk. Every SDK runs the same one. It reads the specs, decides which tests are
-missing, and creates and edits the test files. It knows no language, so this folder tells it
-what a Dart test looks like. It holds two projects, each with one language and one build
-system:
+One tool does the work: `spec-tests`, from the package `@supabase/sdk-spec-test-sync` in
+supabase/sdk. Every SDK runs the same one. It reads the specs it is told to read, decides
+which tests are missing, and creates and edits the test files. It knows no language, so this
+folder tells it what a Dart test looks like. It holds two projects, each with one language and
+one build system:
 
 | Folder                             | What it is                    | Built with |
 | ---------------------------------- | ----------------------------- | ---------- |
@@ -81,7 +81,7 @@ npm run check --prefix tool/spec-tests/test-generator
 (cd tool/spec-tests/dart-analyzer && dart test)
 ```
 
-Options of the check go after `--`, such as
+Options go after `--`, such as
 `npm run check --prefix tool/spec-tests/test-generator -- --json`.
 
 The sync and the check need Node for the tool and Dart for the reader. For each capability that
@@ -98,9 +98,17 @@ scenarios, and whose area is in `spec-tests.config.mjs`:
   - It replaces the link of a test whose scenario was retired with a line that starts with
     `// spec-test-retired:`. Delete each such test.
 
-The specs come from the checkout at `../sdk`, as it is checked out. The sync prints the commit
-it read. The link above each new stub names that commit, so push the commit before you share
-the test file, or the links lead nowhere.
+The tool holds no specs: `--specs` tells each run which to read. Both commands pass
+`--specs ../sdk`, the checkout at `../sdk` as it is checked out. To read other specs, name them
+after `--`, and the tool fetches them from supabase/sdk on GitHub:
+
+```bash
+# a branch, a tag such as capability-matrix/v2.6.0, or a commit by all 40 characters
+npm run sync --prefix tool/spec-tests/test-generator -- --specs main
+```
+
+The sync prints the commit it read. The link above each new stub names that commit, so with
+`../sdk` push the commit before you share the test file, or the links lead nowhere.
 
 The check fails on what is broken in the files: an id the spec does not know, an id twice, a
 test without its link, a link without its test, a pending test without an issue. A file that

@@ -24,7 +24,8 @@ import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/source/line_info.dart';
 
 /// The spec tests in [text], the text of a Dart test file, in the order of
-/// the file. Each is a `FoundTest` of `@supabase/spec-test-sync`, as JSON.
+/// the file. Each is a `FoundTest` of `@supabase/sdk-spec-test-sync`, as
+/// JSON.
 ///
 /// Throws a [FormatException] when [text] does not parse: a test that cannot
 /// be read must not go missing without a word.

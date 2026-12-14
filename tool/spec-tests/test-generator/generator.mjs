@@ -1,4 +1,4 @@
-import { SpecTestGenerator } from "@supabase/spec-test-sync";
+import { SpecTestGenerator } from "@supabase/sdk-spec-test-sync";
 
 // The generator of supabase-flutter: what a spec test file and a stub look like in Dart. It only
 // returns text. The sync of supabase/sdk decides what is missing and writes the files.
