@@ -51,6 +51,9 @@ jobs:
         with:
           version: ${{ env.SUPABASE_CLI_VERSION }}
 
+      - name: Print Supabase CLI version
+        run: supabase --version
+
       # The tunnel below makes the stack public, so it must not accept the
       # well-known keys every local stack starts with. The CLI reads these
       # overrides in every later step, and the masks keep the secrets out of
