@@ -1,4 +1,4 @@
-import { defineConfig } from "@supabase/spec-test-sync";
+import { defineConfig } from "@supabase/sdk-spec-test-sync";
 import { DartGenerator } from "./generator.mjs";
 
 // What supabase-flutter tells the sync of supabase/sdk. Paths are relative to this file.
