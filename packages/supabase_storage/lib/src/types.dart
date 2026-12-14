@@ -661,8 +661,10 @@ class ListedFile {
   /// [ListFilesOptions.prefix].
   final String name;
 
-  /// The path of the file relative to the [ListFilesOptions.prefix]. Only set
-  /// when listing with [ListFilesOptions.withDelimiter].
+  /// The last path segment of [name], for example `image.png` for
+  /// `folder/image.png`. Only set on some listings with
+  /// [ListFilesOptions.withDelimiter], and never with
+  /// [ListFilesOptions.exactMatch].
   final String? key;
 
   /// The unique identifier of the file.
@@ -722,8 +724,8 @@ class ListedFolder {
   /// The path of the folder within the bucket, ending in `/`.
   final String name;
 
-  /// The path of the folder relative to the [ListFilesOptions.prefix], when the
-  /// server reports it.
+  /// The last path segment of [name], for example `sub` for `folder/sub/`,
+  /// when the server reports it.
   final String? key;
 }
 
