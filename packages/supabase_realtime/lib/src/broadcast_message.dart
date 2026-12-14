@@ -107,7 +107,7 @@ final class BinaryBroadcastPayload extends BroadcastPayload {
 }
 
 /// A broadcast event whose JSON payload is a [T], for
-/// [RealtimeChannel.onTypedBroadcast].
+/// [RealtimeChannel.broadcast].
 ///
 /// Declare one per event and use it on both sides, so the sender and the
 /// listeners share one event name and payload shape:
@@ -119,14 +119,12 @@ final class BinaryBroadcastPayload extends BroadcastPayload {
 ///   toJson: (cursor) => cursor.toJson(),
 /// );
 ///
-/// channel.onTypedBroadcast(cursorEvent).listen((message) {
+/// final cursors = channel.broadcast(cursorEvent);
+/// cursors.stream().listen((message) {
 ///   print('cursor moved to ${message.payload.x}');
 /// });
 ///
-/// await channel.sendBroadcastMessage(
-///   event: cursorEvent.name,
-///   payload: cursorEvent.toJson(cursor),
-/// );
+/// await cursors.send(const Cursor(30));
 /// ```
 ///
 /// Give the event a fixed name rather than one derived from the type name,
@@ -150,7 +148,7 @@ final class BroadcastEvent<T> {
 }
 
 /// A broadcast whose payload was decoded with a [BroadcastEvent], emitted by
-/// [RealtimeChannel.onTypedBroadcast].
+/// [TypedBroadcast.stream].
 final class TypedBroadcastMessage<T> {
   /// Creates a [TypedBroadcastMessage].
   const TypedBroadcastMessage({

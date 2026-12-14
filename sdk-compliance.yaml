@@ -2681,6 +2681,7 @@ features:
     symbols:
       - RealtimeChannel.sendBinaryBroadcastMessage
       - RealtimeChannel.sendBroadcastMessage
+      - TypedBroadcast.send
     supporting_symbols:
       - ChannelResponse
   realtime.channel.broadcast_http:
@@ -2688,6 +2689,7 @@ features:
     symbols:
       - RealtimeChannel.httpSend
       - RealtimeChannel.httpSendBinary
+      - TypedBroadcast.httpSend
   realtime.channel.broadcast_persist:
     status: implemented
     symbols:
@@ -2695,6 +2697,8 @@ features:
       - RealtimeChannel.httpSendBinary
       - RealtimeChannel.sendBinaryBroadcastMessage
       - RealtimeChannel.sendBroadcastMessage
+      - TypedBroadcast.httpSend
+      - TypedBroadcast.send
     supporting_symbols:
       - BroadcastPersistence
       - BroadcastPersistence.==
@@ -2775,7 +2779,8 @@ features:
     status: implemented
     symbols:
       - RealtimeChannel.onBroadcast
-      - RealtimeChannel.onTypedBroadcast
+      - RealtimeChannel.broadcast
+      - TypedBroadcast.stream
     supporting_symbols:
       - BinaryBroadcastPayload
       - BinaryBroadcastPayload.==
@@ -2803,6 +2808,7 @@ features:
       - JsonBroadcastPayload.JsonBroadcastPayload
       - JsonBroadcastPayload.hashCode
       - JsonBroadcastPayload.value
+      - TypedBroadcast
       - TypedBroadcastMessage
       - TypedBroadcastMessage.==
       - TypedBroadcastMessage.TypedBroadcastMessage

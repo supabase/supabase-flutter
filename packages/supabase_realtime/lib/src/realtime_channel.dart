@@ -728,42 +728,24 @@ class RealtimeChannel {
     );
   }
 
-  /// Like [onBroadcast], with each payload decoded through
-  /// [BroadcastEvent.fromJson].
+  /// The broadcasts of [event] on this channel, with payloads of type [T].
   ///
-  /// A message whose payload is not a JSON object, or that `fromJson` throws
-  /// on, arrives as an error event and the stream keeps going, so one bad
-  /// message from another client does not stop the listener. Pass `onError`
-  /// to [Stream.listen] to handle it, since without one the error goes to the
-  /// uncaught error handler of the zone.
+  /// Listen with [TypedBroadcast.stream], and send with [TypedBroadcast.send]
+  /// or [TypedBroadcast.httpSend]. The event name and the payload type both
+  /// come from [event], so a payload of the wrong type does not compile.
   ///
   /// ```dart
-  /// final channel = supabase.channel('my_channel');
-  /// channel.onTypedBroadcast(cursorEvent).listen(
+  /// final cursors = channel.broadcast(cursorEvent);
+  /// cursors.stream().listen(
   ///   (message) => print('cursor moved to ${message.payload.x}'),
   ///   onError: (Object error) => print('unreadable cursor: $error'),
   /// );
   /// channel.subscribe();
+  ///
+  /// await cursors.send(const Cursor(30));
   /// ```
-  Stream<TypedBroadcastMessage<T>> onTypedBroadcast<T>(
-    BroadcastEvent<T> event,
-  ) {
-    return onBroadcast(event: event.name).map(
-      (message) => TypedBroadcastMessage(
-        event: message.event,
-        payload: switch (message.payload) {
-          JsonBroadcastPayload(value: final Map<String, dynamic> json) =>
-            event.fromJson(json),
-          final payload => throw FormatException(
-            'Expected the payload of the "${message.event}" broadcast to be a '
-            'JSON object, got $payload',
-          ),
-        },
-        id: message.id,
-        isReplayed: message.isReplayed,
-      ),
-    );
-  }
+  TypedBroadcast<T> broadcast<T>(BroadcastEvent<T> event) =>
+      TypedBroadcast._(this, event);
 
   static const _broadcastEnvelopeKeys = {'type', 'event', 'meta'};
   static const _v2ReservedBroadcastKeys = {
@@ -1690,4 +1672,73 @@ class RealtimeChannel {
   /// Whether the channel is in the process of leaving.
   @internal
   bool get isLeaving => _state == ChannelState.leaving;
+}
+
+/// A [BroadcastEvent] bound to a [RealtimeChannel], returned by
+/// [RealtimeChannel.broadcast].
+final class TypedBroadcast<T> {
+  const TypedBroadcast._(this._channel, this._event);
+
+  final RealtimeChannel _channel;
+  final BroadcastEvent<T> _event;
+
+  /// The broadcasts of the event, like [RealtimeChannel.onBroadcast] with
+  /// each payload decoded through [BroadcastEvent.fromJson].
+  ///
+  /// A message whose payload is not a JSON object, or that `fromJson` throws
+  /// on, arrives as an error event and the stream keeps going, so one bad
+  /// message from another client does not stop the listener. Pass `onError`
+  /// to [Stream.listen] to handle it, since without one the error goes to the
+  /// uncaught error handler of the zone.
+  Stream<TypedBroadcastMessage<T>> stream() {
+    return _channel
+        .onBroadcast(event: _event.name)
+        .map(
+          (message) => TypedBroadcastMessage(
+            event: message.event,
+            payload: switch (message.payload) {
+              JsonBroadcastPayload(value: final Map<String, dynamic> json) =>
+                _event.fromJson(json),
+              final payload => throw FormatException(
+                'Expected the payload of the "${message.event}" broadcast to '
+                'be a JSON object, got $payload',
+              ),
+            },
+            id: message.id,
+            isReplayed: message.isReplayed,
+          ),
+        );
+  }
+
+  /// Sends [payload] over the WebSocket, encoded with
+  /// [BroadcastEvent.toJson].
+  ///
+  /// Works and fails as [RealtimeChannel.sendBroadcastMessage] does.
+  Future<ChannelResponse> send(
+    T payload, {
+    BroadcastPersistence? persist,
+  }) => Future.sync(
+    () => _channel.sendBroadcastMessage(
+      event: _event.name,
+      payload: _event.toJson(payload),
+      persist: persist,
+    ),
+  );
+
+  /// Sends [payload] over the REST API, encoded with [BroadcastEvent.toJson],
+  /// so the channel does not have to be subscribed.
+  ///
+  /// Works and fails as [RealtimeChannel.httpSend] does.
+  Future<void> httpSend(
+    T payload, {
+    Duration? timeout,
+    BroadcastPersistence? persist,
+  }) => Future.sync(
+    () => _channel.httpSend(
+      event: _event.name,
+      payload: _event.toJson(payload),
+      timeout: timeout,
+      persist: persist,
+    ),
+  );
 }

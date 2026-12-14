@@ -178,21 +178,21 @@ final cursorEvent = BroadcastEvent<Cursor>(
 );
 
 Future<void> shareCursor(RealtimeChannel channel) async {
-  channel.onTypedBroadcast(cursorEvent).listen(
+  final cursors = channel.broadcast(cursorEvent);
+  cursors.stream().listen(
     (message) => print('Cursor at ${message.payload.x}'),
     onError: (Object error) => print('Unreadable cursor: $error'),
   );
   channel.subscribe();
 
-  await channel.sendBroadcastMessage(
-    event: cursorEvent.name,
-    payload: cursorEvent.toJson(const Cursor(30)),
-  );
+  await cursors.send(const Cursor(30));
 }
 ```
 
-A payload that is not a JSON object, or that `fromJson` throws on, arrives as
-an error event and the stream keeps going.
+`cursors.httpSend` sends over the REST API without subscribing. A payload of
+the wrong type does not compile.
+A received payload that is not a JSON object, or that `fromJson` throws on,
+arrives as an error event and the stream keeps going.
 
 Pass `RealtimeChannelConfig(self: true)` as `options` to `supabase.channel`
 to receive your own broadcasts, and `private: true` for a channel guarded by

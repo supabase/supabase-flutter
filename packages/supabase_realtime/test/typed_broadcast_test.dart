@@ -32,17 +32,22 @@ final cursorEvent = BroadcastEvent<Cursor>(
 
 void main() {
   late MockRealtimeTransport realtime;
+  late MockSupabaseHttpClient httpClient;
   late RealtimeClient client;
   late RealtimeChannel channel;
+  late TypedBroadcast<Cursor> cursors;
 
   setUp(() async {
     realtime = MockRealtimeTransport();
+    httpClient = MockSupabaseHttpClient();
     client = RealtimeClient(
       'ws://localhost:54321/realtime/v1',
       transport: realtime.call,
+      httpClient: httpClient,
     );
     addTearDown(client.disconnect);
     channel = client.channel('room');
+    cursors = channel.broadcast(cursorEvent);
     final subscribed = channel.onStatusChange.firstWhere(
       (change) => change.status == RealtimeSubscribeStatus.subscribed,
     );
@@ -66,7 +71,7 @@ void main() {
   }
 
   test('decodes the payload of the event through fromJson', () async {
-    final received = channel.onTypedBroadcast(cursorEvent).first;
+    final received = cursors.stream().first;
 
     emitBroadcast('position', {'x': 2});
     emitBroadcast('cursor', {'x': 1}, meta: {'id': 'abc', 'replayed': true});
@@ -87,7 +92,7 @@ void main() {
     final payloads = <Cursor>[];
     final errors = <Object>[];
     final done = Completer<void>();
-    channel.onTypedBroadcast(cursorEvent).listen(
+    cursors.stream().listen(
       (message) {
         payloads.add(message.payload);
         if (payloads.length == 2) done.complete();
@@ -106,7 +111,7 @@ void main() {
   });
 
   test('a binary payload arrives as a FormatException', () async {
-    final received = channel.onTypedBroadcast(cursorEvent).first;
+    final received = cursors.stream().first;
     final topic = utf8.encode('realtime:room');
     final event = utf8.encode('cursor');
 
@@ -127,13 +132,26 @@ void main() {
     await expectLater(received, throwsFormatException);
   });
 
-  test('a payload sent with toJson is received as the same value', () async {
-    final received = channel.onTypedBroadcast(cursorEvent).first;
+  test('send broadcasts the payload under the event name', () async {
+    final status = await cursors.send(const Cursor(3));
 
-    await channel.sendBroadcastMessage(
-      event: cursorEvent.name,
-      payload: cursorEvent.toJson(const Cursor(3)),
+    expect(status, ChannelResponse.ok);
+    expect(
+      realtime.sent
+          .lastWhere((message) => message.event == 'broadcast')
+          .payload,
+      {
+        'type': 'broadcast',
+        'event': 'cursor',
+        'payload': {'x': 3},
+      },
     );
+  });
+
+  test('a payload sent with send is received as the same value', () async {
+    final received = cursors.stream().first;
+
+    await cursors.send(const Cursor(3));
     final sent = realtime.sent.lastWhere(
       (message) => message.event == 'broadcast',
     );
@@ -146,5 +164,43 @@ void main() {
     );
 
     expect((await received).payload, const Cursor(3));
+  });
+
+  test('httpSend posts the payload to the event', () async {
+    const path = '/api/broadcast/room/events/cursor';
+    httpClient.stub(null, method: HttpMethod.post, statusCode: 202);
+
+    await cursors.httpSend(const Cursor(4));
+
+    expect(httpClient.requestsTo(path).single.jsonBody, {'x': 4});
+  });
+
+  test('send fails like sendBroadcastMessage on a public channel', () async {
+    await expectLater(
+      () => cursors.send(
+        const Cursor(5),
+        persist: const BroadcastPersistence(),
+      ),
+      throwsA(isA<RealtimeException>()),
+    );
+  });
+
+  test('a toJson that throws fails the returned future', () async {
+    final failing = channel.broadcast(
+      BroadcastEvent(
+        'cursor',
+        fromJson: Cursor.fromJson,
+        toJson: (_) => throw const FormatException('cannot encode'),
+      ),
+    );
+
+    await expectLater(
+      failing.send(const Cursor(6)),
+      throwsFormatException,
+    );
+    await expectLater(
+      failing.httpSend(const Cursor(6)),
+      throwsFormatException,
+    );
   });
 }
