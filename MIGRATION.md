@@ -2840,8 +2840,8 @@ final names = page.objects.map((file) => file.key);
 ```
 
 `ListedFile.name` is the path within the bucket, including the prefix, where `FileObject.name` was
-relative to the folder. With `withDelimiter`, the relative path is in `key`, which is `null`
-otherwise.
+relative to the folder. With `withDelimiter`, `key` usually holds the last path segment, the file
+name without its folders, and is `null` otherwise.
 
 Some things the old endpoint did have no direct replacement:
 
@@ -2855,7 +2855,10 @@ Some things the old endpoint did have no direct replacement:
   `prefix: 'photos/cat'`.
 
 The endpoint behind `list()` first shipped in Supabase Storage v1.19.0, so older self-hosted
-servers can no longer be listed.
+servers can no longer be listed. A hosted project whose storage schema predates it answers with a
+`StorageApiException` with status code 400 and the message
+`This feature is not available for your tenant`, and `list()` does not fall back to the old
+endpoint. Newer storage servers also set its `errorCode` to `FeatureNotEnabled`.
 
 #### Storage wire helpers are internal
 
