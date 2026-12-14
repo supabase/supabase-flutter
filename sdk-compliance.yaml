@@ -2624,6 +2624,9 @@ features:
       - IcebergRestCatalog
       - IcebergRestCatalog.IcebergRestCatalog
       - IcebergRestCatalog.dispose
+  storage.analytics.register_table: not_implemented
+  storage.analytics.rename_table: not_implemented
+  storage.analytics.update_namespace_properties: not_implemented
 
   # storage — configuration
   storage.configuration.auto_retry:
