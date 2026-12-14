@@ -2856,8 +2856,9 @@ Some things the old endpoint did have no direct replacement:
 
 The endpoint behind `list()` first shipped in Supabase Storage v1.19.0, so older self-hosted
 servers can no longer be listed. A project whose storage schema predates it answers with a
-`StorageApiException` whose `errorCode` is `FeatureNotEnabled`, and `list()` does not fall back to
-the old endpoint.
+`StorageApiException` with status code 400 and the message
+`This feature is not available for your tenant`, and `list()` does not fall back to the old
+endpoint. Newer storage servers also set its `errorCode` to `FeatureNotEnabled`.
 
 #### Storage wire helpers are internal
 
