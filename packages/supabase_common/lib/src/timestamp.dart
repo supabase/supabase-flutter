@@ -167,16 +167,23 @@ final postgresTimestampNegativeInfinity = DateTime.fromMillisecondsSinceEpoch(
 /// names the same instant to a `timestamptz` column, and the wall clock time
 /// it shows to a `timestamp` column, which ignores the offset. A year past
 /// 9999 is written without the sign ISO 8601 requires, which Postgres rejects.
+/// A year before 1 is written the way Postgres writes it, as its BC year with
+/// a ` BC` suffix: year 0 is `0001-01-01T00:00:00.000Z BC`.
 String postgresTimestampLiteral(DateTime dateTime) {
   if (identical(dateTime, PostgresTimestamp.serverTime)) return 'now';
   if (dateTime.isAtSameMomentAs(postgresTimestampInfinity)) return 'infinity';
   if (dateTime.isAtSameMomentAs(postgresTimestampNegativeInfinity)) {
     return '-infinity';
   }
-  final iso8601 = dateTime.year > 9999
-      ? dateTime.toIso8601String().replaceFirst(RegExp(r'^\+0*'), '')
+  final isBc = dateTime.year < 1;
+  final iso8601 = dateTime.year > 9999 || isBc
+      ? dateTime.toIso8601String().replaceFirst(
+          RegExp(r'^[+-]?\d+'),
+          (isBc ? 1 - dateTime.year : dateTime.year).toString().padLeft(4, '0'),
+        )
       : dateTime.toIso8601String();
-  if (dateTime.isUtc) return iso8601;
+  final era = isBc ? ' BC' : '';
+  if (dateTime.isUtc) return '$iso8601$era';
   final offset = dateTime.timeZoneOffset;
   final sign = offset.isNegative ? '-' : '+';
   final seconds = offset.inSeconds.abs();
@@ -185,6 +192,6 @@ String postgresTimestampLiteral(DateTime dateTime) {
       '${twoDigits(seconds ~/ 3600)}:${twoDigits(seconds ~/ 60 % 60)}';
   final remainder = seconds % 60;
   return remainder == 0
-      ? '$iso8601$sign$hoursAndMinutes'
-      : '$iso8601$sign$hoursAndMinutes:${twoDigits(remainder)}';
+      ? '$iso8601$sign$hoursAndMinutes$era'
+      : '$iso8601$sign$hoursAndMinutes:${twoDigits(remainder)}$era';
 }

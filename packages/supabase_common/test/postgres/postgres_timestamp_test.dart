@@ -25,6 +25,25 @@ void main() {
         throwsFormatException,
       );
     });
+
+    test('reads a BC year, with year 0 as 1 BC', () {
+      expect(
+        postgresTimestamp.decode('0044-03-15T12:00:00+00:00 BC'),
+        DateTime.utc(-43, 3, 15, 12),
+      );
+      expect(
+        postgresTimestamp.decode('0001-01-01T00:00:00+05:30 BC'),
+        DateTime.utc(-1, 12, 31, 18, 30),
+      );
+      expect(
+        postgresTimestamp.decode('0044-03-15T12:00:00 BC'),
+        DateTime(-43, 3, 15, 12),
+      );
+      expect(
+        () => postgresTimestamp.decode('tomorrow BC'),
+        throwsFormatException,
+      );
+    });
   });
 
   group('encode', () {
@@ -61,6 +80,13 @@ void main() {
         postgresTimestamp.encode(DateTime.utc(2024, 2, 29, 12)),
         '2024-02-29T12:00:00.000Z',
       );
+    });
+
+    test('writes a year before 1 as its BC year and reads it back', () {
+      final ides = DateTime.utc(-43, 3, 15, 12);
+
+      expect(postgresTimestamp.encode(ides), '0044-03-15T12:00:00.000Z BC');
+      expect(postgresTimestamp.decode(postgresTimestamp.encode(ides)), ides);
     });
   });
 }
