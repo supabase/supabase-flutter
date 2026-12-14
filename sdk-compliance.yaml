@@ -1823,6 +1823,9 @@ features:
     supporting_symbols:
       - PostgresTimestamp
 
+  database.observability.client_spans:
+    status: not_implemented
+
   # storage — file buckets
   storage.file_buckets.access_bucket:
     status: implemented
