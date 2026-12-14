@@ -244,7 +244,8 @@ _ResultDecoder<T> _bodyDecoder<T>() =>
 ///
 /// The JSON decoders produce `List<dynamic>` and `Map<String, dynamic>`, so a
 /// request typed as [PostgrestList] or [PostgrestMap] needs its elements
-/// re-typed, which a plain cast cannot do.
+/// re-typed, which a plain cast cannot do. The same holds for a list of
+/// scalars, such as the `List<int>` of a function that returns `setof int`.
 T _bodyAs<T>(Object? body) {
   if (T == PostgrestList) {
     return PostgrestList.from(body as Iterable) as T;
@@ -258,15 +259,23 @@ T _bodyAs<T>(Object? body) {
   // JSON decodes a whole number such as `4` (Postgres' `4::float8`) as an
   // int, and Postgres sends `NaN` and `Infinity` as strings.
   if (T == double || T == _Nullable<double>) {
-    return switch (body) {
-          null => null,
-          final num number => number.toDouble(),
-          _ => double.parse(body as String),
-        }
-        as T;
+    return _doubleFrom(body) as T;
   }
+  if (T == List<double>) {
+    return [for (final value in body as Iterable) _doubleFrom(value)!] as T;
+  }
+  if (T == List<int>) return List<int>.from(body as Iterable) as T;
+  if (T == List<num>) return List<num>.from(body as Iterable) as T;
+  if (T == List<String>) return List<String>.from(body as Iterable) as T;
+  if (T == List<bool>) return List<bool>.from(body as Iterable) as T;
   return body as T;
 }
+
+double? _doubleFrom(Object? value) => switch (value) {
+  null => null,
+  final num number => number.toDouble(),
+  _ => double.parse(value as String),
+};
 
 /// The decoder of a `HEAD` request that only asks for the row count.
 int _rowCountDecoder(Object? body, int? count) => count as int;
