@@ -2855,7 +2855,7 @@ Some things the old endpoint did have no direct replacement:
   `prefix: 'photos/cat'`.
 
 The endpoint behind `list()` first shipped in Supabase Storage v1.19.0, so older self-hosted
-servers can no longer be listed. A project whose storage schema predates it answers with a
+servers can no longer be listed. A hosted project whose storage schema predates it answers with a
 `StorageApiException` with status code 400 and the message
 `This feature is not available for your tenant`, and `list()` does not fall back to the old
 endpoint. Newer storage servers also set its `errorCode` to `FeatureNotEnabled`.
