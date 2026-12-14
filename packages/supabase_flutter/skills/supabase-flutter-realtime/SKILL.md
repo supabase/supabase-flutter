@@ -186,6 +186,47 @@ cannot read a v3 broadcast unless the channel is created with
 `RealtimeChannelConfig(v2BroadcastCompatibility: true)`, which sends the data
 in both places until the v2 apps are gone.
 
+To read the payload as a model, declare a `BroadcastEvent` once and use it
+on both sides, so the sender and the listeners share one event name and
+payload shape:
+
+```dart file
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class Cursor {
+  const Cursor(this.x);
+
+  factory Cursor.fromJson(Map<String, dynamic> json) =>
+      Cursor(json['x'] as num);
+
+  final num x;
+
+  Map<String, dynamic> toJson() => {'x': x};
+}
+
+final cursorEvent = BroadcastEvent<Cursor>(
+  'cursor',
+  fromJson: Cursor.fromJson,
+  toJson: (cursor) => cursor.toJson(),
+);
+
+Future<void> shareCursor(RealtimeChannel channel) async {
+  final cursors = channel.broadcast(cursorEvent);
+  cursors.stream().listen(
+    (message) => print('Cursor at ${message.payload.x}'),
+    onError: (Object error) => print('Unreadable cursor: $error'),
+  );
+  channel.subscribe();
+
+  await cursors.send(const Cursor(30));
+}
+```
+
+`cursors.httpSend` sends over the REST API without subscribing. A payload of
+the wrong type does not compile.
+A received payload that is not a JSON object, or that `fromJson` throws on,
+arrives as an error event and the stream keeps going.
+
 Pass `RealtimeChannelConfig(self: true)` as `options` to `supabase.channel`
 to receive your own broadcasts, and `private: true` for a channel guarded by
 realtime authorization policies. Channels are public by default.

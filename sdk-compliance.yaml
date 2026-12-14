@@ -2681,6 +2681,7 @@ features:
     symbols:
       - RealtimeChannel.sendBinaryBroadcastMessage
       - RealtimeChannel.sendBroadcastMessage
+      - TypedBroadcast.send
     supporting_symbols:
       - ChannelResponse
   realtime.channel.broadcast_http:
@@ -2688,6 +2689,7 @@ features:
     symbols:
       - RealtimeChannel.httpSend
       - RealtimeChannel.httpSendBinary
+      - TypedBroadcast.httpSend
   realtime.channel.broadcast_persist:
     status: implemented
     symbols:
@@ -2695,6 +2697,8 @@ features:
       - RealtimeChannel.httpSendBinary
       - RealtimeChannel.sendBinaryBroadcastMessage
       - RealtimeChannel.sendBroadcastMessage
+      - TypedBroadcast.httpSend
+      - TypedBroadcast.send
     supporting_symbols:
       - BroadcastPersistence
       - BroadcastPersistence.==
@@ -2775,12 +2779,19 @@ features:
     status: implemented
     symbols:
       - RealtimeChannel.onBroadcast
+      - RealtimeChannel.broadcast
+      - TypedBroadcast.stream
     supporting_symbols:
       - BinaryBroadcastPayload
       - BinaryBroadcastPayload.==
       - BinaryBroadcastPayload.BinaryBroadcastPayload
       - BinaryBroadcastPayload.bytes
       - BinaryBroadcastPayload.hashCode
+      - BroadcastEvent
+      - BroadcastEvent.BroadcastEvent
+      - BroadcastEvent.fromJson
+      - BroadcastEvent.name
+      - BroadcastEvent.toJson
       - BroadcastMessage
       - BroadcastMessage.==
       - BroadcastMessage.BroadcastMessage
@@ -2797,6 +2808,16 @@ features:
       - JsonBroadcastPayload.JsonBroadcastPayload
       - JsonBroadcastPayload.hashCode
       - JsonBroadcastPayload.value
+      - TypedBroadcast
+      - TypedBroadcastMessage
+      - TypedBroadcastMessage.==
+      - TypedBroadcastMessage.TypedBroadcastMessage
+      - TypedBroadcastMessage.event
+      - TypedBroadcastMessage.hashCode
+      - TypedBroadcastMessage.id
+      - TypedBroadcastMessage.isReplayed
+      - TypedBroadcastMessage.payload
+      - TypedBroadcastMessage.toString
   realtime.subscriptions.postgres_changes:
     status: implemented
     symbols:
