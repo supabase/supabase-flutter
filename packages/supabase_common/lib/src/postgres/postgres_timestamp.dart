@@ -6,7 +6,8 @@ part of 'postgres_values.dart';
 /// `infinity` and `-infinity` read as [infinity] and [negativeInfinity], the
 /// latest and earliest instant a [DateTime] holds, and those two instants are
 /// written back as `infinity` and `-infinity`. Any other value is read with
-/// [DateTime.parse] and written in ISO 8601 with its offset from UTC. A value
+/// [DateTime.parse], also with an offset that has seconds, and written in
+/// ISO 8601 with its offset from UTC. A value
 /// before year 1 carries the ` BC` suffix Postgres writes, with years counted
 /// like [DateTime.year] and [PostgresDate.year]: year 0 is 1 BC.
 ///
@@ -77,24 +78,33 @@ final class _TimestampDecoder extends Converter<String, DateTime> {
   DateTime convert(String input) => switch (input) {
     'infinity' => postgresTimestampInfinity,
     '-infinity' => postgresTimestampNegativeInfinity,
-    _ when input.endsWith(' BC') => _parseBc(input),
-    _ => DateTime.parse(input),
+    _ => _parse(input.endsWith(' BC') ? _withSignedYear(input) : input),
   };
 
-  /// Reads `0044-03-15T12:00:00+00:00 BC` by writing its year the way
+  /// Writes the year of `0044-03-15T12:00:00+00:00 BC` the way
   /// [DateTime.parse] reads a year before 1, `-0043`, so that the offset
   /// still applies across the year boundary.
-  static DateTime _parseBc(String input) {
+  static String _withSignedYear(String input) {
     final text = input.substring(0, input.length - ' BC'.length);
     final year = _year.firstMatch(text);
     if (year == null) throw FormatException('Invalid date format', input);
     final astronomicalYear = 1 - int.parse(year[0]!);
     final sign = astronomicalYear < 0 ? '-' : '';
-    return DateTime.parse(
-      '$sign${astronomicalYear.abs().toString().padLeft(4, '0')}'
-      '${text.substring(year.end)}',
-    );
+    return '$sign${astronomicalYear.abs().toString().padLeft(4, '0')}'
+        '${text.substring(year.end)}';
   }
+
+  /// Reads an offset with seconds, such as the `-04:56:02` of local mean
+  /// time, which [DateTime.parse] does not accept.
+  static DateTime _parse(String text) {
+    final offset = _offsetWithSeconds.firstMatch(text);
+    if (offset == null) return DateTime.parse(text);
+    final seconds = Duration(seconds: int.parse(offset[2]!));
+    final parsed = DateTime.parse(text.substring(0, offset.end - 3));
+    return offset[1] == '+' ? parsed.subtract(seconds) : parsed.add(seconds);
+  }
+
+  static final _offsetWithSeconds = RegExp(r'([+-])\d\d:\d\d:(\d\d)$');
 
   static final _year = RegExp(r'^\d{4,}');
 }

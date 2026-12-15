@@ -20,10 +20,7 @@ void main() {
         postgresTimestamp.decode('2024-02-29T12:00:00+00:00'),
         DateTime.utc(2024, 2, 29, 12),
       );
-      expect(
-        () => postgresTimestamp.decode('tomorrow'),
-        throwsFormatException,
-      );
+      expect(() => postgresTimestamp.decode('tomorrow'), throwsFormatException);
     });
 
     test('reads a BC year, with year 0 as 1 BC', () {
@@ -42,6 +39,21 @@ void main() {
       expect(
         () => postgresTimestamp.decode('tomorrow BC'),
         throwsFormatException,
+      );
+    });
+
+    test('reads an offset with seconds', () {
+      expect(
+        postgresTimestamp.decode('1800-01-01T07:03:58-04:56:02'),
+        DateTime.utc(1800, 1, 1, 12),
+      );
+      expect(
+        postgresTimestamp.decode('0044-03-15T07:03:58-04:56:02 BC'),
+        DateTime.utc(-43, 3, 15, 12),
+      );
+      expect(
+        postgresTimestamp.decode('1800-01-01T13:01:30+01:01:30'),
+        DateTime.utc(1800, 1, 1, 12),
       );
     });
   });
