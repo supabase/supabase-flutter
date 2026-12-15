@@ -12,6 +12,7 @@ import 'package:postgrest/src/postgrest_typed_builder.dart'
         checkPostgrestHeadArguments,
         checkPostgrestRange,
         postgrestArgumentsFitQuery,
+        postgrestJsonToDouble,
         renderPostgrestQueryValue;
 import 'package:meta/meta.dart';
 import 'package:postgrest/postgrest.dart';
@@ -243,39 +244,49 @@ _ResultDecoder<T> _bodyDecoder<T>() =>
 /// Narrows a decoded JSON [body] to [T].
 ///
 /// The JSON decoders produce `List<dynamic>` and `Map<String, dynamic>`, so a
-/// request typed as [PostgrestList] or [PostgrestMap] needs its elements
-/// re-typed, which a plain cast cannot do. The same holds for a list of
-/// scalars, such as the `List<int>` of a function that returns `setof int`.
+/// request typed as [PostgrestList], [PostgrestMap] or a list of scalars, such
+/// as the `List<int>` of a function that returns `setof int`, needs its
+/// elements re-typed, which a plain cast cannot do.
 T _bodyAs<T>(Object? body) {
-  if (T == PostgrestList) {
-    return PostgrestList.from(body as Iterable) as T;
-  }
-  if (T == PostgrestMap) {
-    return PostgrestMap.from(body as Map) as T;
-  }
-  if (T == _Nullable<PostgrestMap>) {
-    return (body == null ? null : PostgrestMap.from(body as Map)) as T;
-  }
-  // JSON decodes a whole number such as `4` (Postgres' `4::float8`) as an
-  // int, and Postgres sends `NaN` and `Infinity` as strings.
-  if (T == double || T == _Nullable<double>) {
-    return _doubleFrom(body) as T;
-  }
-  if (T == List<double>) {
-    return [for (final value in body as Iterable) _doubleFrom(value)!] as T;
-  }
-  if (T == List<int>) return List<int>.from(body as Iterable) as T;
-  if (T == List<num>) return List<num>.from(body as Iterable) as T;
-  if (T == List<String>) return List<String>.from(body as Iterable) as T;
-  if (T == List<bool>) return List<bool>.from(body as Iterable) as T;
-  return body as T;
+  if (body == null) return body as T;
+  final decode = _bodyDecoders[T];
+  return (decode == null ? body : decode(body)) as T;
 }
 
-double? _doubleFrom(Object? value) => switch (value) {
-  null => null,
-  final num number => number.toDouble(),
-  _ => double.parse(value as String),
+final Map<Type, Object Function(Object body)> _bodyDecoders = {
+  PostgrestList: (body) => PostgrestList.from(body as Iterable),
+  PostgrestMap: (body) => PostgrestMap.from(body as Map),
+  _Nullable<PostgrestMap>: (body) => PostgrestMap.from(body as Map),
+  // JSON decodes a whole number such as `4` (Postgres' `4::float8`) as an
+  // int, and Postgres sends `NaN` and `Infinity` as strings.
+  ..._scalarDecoders<double>(postgrestJsonToDouble),
+  ..._scalarDecoders<num>(
+    (json) => json is num ? json : postgrestJsonToDouble(json),
+  ),
+  ..._scalarDecoders<int>((json) => json as int),
+  ..._scalarDecoders<String>((json) => json as String),
+  ..._scalarDecoders<bool>((json) => json as bool),
 };
+
+/// The decoders of [E], a list of it, and the nullable forms of both.
+Map<Type, Object Function(Object body)> _scalarDecoders<E extends Object>(
+  E Function(Object json) element,
+) {
+  List<E> list(Object body) => [
+    for (final json in body as Iterable) element(json as Object),
+  ];
+  List<E?> listOfNullable(Object body) => [
+    for (final json in body as Iterable) json == null ? null : element(json),
+  ];
+  return {
+    E: element,
+    _Nullable<E>: element,
+    List<E>: list,
+    _Nullable<List<E>>: list,
+    List<E?>: listOfNullable,
+    _Nullable<List<E?>>: listOfNullable,
+  };
+}
 
 /// The decoder of a `HEAD` request that only asks for the row count.
 int _rowCountDecoder(Object? body, int? count) => count as int;

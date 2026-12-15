@@ -57,4 +57,31 @@ void main() {
       double.infinity,
     ]);
   });
+
+  test('rpc<List<num>> reads non-finite numbers', () async {
+    httpClient.stub([4, 2.5, 'NaN'], path: '/rpc/ratings');
+    final ratings = await client.rpc<List<num>>('ratings');
+    expect(ratings.take(2), [4, 2.5]);
+    expect(ratings.last, isNaN);
+  });
+
+  test('rpc typed as a nullable list reads null and a list', () async {
+    httpClient.stub(null, path: '/rpc/tags');
+    expect(await client.rpc<List<int>?>('tags'), isNull);
+
+    httpClient.stub([1, 2], path: '/rpc/tags');
+    expect(await client.rpc<List<int>?>('tags'), [1, 2]);
+  });
+
+  test('rpc typed as a list of nullable scalars keeps null elements', () async {
+    httpClient.stub([4, null, 'Infinity'], path: '/rpc/ratings');
+    expect(await client.rpc<List<double?>>('ratings'), [
+      4.0,
+      null,
+      double.infinity,
+    ]);
+
+    httpClient.stub(['a', null], path: '/rpc/titles');
+    expect(await client.rpc<List<String?>?>('titles'), ['a', null]);
+  });
 }
