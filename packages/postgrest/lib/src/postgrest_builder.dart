@@ -259,13 +259,13 @@ final Map<Type, Object Function(Object body)> _bodyDecoders = {
   _Nullable<PostgrestMap>: (body) => PostgrestMap.from(body as Map),
   // JSON decodes a whole number such as `4` (Postgres' `4::float8`) as an
   // int, and Postgres sends `NaN` and `Infinity` as strings.
-  ..._scalarDecoders<double>(postgrestJsonToDouble),
-  ..._scalarDecoders<num>(
+  ..._scalarDecoders(postgrestJsonToDouble),
+  ..._scalarDecoders(
     (json) => json is num ? json : postgrestJsonToDouble(json),
   ),
-  ..._scalarDecoders<int>((json) => json as int),
-  ..._scalarDecoders<String>((json) => json as String),
-  ..._scalarDecoders<bool>((json) => json as bool),
+  ..._scalarDecoders((json) => json as int),
+  ..._scalarDecoders((json) => json as String),
+  ..._scalarDecoders((json) => json as bool),
 };
 
 /// The decoders of [E], a list of it, and the nullable forms of both.
