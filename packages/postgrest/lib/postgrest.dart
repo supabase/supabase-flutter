@@ -46,6 +46,7 @@ export 'src/postgrest_typed_builder.dart'
         checkPostgrestHeadArguments,
         checkPostgrestRange,
         postgrestArgumentsFitQuery,
+        postgrestJsonToDouble,
         renderPostgrestIntegerVector,
         renderPostgrestQueryValue;
 export 'src/types.dart';
