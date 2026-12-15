@@ -387,6 +387,17 @@ void main() {
         '10000-01-01T00:00:00.000Z',
       );
     });
+
+    test('a year before 1 is written as its BC year, year 0 as 1 BC', () {
+      expect(
+        postgresTimestampLiteral(DateTime.utc(-43, 3, 15, 12)),
+        '0044-03-15T12:00:00.000Z BC',
+      );
+      expect(
+        postgresTimestampLiteral(DateTime.utc(0)),
+        '0001-01-01T00:00:00.000Z BC',
+      );
+    });
   });
 }
 
