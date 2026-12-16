@@ -8,13 +8,11 @@ void main() {
       requestTimeout: Duration(seconds: 5),
     );
 
-    final copy = options.copyWith(
-      retryOptions: const SupabaseRetryOptions(count: 0),
-    );
+    final copy = options.copyWith(autoRetry: false);
 
     expect(copy.schema, 'private');
     expect(copy.requestTimeout, const Duration(seconds: 5));
-    expect(copy.retryOptions.count, 0);
+    expect(copy.autoRetry, isFalse);
   });
 
   test('AuthClientOptions.copyWith replaces only the given fields', () {

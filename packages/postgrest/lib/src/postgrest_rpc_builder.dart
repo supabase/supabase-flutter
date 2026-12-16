@@ -12,7 +12,7 @@ class PostgrestRpcBuilder {
     String? schema,
     Client? httpClient,
     required AsyncJsonCodec jsonCodec,
-    SupabaseRetryOptions retryOptions = const SupabaseRetryOptions(),
+    bool autoRetry = true,
     Duration? requestTimeout,
   }) : _config = _RequestConfig(
          url: Uri.parse(url),
@@ -20,7 +20,7 @@ class PostgrestRpcBuilder {
          schema: schema,
          httpClient: httpClient,
          jsonCodec: jsonCodec,
-         retry: retryOptions,
+         autoRetry: autoRetry,
          requestTimeout: requestTimeout,
        );
   final _RequestConfig _config;

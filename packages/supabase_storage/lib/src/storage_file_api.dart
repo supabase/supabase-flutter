@@ -22,7 +22,6 @@ class StorageFileApi {
     this.url,
     Map<String, String> headers,
     this.bucketId,
-    this._retryOptions,
     this._storageFetch,
     this._resumableUploadRegistry,
   ) : _headers = {...headers};
@@ -33,7 +32,6 @@ class StorageFileApi {
 
   /// The ID of the bucket this namespace operates on.
   final String bucketId;
-  final SupabaseRetryOptions _retryOptions;
   final Fetch _storageFetch;
   final ResumableUploadRegistry _resumableUploadRegistry;
 
@@ -110,9 +108,6 @@ class StorageFileApi {
   ///
   /// [fileOptions] HTTP headers. For example `cacheControl`
   ///
-  /// [retryOptions] overrides the retry configuration of the storage client
-  /// for this upload.
-  ///
   /// {@template storage_upload_progress}
   /// [onProgress] is called as the file is sent with the bytes sent so far and
   /// the total. See [UploadProgressCallback].
@@ -152,7 +147,6 @@ class StorageFileApi {
     String path,
     File file, {
     FileOptions fileOptions = const FileOptions(),
-    SupabaseRetryOptions? retryOptions,
     Future<void>? abortSignal,
     UploadProgressCallback? onProgress,
   }) async {
@@ -164,8 +158,6 @@ class StorageFileApi {
       file,
       fileOptions,
       options: _fetchOptions,
-      retryOptions: retryOptions ?? _retryOptions,
-      idempotent: fileOptions.upsert,
       abortSignal: abortSignal,
       onProgress: onProgress,
     );
@@ -183,9 +175,6 @@ class StorageFileApi {
   ///
   /// [fileOptions] HTTP headers. For example `cacheControl`
   ///
-  /// [retryOptions] overrides the retry configuration of the storage client
-  /// for this upload.
-  ///
   /// {@macro storage_upload_progress}
   ///
   /// {@macro storage_abort_signal}
@@ -196,7 +185,6 @@ class StorageFileApi {
     String path,
     Uint8List data, {
     FileOptions fileOptions = const FileOptions(),
-    SupabaseRetryOptions? retryOptions,
     Future<void>? abortSignal,
     UploadProgressCallback? onProgress,
   }) async {
@@ -208,8 +196,6 @@ class StorageFileApi {
       data,
       fileOptions,
       options: _fetchOptions,
-      retryOptions: retryOptions ?? _retryOptions,
-      idempotent: fileOptions.upsert,
       abortSignal: abortSignal,
       onProgress: onProgress,
     );
@@ -382,9 +368,6 @@ class StorageFileApi {
   /// object. [UploadResponse.id] is `null`, because the server does not
   /// report it for uploads through a signed URL.
   ///
-  /// [retryOptions] overrides the retry configuration of the storage client
-  /// for this upload.
-  ///
   /// {@macro storage_upload_progress}
   ///
   /// {@macro storage_abort_signal}
@@ -393,7 +376,6 @@ class StorageFileApi {
     String token,
     File file, {
     FileOptions fileOptions = const FileOptions(),
-    SupabaseRetryOptions? retryOptions,
     Future<void>? abortSignal,
     UploadProgressCallback? onProgress,
   }) async {
@@ -408,8 +390,6 @@ class StorageFileApi {
       file,
       fileOptions,
       options: _fetchOptions,
-      retryOptions: retryOptions ?? _retryOptions,
-      idempotent: false,
       abortSignal: abortSignal,
       onProgress: onProgress,
     );
@@ -431,9 +411,6 @@ class StorageFileApi {
   /// object. [UploadResponse.id] is `null`, because the server does not
   /// report it for uploads through a signed URL.
   ///
-  /// [retryOptions] overrides the retry configuration of the storage client
-  /// for this upload.
-  ///
   /// {@macro storage_upload_progress}
   ///
   /// {@macro storage_abort_signal}
@@ -442,7 +419,6 @@ class StorageFileApi {
     String token,
     Uint8List data, {
     FileOptions fileOptions = const FileOptions(),
-    SupabaseRetryOptions? retryOptions,
     Future<void>? abortSignal,
     UploadProgressCallback? onProgress,
   }) async {
@@ -457,8 +433,6 @@ class StorageFileApi {
       data,
       fileOptions,
       options: _fetchOptions,
-      retryOptions: retryOptions ?? _retryOptions,
-      idempotent: false,
       abortSignal: abortSignal,
       onProgress: onProgress,
     );
@@ -565,9 +539,6 @@ class StorageFileApi {
   ///
   /// [fileOptions] HTTP headers. For example `cacheControl`
   ///
-  /// [retryOptions] overrides the retry configuration of the storage client
-  /// for this upload.
-  ///
   /// {@macro storage_upload_progress}
   ///
   /// {@macro storage_abort_signal}
@@ -578,7 +549,6 @@ class StorageFileApi {
     String path,
     File file, {
     FileOptions fileOptions = const FileOptions(),
-    SupabaseRetryOptions? retryOptions,
     Future<void>? abortSignal,
     UploadProgressCallback? onProgress,
   }) async {
@@ -590,8 +560,6 @@ class StorageFileApi {
       file,
       fileOptions,
       options: _fetchOptions,
-      retryOptions: retryOptions ?? _retryOptions,
-      idempotent: true,
       abortSignal: abortSignal,
       onProgress: onProgress,
     );
@@ -610,9 +578,6 @@ class StorageFileApi {
   ///
   /// [fileOptions] HTTP headers. For example `cacheControl`
   ///
-  /// [retryOptions] overrides the retry configuration of the storage client
-  /// for this upload.
-  ///
   /// {@macro storage_upload_progress}
   ///
   /// {@macro storage_abort_signal}
@@ -623,7 +588,6 @@ class StorageFileApi {
     String path,
     Uint8List data, {
     FileOptions fileOptions = const FileOptions(),
-    SupabaseRetryOptions? retryOptions,
     Future<void>? abortSignal,
     UploadProgressCallback? onProgress,
   }) async {
@@ -635,8 +599,6 @@ class StorageFileApi {
       data,
       fileOptions,
       options: _fetchOptions,
-      retryOptions: retryOptions ?? _retryOptions,
-      idempotent: true,
       abortSignal: abortSignal,
       onProgress: onProgress,
     );
@@ -1231,6 +1193,7 @@ class StorageFileApi {
       '$url/object/list-v2/$_encodedBucketId',
       body,
       options: _fetchOptions,
+      readOnly: true,
     );
     return ListFilesResult.fromJson(response);
   }

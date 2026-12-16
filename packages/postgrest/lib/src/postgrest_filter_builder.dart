@@ -600,8 +600,8 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   }
 
   @override
-  PostgrestFilterBuilder<T> retry({bool enabled = true, int? count}) =>
-      PostgrestFilterBuilder(super.retry(enabled: enabled, count: count));
+  PostgrestFilterBuilder<T> retry({bool enabled = true}) =>
+      PostgrestFilterBuilder(super.retry(enabled: enabled));
 
   @override
   PostgrestFilterBuilder<T> requestTimeout(Duration timeout) =>

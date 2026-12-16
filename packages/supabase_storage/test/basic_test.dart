@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' show ClientException;
+import 'package:supabase_common/supabase_common.dart' show runWithRetryJitter;
 import 'package:supabase_storage/supabase_storage.dart';
 import 'package:supabase_test/internal.dart';
 import 'package:supabase_test/supabase_test.dart';
@@ -1484,83 +1485,244 @@ void main() {
     });
   });
 
-  group('Retry', () {
+  group('Automatic retry', () {
+    late MockSupabaseHttpClient httpClient;
+    late SupabaseStorageClient retryingClient;
+
     setUp(() {
-      // init SupabaseClient with test url & test key
-      client = SupabaseStorageClient(
+      httpClient = MockSupabaseHttpClient();
+      retryingClient = SupabaseStorageClient(
         '$supabaseUrl/storage/v1',
         {'Authorization': 'Bearer $supabaseKey'},
-        retryOptions: const SupabaseRetryOptions(count: 5),
-        // The first three uploads fail as if the device were offline, the
-        // fourth one succeeds.
-        httpClient: MockSupabaseHttpClient()
-          ..stub({'Key': 'public/a.txt'}, statusCode: 201)
-          ..stubError(ClientException('Offline'), times: 3),
+        httpClient: httpClient,
       );
     });
 
-    test('Upload fails without retry', () async {
-      final file = File('a.txt');
-      file.writeAsStringSync('File content');
+    /// Declares a test whose retries wait no backoff.
+    void retryTest(String description, Future<void> Function() body) =>
+        test(description, () => runWithRetryJitter(0, body));
 
-      final uploadTask = client
-          .from('public')
-          .upload(
-            'a.txt',
-            file,
-            retryOptions: const SupabaseRetryOptions(count: 1),
-          );
+    retryTest('retries a download and counts the retries', () async {
+      httpClient.stubStatuses([503, 502, 200], body: {});
+
+      await retryingClient.from('public').download('a.txt');
+
+      expect(
+        httpClient.requests.map((request) => request.headers['X-Retry-Count']),
+        [null, '1', '2'],
+      );
+    });
+
+    retryTest('gives up after 3 attempts', () async {
+      httpClient.stubStatuses([503], body: {'message': 'unavailable'});
+
       await expectLater(
-        uploadTask,
+        retryingClient.from('public').download('a.txt'),
         throwsA(
-          isA<StorageTransportException>()
-              .having((error) => error.cause, 'cause', isA<ClientException>())
-              .having((error) => error.message, 'message', contains('Offline')),
+          isA<StorageApiException>().having(
+            (error) => error.statusCode,
+            'statusCode',
+            503,
+          ),
         ),
       );
+      expect(httpClient.requests, hasLength(3));
     });
 
-    test('a read that gets no response throws a StorageTransportException', () {
-      final offlineClient = SupabaseStorageClient(
-        '$supabaseUrl/storage/v1',
-        {'Authorization': 'Bearer $supabaseKey'},
-        httpClient: MockSupabaseHttpClient()
-          ..stubError(ClientException('Offline')),
+    retryTest('retries every transient status', () async {
+      const statuses = [408, 500, 502, 503, 504, 520, 521, 522, 523, 524, 530];
+      for (final status in statuses) {
+        httpClient.reset();
+        httpClient.stubStatuses([status, 200], body: {});
+
+        await retryingClient.from('public').download('a.txt');
+
+        expect(httpClient.requests, hasLength(2), reason: '$status');
+      }
+    });
+
+    retryTest('does not retry any other error status', () async {
+      for (final status in [400, 401, 404, 409, 501]) {
+        httpClient.reset();
+        httpClient.stubStatuses([status, 200], body: {'message': 'error'});
+
+        await expectLater(
+          retryingClient.from('public').download('a.txt'),
+          throwsA(isA<StorageApiException>()),
+        );
+        expect(httpClient.requests, hasLength(1), reason: '$status');
+      }
+    });
+
+    retryTest('retries a read that gets no response', () async {
+      httpClient
+        ..stub(testBucketJson)
+        ..stubError(ClientException('Offline'), times: 1);
+
+      final bucket = await retryingClient.getBucket('test_bucket');
+
+      expect(bucket.id, 'test_bucket');
+      expect(httpClient.requests, hasLength(2));
+    });
+
+    retryTest('retries a listing, which is sent as a POST', () async {
+      httpClient.stubStatuses([503, 200], body: {'objects': []});
+
+      await retryingClient.from('public').list();
+
+      expect(httpClient.requests, hasLength(2));
+      expect(httpClient.requests.last.method, HttpMethod.post.value);
+    });
+
+    retryTest('retries a streamed download until its head arrives', () async {
+      httpClient.stubStatuses([503, 200], body: {});
+
+      final download = await retryingClient
+          .from('public')
+          .downloadStream('a.txt');
+      await download.drain<void>();
+
+      expect(httpClient.requests, hasLength(2));
+    });
+
+    retryTest('never retries a request that changes something', () async {
+      final requests = <Future<void> Function(StorageFileApi api)>[
+        (api) => api.createSignedUrl('a.txt', 60),
+        (api) => api.move('a.txt', 'b.txt'),
+        (api) => api.copy('a.txt', 'b.txt'),
+        (api) => api.remove(['a.txt']),
+      ];
+      for (final request in requests) {
+        httpClient.reset();
+        httpClient.stubStatuses([503, 200], body: {});
+
+        await expectLater(
+          request(retryingClient.from('public')),
+          throwsA(isA<StorageApiException>()),
+        );
+        expect(httpClient.requests, hasLength(1));
+      }
+    });
+
+    retryTest('retries a 429 only when Retry-After says when', () async {
+      httpClient.stubStatuses([429, 200], body: {'message': 'slow down'});
+
+      await expectLater(
+        retryingClient.from('public').download('a.txt'),
+        throwsA(isA<StorageApiException>()),
+      );
+      expect(httpClient.requests, hasLength(1));
+
+      httpClient.reset();
+      httpClient.stubStatuses(
+        [429, 200],
+        body: {},
+        headers: {'Retry-After': '1'},
+      );
+      final stopwatch = Stopwatch()..start();
+
+      await retryingClient.from('public').download('a.txt');
+
+      expect(httpClient.requests, hasLength(2));
+      expect(stopwatch.elapsedMilliseconds, greaterThanOrEqualTo(1000));
+    });
+
+    retryTest('does not retry when Retry-After asks for over 20 s', () async {
+      httpClient.stubStatuses(
+        [503, 200],
+        body: {},
+        headers: {'Retry-After': '21'},
       );
 
-      return expectLater(
-        offlineClient.from('public').list(),
-        throwsA(
-          isA<StorageTransportException>()
-              .having((error) => error.cause, 'cause', isA<ClientException>())
-              .having(
-                (error) => error,
-                'type',
-                isA<SupabaseTransportException>(),
-              )
-              .having(
-                (error) => error,
-                'type',
-                isNot(isA<SupabaseApiException>()),
+      await expectLater(
+        retryingClient.from('public').download('a.txt'),
+        throwsA(isA<StorageApiException>()),
+      );
+      expect(httpClient.requests, hasLength(1));
+    });
+
+    test('the n-th retry waits up to 500 ms times 2^(n - 1)', () async {
+      httpClient.stubStatuses([503, 503, 200], body: {});
+      final stopwatch = Stopwatch()..start();
+
+      await runWithRetryJitter(
+        0.2,
+        () => retryingClient.from('public').download('a.txt'),
+      );
+
+      // 20% of 500 ms before the first retry and of 1 s before the second.
+      expect(stopwatch.elapsedMilliseconds, greaterThanOrEqualTo(300));
+      expect(httpClient.requests, hasLength(3));
+    });
+
+    test('an abort during the delay before a retry ends the request', () async {
+      httpClient.stubStatuses([503, 200], body: {});
+
+      await expectLater(
+        runWithRetryJitter(
+          1,
+          () => retryingClient
+              .from('public')
+              .download(
+                'a.txt',
+                abortSignal: Future.delayed(const Duration(milliseconds: 50)),
               ),
         ),
+        throwsA(isA<RequestAbortedException>()),
       );
+      expect(httpClient.requests, hasLength(1));
     });
 
-    test('an error response carries its headers and body', () {
-      final failingClient = SupabaseStorageClient(
+    retryTest('autoRetry: false sends every request once', () async {
+      httpClient.stubStatuses([503, 200], body: {});
+      final nonRetryingClient = SupabaseStorageClient(
         '$supabaseUrl/storage/v1',
         {'Authorization': 'Bearer $supabaseKey'},
-        httpClient: MockSupabaseHttpClient()
-          ..stub(
-            {'message': 'Object not found', 'code': 'NoSuchKey'},
-            statusCode: 404,
-            headers: {'sb-request-id': 'request-1'},
+        httpClient: httpClient,
+        autoRetry: false,
+      );
+
+      await expectLater(
+        nonRetryingClient.from('public').download('a.txt'),
+        throwsA(isA<StorageApiException>()),
+      );
+      expect(httpClient.requests, hasLength(1));
+    });
+
+    retryTest(
+      'a read that gets no response throws a StorageTransportException',
+      () {
+        httpClient.stubError(ClientException('Offline'));
+
+        return expectLater(
+          retryingClient.from('public').list(),
+          throwsA(
+            isA<StorageTransportException>()
+                .having((error) => error.cause, 'cause', isA<ClientException>())
+                .having(
+                  (error) => error,
+                  'type',
+                  isA<SupabaseTransportException>(),
+                )
+                .having(
+                  (error) => error,
+                  'type',
+                  isNot(isA<SupabaseApiException>()),
+                ),
           ),
+        );
+      },
+    );
+
+    test('an error response carries its headers and body', () {
+      httpClient.stub(
+        {'message': 'Object not found', 'code': 'NoSuchKey'},
+        statusCode: 404,
+        headers: {'sb-request-id': 'request-1'},
       );
 
       return expectLater(
-        failingClient.from('public').list(),
+        retryingClient.from('public').list(),
         throwsA(
           isA<StorageApiException>()
               .having((error) => error.errorCode, 'errorCode', 'NoSuchKey')
@@ -1577,89 +1739,6 @@ void main() {
               ),
         ),
       );
-    });
-
-    test('should upload file with few network failures', () async {
-      final file = File('a.txt');
-      file.writeAsStringSync('File content');
-
-      final response = await client
-          .from('public')
-          .upload('a.txt', file, fileOptions: const FileOptions(upsert: true));
-      expect(response.id, isNull);
-      expect(response.path, 'a.txt');
-      expect(response.fullPath, 'public/a.txt');
-    });
-
-    test(
-      'aborting during the delay before a retry makes no further attempt',
-      () async {
-        final file = File('a.txt');
-        file.writeAsStringSync('File content');
-
-        final failingHttpClient = MockSupabaseHttpClient()
-          ..stub({'Key': 'public/a.txt'}, statusCode: 201)
-          ..stubError(ClientException('Offline'), times: 1);
-        final retryingClient = SupabaseStorageClient(
-          '$supabaseUrl/storage/v1',
-          {'Authorization': 'Bearer $supabaseKey'},
-          retryOptions: const SupabaseRetryOptions(
-            count: 5,
-            initialDelay: Duration(seconds: 10),
-          ),
-          httpClient: failingHttpClient,
-        );
-        final abortSignal = Completer<void>();
-
-        final future = retryingClient
-            .from('public')
-            .upload(
-              'a.txt',
-              file,
-              fileOptions: const FileOptions(upsert: true),
-              abortSignal: abortSignal.future,
-            );
-
-        await Future.delayed(const Duration(milliseconds: 50));
-        abortSignal.complete();
-
-        await expectLater(future, throwsA(isA<RequestAbortedException>()));
-        expect(failingHttpClient.requests, hasLength(1));
-      },
-    );
-
-    test('should upload binary with few network failures', () async {
-      final file = File('a.txt');
-      file.writeAsStringSync('File content');
-
-      final response = await client
-          .from('public')
-          .uploadBinary(
-            'a.txt',
-            file.readAsBytesSync(),
-            fileOptions: const FileOptions(upsert: true),
-          );
-      expect(response.path, 'a.txt');
-      expect(response.fullPath, 'public/a.txt');
-    });
-
-    test('should update file with few network failures', () async {
-      final file = File('a.txt');
-      file.writeAsStringSync('File content');
-
-      final response = await client.from('public').update('a.txt', file);
-      expect(response.path, 'a.txt');
-      expect(response.fullPath, 'public/a.txt');
-    });
-    test('should update binary with few network failures', () async {
-      final file = File('a.txt');
-      file.writeAsStringSync('File content');
-
-      final response = await client
-          .from('public')
-          .updateBinary('a.txt', file.readAsBytesSync());
-      expect(response.path, 'a.txt');
-      expect(response.fullPath, 'public/a.txt');
     });
   });
 
@@ -1774,10 +1853,6 @@ void main() {
         '$supabaseUrl/storage/v1',
         {},
         httpClient: customHttpClient,
-        retryOptions: const SupabaseRetryOptions(
-          count: 2,
-          initialDelay: Duration.zero,
-        ),
         accessToken: () async {
           calls++;
           throw error;

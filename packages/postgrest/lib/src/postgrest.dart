@@ -23,9 +23,9 @@ class PostgrestClient {
   /// somewhere other than on the isolates the default codec spawns. A codec
   /// passed here is owned by the caller and is not disposed by [dispose]
   ///
-  /// [retryOptions] configures the automatic retry of GET and HEAD requests
-  /// that fail with a retryable status code or a network error. Use
-  /// [PostgrestBuilder.retry] to override it for a single request.
+  /// [autoRetry] turns the automatic retry of GET and HEAD requests on or
+  /// off, see [PostgrestBuilder.retry], which also overrides it for a single
+  /// request.
   ///
   /// [requestTimeout] optionally bounds how long a single request attempt may
   /// go without progress, see [PostgrestBuilder.requestTimeout], which also
@@ -44,7 +44,7 @@ class PostgrestClient {
     String? schema,
     Client? httpClient,
     AsyncJsonCodec? jsonCodec,
-    this.retryOptions = const SupabaseRetryOptions(),
+    this.autoRetry = true,
     this.requestTimeout,
     Future<String?> Function()? accessToken,
   }) : assert(
@@ -84,7 +84,7 @@ class PostgrestClient {
     required String schema,
     required this.httpClient,
     required AsyncJsonCodec jsonCodec,
-    required this.retryOptions,
+    required this.autoRetry,
     required this.requestTimeout,
   }) : _schema = schema,
        _schemaIsExplicit = true,
@@ -120,8 +120,10 @@ class PostgrestClient {
   final AsyncJsonCodec _jsonCodec;
   final bool _ownsJsonCodec;
 
-  /// Configures the automatic retry of GET and HEAD requests.
-  final SupabaseRetryOptions retryOptions;
+  /// Whether GET and HEAD requests are retried automatically.
+  ///
+  /// {@macro postgrest_auto_retry}
+  final bool autoRetry;
 
   /// Bounds how long a single request attempt may go without progress,
   /// `null` for no timeout.
@@ -141,7 +143,7 @@ class PostgrestClient {
       schema: schema ?? _schema,
       httpClient: httpClient,
       jsonCodec: _jsonCodec,
-      retryOptions: retryOptions,
+      autoRetry: autoRetry,
       requestTimeout: requestTimeout,
     );
   }
@@ -191,7 +193,7 @@ class PostgrestClient {
       schema: schema,
       httpClient: httpClient,
       jsonCodec: _jsonCodec,
-      retryOptions: retryOptions,
+      autoRetry: autoRetry,
       requestTimeout: requestTimeout,
     );
   }
@@ -229,7 +231,7 @@ class PostgrestClient {
       schema: schema ?? _schema,
       httpClient: httpClient,
       jsonCodec: _jsonCodec,
-      retryOptions: retryOptions,
+      autoRetry: autoRetry,
       requestTimeout: requestTimeout,
     ).rpc(params, get);
   }

@@ -27,7 +27,7 @@ void main() {
       httpClient: httpClient,
       requestTimeout: requestTimeout,
       postgrestOptions: PostgrestClientOptions(
-        retryOptions: const SupabaseRetryOptions(count: 0),
+        autoRetry: false,
         requestTimeout: postgrestTimeout,
       ),
       authOptions: AuthClientOptions(

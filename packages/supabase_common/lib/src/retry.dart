@@ -1,14 +1,16 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:clock/clock.dart';
 import 'package:http/http.dart' show RequestAbortedException;
 import 'package:http_parser/http_parser.dart' show parseHttpDate;
 import 'package:supabase_common/src/http_header.dart';
 import 'package:supabase_common/src/retry_options.dart';
+import 'package:supabase_common/src/retry_policy.dart';
 import 'package:supabase_common/src/trace_scope.dart';
 
 /// Calls [action], retrying it so long as [retryIf] returns `true` for the
-/// thrown [Exception], up to [SupabaseRetryOptions.count] times.
+/// thrown [Exception], up to [RetryPolicy.count] times.
 ///
 /// A client that retries on what the server answered, a `503` for example,
 /// passes [retryIfResult]. A result it returns `true` for is retried like a
@@ -22,9 +24,9 @@ import 'package:supabase_common/src/trace_scope.dart';
 /// The delay before the next attempt is the one [retryAfter] returns for the
 /// outcome being retried, the thrown exception or the result, typically read
 /// from a `Retry-After` header with [parseRetryAfter]. An outcome [retryAfter]
-/// asks to wait longer than [SupabaseRetryOptions.maxDelay] for is not
+/// asks to wait longer than [RetryPolicy.maxDelay] for is not
 /// retried, but rethrown or returned as is. When [retryAfter] is omitted or
-/// returns `null`, the jittered backoff of [options] is waited instead.
+/// returns `null`, [RetryPolicy.delay] of [options] is waited instead.
 ///
 /// A [RequestAbortedException] is never retried. Completing [abortSignal],
 /// with a value or an error, while the delay before the next attempt is
@@ -35,7 +37,7 @@ import 'package:supabase_common/src/trace_scope.dart';
 /// for the first attempt is shared by the ones that follow.
 Future<T> retry<T extends Object>(
   FutureOr<T> Function() action, {
-  SupabaseRetryOptions options = const SupabaseRetryOptions(),
+  RetryPolicy options = const SupabaseRetryOptions(),
   FutureOr<bool> Function(Exception)? retryIf,
   FutureOr<bool> Function(T)? retryIfResult,
   FutureOr<void> Function(Exception)? onRetry,
@@ -55,7 +57,7 @@ Future<T> retry<T extends Object>(
 
 Future<T> _retry<T extends Object>(
   FutureOr<T> Function() action, {
-  required SupabaseRetryOptions options,
+  required RetryPolicy options,
   required FutureOr<bool> Function(Exception)? retryIf,
   required FutureOr<bool> Function(T)? retryIfResult,
   required FutureOr<void> Function(Exception)? onRetry,
@@ -89,7 +91,10 @@ Future<T> _retry<T extends Object>(
       if (onRetry != null) {
         await onRetry(error);
       }
-      await _delayUnlessAborted(delay, abortSignal);
+      await _delayUnlessAborted(
+        _skipDelay ? Duration.zero : delay,
+        abortSignal,
+      );
       retries++;
       continue;
     }
@@ -100,10 +105,33 @@ Future<T> _retry<T extends Object>(
     if (delay == null) {
       return result;
     }
-    await _delayUnlessAborted(delay, abortSignal);
+    await _delayUnlessAborted(_skipDelay ? Duration.zero : delay, abortSignal);
     retries++;
   }
 }
+
+final _skipDelayKey = Object();
+
+bool get _skipDelay => Zone.current[_skipDelayKey] == true;
+
+/// Awaits [body] with every retry [retry] makes in it sent at once, instead
+/// of after its backoff or `Retry-After` delay.
+///
+/// Which failures are retried and how often stays the same, so a test can
+/// exercise retry handling without waiting for the real delays. The future
+/// [body] returns is awaited in that zone too, so a lazy request builder that
+/// only starts once it is awaited is covered as well.
+Future<R> runWithoutRetryDelays<R>(Future<R> Function() body) =>
+    runZoned(() async {
+      final result = await body();
+      return result;
+    }, zoneValues: {_skipDelayKey: true});
+
+final _digits = RegExp(r'^\d+$');
+
+/// Far longer than any client waits, and small enough that a [Duration] of
+/// it cannot overflow.
+const _maxRetryAfterSeconds = 4294967296;
 
 /// The wait a `Retry-After` header in [headers] asks for, or `null` when there
 /// is none or it carries no usable timing.
@@ -122,9 +150,11 @@ Duration? parseRetryAfter(Map<String, String> headers) {
   if (value == null || value.isEmpty) {
     return null;
   }
-  final seconds = int.tryParse(value);
-  if (seconds != null) {
-    return seconds > 0 ? Duration(seconds: seconds) : null;
+  if (_digits.hasMatch(value)) {
+    final seconds = int.tryParse(value) ?? _maxRetryAfterSeconds;
+    return seconds > 0
+        ? Duration(seconds: min(seconds, _maxRetryAfterSeconds))
+        : null;
   }
   final DateTime date;
   try {

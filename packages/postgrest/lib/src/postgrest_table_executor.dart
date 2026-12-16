@@ -77,12 +77,8 @@ final class PostgrestHttpTableExecutor implements PostgrestTableExecutor {
       configured = configured.setHeader(key, value);
     }
     final retryEnabled = options.retryEnabled;
-    final retryCount = options.retryCount;
-    if (retryEnabled != null || retryCount != null) {
-      configured = configured.retry(
-        enabled: retryEnabled ?? client.retryOptions.enabled,
-        count: retryCount,
-      );
+    if (retryEnabled != null) {
+      configured = configured.retry(enabled: retryEnabled);
     }
     final requestTimeout = options.requestTimeout;
     if (requestTimeout != null) {

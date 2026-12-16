@@ -9,8 +9,7 @@ export 'package:supabase_common/supabase_common.dart'
         SortDirection,
         SupabaseApiException,
         SupabaseException,
-        SupabaseTransportException,
-        SupabaseRetryOptions;
+        SupabaseTransportException;
 
 export 'src/download_stream_helpers.dart' show StorageByteStream;
 export 'src/resumable_upload.dart'

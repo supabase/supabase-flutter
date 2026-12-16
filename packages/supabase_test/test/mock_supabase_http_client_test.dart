@@ -566,17 +566,17 @@ void main() {
     test('a client with retries rides out the failures', () async {
       final retrying = testSupabaseClient(
         httpClient: httpClient,
-        retryOptions: const SupabaseRetryOptions(
-          initialDelay: Duration.zero,
-          maxDelay: Duration.zero,
-        ),
+        autoRetry: true,
       );
       addTearDown(retrying.dispose);
       httpClient
         ..stubTable('todos', rows: [])
         ..stubError(http.ClientException('Offline'), times: 2);
 
-      expect(await retrying.from('todos').select(), isEmpty);
+      expect(
+        await withoutRetryDelays(() => retrying.from('todos').select()),
+        isEmpty,
+      );
       expect(httpClient.requests, hasLength(3));
     });
 
@@ -602,7 +602,7 @@ void main() {
         ),
         postgrestOptions: const PostgrestClientOptions(
           requestTimeout: Duration(milliseconds: 50),
-          retryOptions: SupabaseRetryOptions(count: 0),
+          autoRetry: false,
         ),
       );
       addTearDown(stalling.dispose);

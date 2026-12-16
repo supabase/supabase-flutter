@@ -27,7 +27,7 @@ The repository follows a layered dependency structure:
 - **supabase_auth**: Authentication client (sessions, JWT, OAuth)
 - **postgrest**: Database query client with ORM-style API
 - **supabase_realtime**: WebSocket client for real-time subscriptions
-- **supabase_storage**: File storage client with retry logic
+- **supabase_storage**: File storage client that retries reads
 - **iceberg**: Apache Iceberg REST Catalog client used by storage analytics buckets
 - **supabase_functions**: Edge functions invocation client
 - **yet_another_json_isolate**: JSON parsing in separate isolate for performance
@@ -242,7 +242,7 @@ Each package has its own exception hierarchy:
 - **supabase_auth**: `AuthException` (base), with specialized subclasses like `AuthApiException`, `AuthRetryableFetchException`
 - **postgrest**: HTTP-based error responses
 - **realtime**: `RealtimeSubscribeException` with status tracking
-- **storage**: Retry logic with exponential backoff, opt-in through `SupabaseRetryOptions`
+- **storage**: Reads retry with backoff, switched by `StorageClientOptions.autoRetry`
 
 ### Platform Differences
 
@@ -262,7 +262,7 @@ This enables:
 All clients accept options classes for customization:
 - `PostgrestClientOptions`: Custom schema access
 - `AuthClientOptions`: Auto-refresh tokens, PKCE vs implicit flow
-- `StorageClientOptions`: Retry configuration for uploads
+- `StorageClientOptions`: Retry of reads, resumable uploads
 - `FunctionsClientOptions`: Edge function region selection
 - `RealtimeClientOptions`: WebSocket timeout configuration
 

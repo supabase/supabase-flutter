@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:postgrest/postgrest.dart';
 import 'package:supabase_test/supabase_test.dart';
+import 'package:supabase_common/supabase_common.dart' show runWithRetryJitter;
 import 'package:test/test.dart';
 
 import 'goldens/hostile_schema.dart' as hostile;
@@ -1389,13 +1390,13 @@ void main() {
         final retrying = PostgrestClient(
           'http://localhost/rest/v1',
           httpClient: httpClient,
-          retryOptions: const SupabaseRetryOptions(initialDelay: Duration.zero),
         );
         addTearDown(retrying.dispose);
 
-        final int? count = await retrying.rpc
-            .countBooks(get: true)
-            .retry(count: 1);
+        final int? count = await runWithRetryJitter(
+          0,
+          () => retrying.rpc.countBooks(get: true),
+        );
 
         expect(count, 3);
         expect(httpClient.requests, hasLength(2));
@@ -1408,12 +1409,11 @@ void main() {
       final retrying = PostgrestClient(
         'http://localhost/rest/v1',
         httpClient: httpClient,
-        retryOptions: const SupabaseRetryOptions(initialDelay: Duration.zero),
       );
       addTearDown(retrying.dispose);
 
       await expectLater(
-        () => retrying.rpc.touchBook(bookId: 2).retry(count: 1),
+        () => retrying.rpc.touchBook(bookId: 2),
         throwsA(isA<PostgrestException>()),
       );
       expect(httpClient.requests, hasLength(1));

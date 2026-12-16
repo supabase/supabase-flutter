@@ -26,7 +26,7 @@ class PostgrestQueryBuilder {
     String? schema,
     Client? httpClient,
     AsyncJsonCodec? jsonCodec,
-    SupabaseRetryOptions retryOptions = const SupabaseRetryOptions(),
+    bool autoRetry = true,
     Duration? requestTimeout,
   }) : _config = _RequestConfig(
          url: url,
@@ -34,7 +34,7 @@ class PostgrestQueryBuilder {
          schema: schema,
          httpClient: httpClient,
          jsonCodec: jsonCodec,
-         retry: retryOptions,
+         autoRetry: autoRetry,
          requestTimeout: requestTimeout,
        );
 
@@ -303,13 +303,9 @@ class PostgrestQueryBuilder {
 
   /// Overrides the retry behavior of the requests built by this builder.
   ///
-  /// See [PostgrestBuilder.retry] for the parameters.
-  PostgrestQueryBuilder retry({bool enabled = true, int? count}) {
-    return PostgrestQueryBuilder._(
-      _config.copyWith(
-        retry: _config.retry.copyWith(enabled: enabled, count: count),
-      ),
-    );
+  /// See [PostgrestBuilder.retry].
+  PostgrestQueryBuilder retry({bool enabled = true}) {
+    return PostgrestQueryBuilder._(_config.copyWith(autoRetry: enabled));
   }
 
   /// Bounds how long a single attempt of the requests built by this builder
