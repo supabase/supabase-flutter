@@ -150,7 +150,8 @@ constants but no insert or update type, so writes to them do not compile.
   them. Query those through a second request, or add a computed relationship,
   a function taking the row and returning rows of a table, which gets one.
 - **A name has a suffix.** A name the generated code itself uses, such as
-  `String`, gets `$`.
+  `String`, a reserved word, such as `class`, and `await`, `yield` and
+  `dynamic` get `$`. Other keywords, such as `type`, are kept as they are.
 - **A function has no method.** The doc comment of the `DatabaseFunctions`
   extension lists it with the reason. Call it untyped with
   `supabase.rpc('fn', params: {...})`.
