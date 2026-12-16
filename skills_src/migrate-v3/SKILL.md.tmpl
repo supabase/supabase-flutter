@@ -42,18 +42,20 @@ checks that make the migration complete.
    to commit or stash them first so the migration is one reviewable diff.
 3. Save the output of `{{analyze}}` on v2. Issues that exist before the
    migration are the baseline, and step 9 is measured against it. If
-   `pubspec.yaml` already depends on v3, take it with the committed one:
+   `git diff -- pubspec.yaml` shows an uncommitted upgrade to v3, take it
+   with the committed `pubspec.yaml`:
 
    ```sh
-   git stash push -m v3-upgrade -- pubspec.yaml
+   cp pubspec.yaml pubspec.yaml.v3
+   git checkout -- pubspec.yaml
    {{pub}} get
    {{analyze}}
-   git stash pop
+   mv pubspec.yaml.v3 pubspec.yaml
    {{pub}} get
    ```
 
-   Without a commit on v2 to go back to, there is no baseline, and every
-   issue in step 9 counts.
+   If the upgrade is already committed, or there is no commit on v2, there
+   is no baseline, and every issue in step 9 counts.
 4. Check for a `supabase/` folder with `config.toml` and `migrations/`. It
    decides the source of the generated types in step 4.
 
