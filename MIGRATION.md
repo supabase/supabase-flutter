@@ -1255,18 +1255,25 @@ Future<void> main() async {
   runApp(const App());
 }
 
-class App extends StatelessWidget {
+class App extends StatefulWidget {
   const App({super.key});
 
   @override
+  State<App> createState() => _AppState();
+}
+
+class _AppState extends State<App> {
+  final _auth = Supabase.instance.client.auth;
+  late final _authStateChanges = _auth.onAuthStateChange;
+
+  @override
   Widget build(BuildContext context) {
-    final auth = Supabase.instance.client.auth;
     return StreamBuilder<AuthState>(
-      stream: auth.onAuthStateChange,
+      stream: _authStateChanges,
       builder: (context, snapshot) => switch (snapshot.connectionState) {
         ConnectionState.none ||
         ConnectionState.waiting => const CircularProgressIndicator(),
-        _ when auth.currentSession == null => const SignInApp(),
+        _ when _auth.currentSession == null => const SignInApp(),
         _ => const HomeApp(),
       },
     );
