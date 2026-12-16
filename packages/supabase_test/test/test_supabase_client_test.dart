@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:clock/clock.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase/supabase.dart';
 import 'package:supabase_test/supabase_test.dart';
@@ -99,13 +102,10 @@ void main() {
       autoRetry: true,
     );
     addTearDown(supabase.dispose);
-    final stopwatch = Stopwatch()..start();
 
-    await withoutRetryDelays(() => supabase.from('todos').select());
+    _expectCompletesWithoutWaiting(() => supabase.from('todos').select());
 
     expect(httpClient.requests, hasLength(4));
-    // The real delays add up to as much as 7 seconds.
-    expect(stopwatch.elapsed, lessThan(const Duration(seconds: 1)));
   });
 
   test('withoutRetryDelays also covers storage reads', () async {
@@ -117,7 +117,7 @@ void main() {
     );
     addTearDown(supabase.dispose);
 
-    await withoutRetryDelays(
+    _expectCompletesWithoutWaiting(
       () => supabase.storage.from('avatars').download('a.png'),
     );
 
@@ -151,12 +151,10 @@ void main() {
     );
     addTearDown(supabase.dispose);
     await signInTestUser(supabase.auth);
-    final stopwatch = Stopwatch()..start();
 
-    await withoutRetryDelays(supabase.auth.refreshSession);
+    _expectCompletesWithoutWaiting(supabase.auth.refreshSession);
 
     expect(httpClient.requestsTo('/auth/v1/token'), hasLength(4));
-    expect(stopwatch.elapsed, lessThan(const Duration(seconds: 1)));
   });
 
   group('signInTestUser', () {
@@ -347,5 +345,14 @@ void main() {
       throwsA(isA<AuthException>()),
     );
     expect(httpClient.requests, hasLength(1));
+  });
+}
+
+void _expectCompletesWithoutWaiting(Future<Object?> Function() body) {
+  fakeAsync((async) {
+    var completed = false;
+    unawaited(withoutRetryDelays(body).then((_) => completed = true));
+    async.elapse(Duration.zero);
+    expect(completed, isTrue);
   });
 }
