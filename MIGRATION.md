@@ -1237,8 +1237,10 @@ final session = Supabase.instance.client.auth.currentSession;
 runApp(session == null ? const SignInApp() : const HomeApp());
 ```
 
-Build the screen from `onAuthStateChange` instead. Its first event, `AuthInitialSession`, carries
-the persisted session, and the session of the callback follows as `AuthSignedIn`:
+Rebuild the screen on every `onAuthStateChange` event instead. Its first event,
+`AuthInitialSession`, carries the persisted session, and the session of the callback follows as
+`AuthSignedIn`. Reading `currentSession` on each event also keeps the sign-in screen when the
+callback fails and the stream emits an error:
 
 ```dart file
 // After
@@ -1258,12 +1260,14 @@ class App extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final auth = Supabase.instance.client.auth;
     return StreamBuilder<AuthState>(
-      stream: Supabase.instance.client.auth.onAuthStateChange,
-      builder: (context, snapshot) => switch (snapshot.data) {
-        null => const CircularProgressIndicator(),
-        AuthState(session: null) => const SignInApp(),
-        AuthState() => const HomeApp(),
+      stream: auth.onAuthStateChange,
+      builder: (context, snapshot) => switch (snapshot.connectionState) {
+        ConnectionState.none ||
+        ConnectionState.waiting => const CircularProgressIndicator(),
+        _ when auth.currentSession == null => const SignInApp(),
+        _ => const HomeApp(),
       },
     );
   }
