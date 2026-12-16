@@ -205,6 +205,7 @@ extension type const StringDocument.fromJson(Map<String, dynamic> _json)
     List<List<int>>? classSValueNext,
     required StringDocumentString? string,
     required List<StringDocumentItemsItem?>? items,
+    String? required,
     required int int$,
     num? num$,
     required bool bool$,
@@ -214,6 +215,7 @@ extension type const StringDocument.fromJson(Map<String, dynamic> _json)
     'class\'s \$value\nnext': ?classSValueNext,
     'string': string,
     'items': items,
+    'required': ?required,
     'int': int$,
     'num': ?num$,
     'bool': bool$,
@@ -249,6 +251,7 @@ extension type const StringDocument.fromJson(Map<String, dynamic> _json)
             },
           )
           .toList();
+  String? get required => _json['required'] as String?;
   int get int$ => (_json['int'] as num).toInt();
   num? get num$ => _json['num'] as num?;
   bool get bool$ => _json['bool'] as bool;
@@ -2796,6 +2799,566 @@ class TeamBadge {
   );
 }
 
+/// A row of the `type` table, as `select()` reads it with every column.
+extension type const TypeRow(Map<String, dynamic> _json) implements Object {
+  String get abstract => _json['abstract'] as String;
+  String? get as => _json['as'] as String?;
+  String get async => _json['async'] as String;
+  String? get await => _json['await'] as String?;
+  String get base => _json['base'] as String;
+  String? get covariant => _json['covariant'] as String?;
+  String get deferred => _json['deferred'] as String;
+  String? get export => _json['export'] as String?;
+  String get extension => _json['extension'] as String;
+  String? get external => _json['external'] as String?;
+  String get factory => _json['factory'] as String;
+  String? get get => _json['get'] as String?;
+  String get hide => _json['hide'] as String;
+  String? get implements => _json['implements'] as String?;
+  String get import => _json['import'] as String;
+  String? get interface => _json['interface'] as String?;
+  String get late => _json['late'] as String;
+  String? get library => _json['library'] as String?;
+  String get mixin => _json['mixin'] as String;
+  String? get of => _json['of'] as String?;
+  int get on => _json['on'] as int;
+  String? get operator => _json['operator'] as String?;
+  String get part => _json['part'] as String;
+  String? get required => _json['required'] as String?;
+  String get sealed => _json['sealed'] as String;
+  String? get set => _json['set'] as String?;
+  String get show => _json['show'] as String;
+  String? get static => _json['static'] as String?;
+  String get sync => _json['sync'] as String;
+  String? get type => _json['type'] as String?;
+  String get typedef => _json['typedef'] as String;
+  String? get when => _json['when'] as String?;
+  String get yield => _json['yield'] as String;
+
+  /// The row as decoded from the response.
+  Map<String, dynamic> toJson() => _json;
+}
+
+/// Values for inserting a row into `type`. Columns that are nullable, identity,
+/// or covered by a database default are optional; a column left out gets its
+/// database default, and `null` inserts SQL NULL. Columns the database always
+/// generates itself are left out entirely.
+extension type const TypeInsert._(Map<String, dynamic> _json)
+    implements Object {
+  factory TypeInsert({
+    required String abstract,
+    String? as,
+    required String async,
+    String? await,
+    required String base,
+    String? covariant,
+    required String deferred,
+    String? export,
+    required String extension,
+    String? external,
+    required String factory,
+    String? get,
+    required String hide,
+    String? implements,
+    required String import,
+    String? interface,
+    required String late,
+    String? library,
+    required String mixin,
+    String? of,
+    required int on,
+    String? operator,
+    required String part,
+    String? required,
+    required String sealed,
+    String? set,
+    required String show,
+    String? static,
+    required String sync,
+    String? type,
+    required String typedef,
+    String? when,
+    required String yield,
+  }) = _TypeInsert;
+
+  /// Returns a copy with the given columns replaced. A column left out keeps
+  /// its current value, and `null` writes SQL NULL.
+  TypeInsert Function({
+    String abstract,
+    String? as,
+    String async,
+    String? await,
+    String base,
+    String? covariant,
+    String deferred,
+    String? export,
+    String extension,
+    String? external,
+    String factory,
+    String? get,
+    String hide,
+    String? implements,
+    String import,
+    String? interface,
+    String late,
+    String? library,
+    String mixin,
+    String? of,
+    int on,
+    String? operator,
+    String part,
+    String? required,
+    String sealed,
+    String? set,
+    String show,
+    String? static,
+    String sync,
+    String? type,
+    String typedef,
+    String? when,
+    String yield,
+  })
+  get copyWith =>
+      ({
+        Object abstract = const _Omitted(),
+        Object? as = const _Omitted(),
+        Object async = const _Omitted(),
+        Object? await = const _Omitted(),
+        Object base = const _Omitted(),
+        Object? covariant = const _Omitted(),
+        Object deferred = const _Omitted(),
+        Object? export = const _Omitted(),
+        Object extension = const _Omitted(),
+        Object? external = const _Omitted(),
+        Object factory = const _Omitted(),
+        Object? get = const _Omitted(),
+        Object hide = const _Omitted(),
+        Object? implements = const _Omitted(),
+        Object import = const _Omitted(),
+        Object? interface = const _Omitted(),
+        Object late = const _Omitted(),
+        Object? library = const _Omitted(),
+        Object mixin = const _Omitted(),
+        Object? of = const _Omitted(),
+        Object on = const _Omitted(),
+        Object? operator = const _Omitted(),
+        Object part = const _Omitted(),
+        Object? required = const _Omitted(),
+        Object sealed = const _Omitted(),
+        Object? set = const _Omitted(),
+        Object show = const _Omitted(),
+        Object? static = const _Omitted(),
+        Object sync = const _Omitted(),
+        Object? type = const _Omitted(),
+        Object typedef = const _Omitted(),
+        Object? when = const _Omitted(),
+        Object yield = const _Omitted(),
+      }) => TypeInsert._({
+        ..._json,
+        if (abstract is! _Omitted) 'abstract': abstract,
+        if (as is! _Omitted) 'as': as,
+        if (async is! _Omitted) 'async': async,
+        if (await is! _Omitted) 'await': await,
+        if (base is! _Omitted) 'base': base,
+        if (covariant is! _Omitted) 'covariant': covariant,
+        if (deferred is! _Omitted) 'deferred': deferred,
+        if (export is! _Omitted) 'export': export,
+        if (extension is! _Omitted) 'extension': extension,
+        if (external is! _Omitted) 'external': external,
+        if (factory is! _Omitted) 'factory': factory,
+        if (get is! _Omitted) 'get': get,
+        if (hide is! _Omitted) 'hide': hide,
+        if (implements is! _Omitted) 'implements': implements,
+        if (import is! _Omitted) 'import': import,
+        if (interface is! _Omitted) 'interface': interface,
+        if (late is! _Omitted) 'late': late,
+        if (library is! _Omitted) 'library': library,
+        if (mixin is! _Omitted) 'mixin': mixin,
+        if (of is! _Omitted) 'of': of,
+        if (on is! _Omitted) 'on': on,
+        if (operator is! _Omitted) 'operator': operator,
+        if (part is! _Omitted) 'part': part,
+        if (required is! _Omitted) 'required': required,
+        if (sealed is! _Omitted) 'sealed': sealed,
+        if (set is! _Omitted) 'set': set,
+        if (show is! _Omitted) 'show': show,
+        if (static is! _Omitted) 'static': static,
+        if (sync is! _Omitted) 'sync': sync,
+        if (type is! _Omitted) 'type': type,
+        if (typedef is! _Omitted) 'typedef': typedef,
+        if (when is! _Omitted) 'when': when,
+        if (yield is! _Omitted) 'yield': yield,
+      });
+
+  /// The values as they are sent, in a map that cannot be changed. Compare two
+  /// values through this map with deep equality, since `==` compares map
+  /// identity.
+  Map<String, dynamic> toJson() => Map.unmodifiable(_json);
+}
+
+extension type const _TypeInsert._(Map<String, dynamic> _json)
+    implements TypeInsert {
+  _TypeInsert({
+    required String abstract,
+    Object? as = const _Omitted(),
+    required String async,
+    Object? await = const _Omitted(),
+    required String base,
+    Object? covariant = const _Omitted(),
+    required String deferred,
+    Object? export = const _Omitted(),
+    required String extension,
+    Object? external = const _Omitted(),
+    required String factory,
+    Object? get = const _Omitted(),
+    required String hide,
+    Object? implements = const _Omitted(),
+    required String import,
+    Object? interface = const _Omitted(),
+    required String late,
+    Object? library = const _Omitted(),
+    required String mixin,
+    Object? of = const _Omitted(),
+    required int on,
+    Object? operator = const _Omitted(),
+    required String part,
+    Object? required = const _Omitted(),
+    required String sealed,
+    Object? set = const _Omitted(),
+    required String show,
+    Object? static = const _Omitted(),
+    required String sync,
+    Object? type = const _Omitted(),
+    required String typedef,
+    Object? when = const _Omitted(),
+    required String yield,
+  }) : _json = {
+         'abstract': abstract,
+         if (as is! _Omitted) 'as': as,
+         'async': async,
+         if (await is! _Omitted) 'await': await,
+         'base': base,
+         if (covariant is! _Omitted) 'covariant': covariant,
+         'deferred': deferred,
+         if (export is! _Omitted) 'export': export,
+         'extension': extension,
+         if (external is! _Omitted) 'external': external,
+         'factory': factory,
+         if (get is! _Omitted) 'get': get,
+         'hide': hide,
+         if (implements is! _Omitted) 'implements': implements,
+         'import': import,
+         if (interface is! _Omitted) 'interface': interface,
+         'late': late,
+         if (library is! _Omitted) 'library': library,
+         'mixin': mixin,
+         if (of is! _Omitted) 'of': of,
+         'on': on,
+         if (operator is! _Omitted) 'operator': operator,
+         'part': part,
+         if (required is! _Omitted) 'required': required,
+         'sealed': sealed,
+         if (set is! _Omitted) 'set': set,
+         'show': show,
+         if (static is! _Omitted) 'static': static,
+         'sync': sync,
+         if (type is! _Omitted) 'type': type,
+         'typedef': typedef,
+         if (when is! _Omitted) 'when': when,
+         'yield': yield,
+       };
+}
+
+/// Values for updating rows of `type`. All columns are optional; a column left
+/// out keeps its value, and `null` writes SQL NULL.
+extension type const TypeUpdate._(Map<String, dynamic> _json)
+    implements Object {
+  factory TypeUpdate({
+    String abstract,
+    String? as,
+    String async,
+    String? await,
+    String base,
+    String? covariant,
+    String deferred,
+    String? export,
+    String extension,
+    String? external,
+    String factory,
+    String? get,
+    String hide,
+    String? implements,
+    String import,
+    String? interface,
+    String late,
+    String? library,
+    String mixin,
+    String? of,
+    int on,
+    String? operator,
+    String part,
+    String? required,
+    String sealed,
+    String? set,
+    String show,
+    String? static,
+    String sync,
+    String? type,
+    String typedef,
+    String? when,
+    String yield,
+  }) = _TypeUpdate;
+
+  /// Returns a copy with the given columns replaced. A column left out keeps
+  /// its current value, and `null` writes SQL NULL.
+  TypeUpdate Function({
+    String abstract,
+    String? as,
+    String async,
+    String? await,
+    String base,
+    String? covariant,
+    String deferred,
+    String? export,
+    String extension,
+    String? external,
+    String factory,
+    String? get,
+    String hide,
+    String? implements,
+    String import,
+    String? interface,
+    String late,
+    String? library,
+    String mixin,
+    String? of,
+    int on,
+    String? operator,
+    String part,
+    String? required,
+    String sealed,
+    String? set,
+    String show,
+    String? static,
+    String sync,
+    String? type,
+    String typedef,
+    String? when,
+    String yield,
+  })
+  get copyWith =>
+      ({
+        Object abstract = const _Omitted(),
+        Object? as = const _Omitted(),
+        Object async = const _Omitted(),
+        Object? await = const _Omitted(),
+        Object base = const _Omitted(),
+        Object? covariant = const _Omitted(),
+        Object deferred = const _Omitted(),
+        Object? export = const _Omitted(),
+        Object extension = const _Omitted(),
+        Object? external = const _Omitted(),
+        Object factory = const _Omitted(),
+        Object? get = const _Omitted(),
+        Object hide = const _Omitted(),
+        Object? implements = const _Omitted(),
+        Object import = const _Omitted(),
+        Object? interface = const _Omitted(),
+        Object late = const _Omitted(),
+        Object? library = const _Omitted(),
+        Object mixin = const _Omitted(),
+        Object? of = const _Omitted(),
+        Object on = const _Omitted(),
+        Object? operator = const _Omitted(),
+        Object part = const _Omitted(),
+        Object? required = const _Omitted(),
+        Object sealed = const _Omitted(),
+        Object? set = const _Omitted(),
+        Object show = const _Omitted(),
+        Object? static = const _Omitted(),
+        Object sync = const _Omitted(),
+        Object? type = const _Omitted(),
+        Object typedef = const _Omitted(),
+        Object? when = const _Omitted(),
+        Object yield = const _Omitted(),
+      }) => TypeUpdate._({
+        ..._json,
+        if (abstract is! _Omitted) 'abstract': abstract,
+        if (as is! _Omitted) 'as': as,
+        if (async is! _Omitted) 'async': async,
+        if (await is! _Omitted) 'await': await,
+        if (base is! _Omitted) 'base': base,
+        if (covariant is! _Omitted) 'covariant': covariant,
+        if (deferred is! _Omitted) 'deferred': deferred,
+        if (export is! _Omitted) 'export': export,
+        if (extension is! _Omitted) 'extension': extension,
+        if (external is! _Omitted) 'external': external,
+        if (factory is! _Omitted) 'factory': factory,
+        if (get is! _Omitted) 'get': get,
+        if (hide is! _Omitted) 'hide': hide,
+        if (implements is! _Omitted) 'implements': implements,
+        if (import is! _Omitted) 'import': import,
+        if (interface is! _Omitted) 'interface': interface,
+        if (late is! _Omitted) 'late': late,
+        if (library is! _Omitted) 'library': library,
+        if (mixin is! _Omitted) 'mixin': mixin,
+        if (of is! _Omitted) 'of': of,
+        if (on is! _Omitted) 'on': on,
+        if (operator is! _Omitted) 'operator': operator,
+        if (part is! _Omitted) 'part': part,
+        if (required is! _Omitted) 'required': required,
+        if (sealed is! _Omitted) 'sealed': sealed,
+        if (set is! _Omitted) 'set': set,
+        if (show is! _Omitted) 'show': show,
+        if (static is! _Omitted) 'static': static,
+        if (sync is! _Omitted) 'sync': sync,
+        if (type is! _Omitted) 'type': type,
+        if (typedef is! _Omitted) 'typedef': typedef,
+        if (when is! _Omitted) 'when': when,
+        if (yield is! _Omitted) 'yield': yield,
+      });
+
+  /// The values as they are sent, in a map that cannot be changed. Compare two
+  /// values through this map with deep equality, since `==` compares map
+  /// identity.
+  Map<String, dynamic> toJson() => Map.unmodifiable(_json);
+}
+
+extension type const _TypeUpdate._(Map<String, dynamic> _json)
+    implements TypeUpdate {
+  _TypeUpdate({
+    Object abstract = const _Omitted(),
+    Object? as = const _Omitted(),
+    Object async = const _Omitted(),
+    Object? await = const _Omitted(),
+    Object base = const _Omitted(),
+    Object? covariant = const _Omitted(),
+    Object deferred = const _Omitted(),
+    Object? export = const _Omitted(),
+    Object extension = const _Omitted(),
+    Object? external = const _Omitted(),
+    Object factory = const _Omitted(),
+    Object? get = const _Omitted(),
+    Object hide = const _Omitted(),
+    Object? implements = const _Omitted(),
+    Object import = const _Omitted(),
+    Object? interface = const _Omitted(),
+    Object late = const _Omitted(),
+    Object? library = const _Omitted(),
+    Object mixin = const _Omitted(),
+    Object? of = const _Omitted(),
+    Object on = const _Omitted(),
+    Object? operator = const _Omitted(),
+    Object part = const _Omitted(),
+    Object? required = const _Omitted(),
+    Object sealed = const _Omitted(),
+    Object? set = const _Omitted(),
+    Object show = const _Omitted(),
+    Object? static = const _Omitted(),
+    Object sync = const _Omitted(),
+    Object? type = const _Omitted(),
+    Object typedef = const _Omitted(),
+    Object? when = const _Omitted(),
+    Object yield = const _Omitted(),
+  }) : _json = {
+         if (abstract is! _Omitted) 'abstract': abstract,
+         if (as is! _Omitted) 'as': as,
+         if (async is! _Omitted) 'async': async,
+         if (await is! _Omitted) 'await': await,
+         if (base is! _Omitted) 'base': base,
+         if (covariant is! _Omitted) 'covariant': covariant,
+         if (deferred is! _Omitted) 'deferred': deferred,
+         if (export is! _Omitted) 'export': export,
+         if (extension is! _Omitted) 'extension': extension,
+         if (external is! _Omitted) 'external': external,
+         if (factory is! _Omitted) 'factory': factory,
+         if (get is! _Omitted) 'get': get,
+         if (hide is! _Omitted) 'hide': hide,
+         if (implements is! _Omitted) 'implements': implements,
+         if (import is! _Omitted) 'import': import,
+         if (interface is! _Omitted) 'interface': interface,
+         if (late is! _Omitted) 'late': late,
+         if (library is! _Omitted) 'library': library,
+         if (mixin is! _Omitted) 'mixin': mixin,
+         if (of is! _Omitted) 'of': of,
+         if (on is! _Omitted) 'on': on,
+         if (operator is! _Omitted) 'operator': operator,
+         if (part is! _Omitted) 'part': part,
+         if (required is! _Omitted) 'required': required,
+         if (sealed is! _Omitted) 'sealed': sealed,
+         if (set is! _Omitted) 'set': set,
+         if (show is! _Omitted) 'show': show,
+         if (static is! _Omitted) 'static': static,
+         if (sync is! _Omitted) 'sync': sync,
+         if (type is! _Omitted) 'type': type,
+         if (typedef is! _Omitted) 'typedef': typedef,
+         if (when is! _Omitted) 'when': when,
+         if (yield is! _Omitted) 'yield': yield,
+       };
+}
+
+/// Typed access to the `type` table.
+class Type {
+  const Type._();
+
+  /// Table definition for [PostgrestClient.table].
+  static const table = PostgrestTable<TypeRow, TypeInsert, TypeUpdate>(
+    'type',
+    TypeRow.new,
+    schema: 'public',
+    primaryKey: [get],
+    relations: [note],
+  );
+
+  static const abstract = PostgrestColumn<TypeRow, String>('abstract');
+  static const as = PostgrestNullableColumn<TypeRow, String>('as');
+  static const async = PostgrestColumn<TypeRow, String>('async');
+  static const await = PostgrestNullableColumn<TypeRow, String>('await');
+  static const base = PostgrestColumn<TypeRow, String>('base');
+  static const covariant = PostgrestNullableColumn<TypeRow, String>(
+    'covariant',
+  );
+  static const deferred = PostgrestColumn<TypeRow, String>('deferred');
+  static const export = PostgrestNullableColumn<TypeRow, String>('export');
+  static const extension = PostgrestColumn<TypeRow, String>('extension');
+  static const external = PostgrestNullableColumn<TypeRow, String>('external');
+  static const factory = PostgrestColumn<TypeRow, String>('factory');
+  static const get = PostgrestNullableColumn<TypeRow, String>('get');
+  static const hide = PostgrestColumn<TypeRow, String>('hide');
+  static const implements = PostgrestNullableColumn<TypeRow, String>(
+    'implements',
+  );
+  static const import = PostgrestColumn<TypeRow, String>('import');
+  static const interface = PostgrestNullableColumn<TypeRow, String>(
+    'interface',
+  );
+  static const late = PostgrestColumn<TypeRow, String>('late');
+  static const library = PostgrestNullableColumn<TypeRow, String>('library');
+  static const mixin = PostgrestColumn<TypeRow, String>('mixin');
+  static const of = PostgrestNullableColumn<TypeRow, String>('of');
+  static const on = PostgrestColumn<TypeRow, int>('on');
+  static const operator = PostgrestNullableColumn<TypeRow, String>('operator');
+  static const part = PostgrestColumn<TypeRow, String>('part');
+  static const required = PostgrestNullableColumn<TypeRow, String>('required');
+  static const sealed = PostgrestColumn<TypeRow, String>('sealed');
+  static const set = PostgrestNullableColumn<TypeRow, String>('set');
+  static const show = PostgrestColumn<TypeRow, String>('show');
+  static const static = PostgrestNullableColumn<TypeRow, String>('static');
+  static const sync = PostgrestColumn<TypeRow, String>('sync');
+  static const type = PostgrestNullableColumn<TypeRow, String>('type');
+  static const typedef = PostgrestColumn<TypeRow, String>('typedef');
+  static const when = PostgrestNullableColumn<TypeRow, String>('when');
+  static const yield = PostgrestColumn<TypeRow, String>('yield');
+
+  /// The `note` row referenced by `on`.
+  static const note = PostgrestToOneRelation<TypeRow, NoteRow>(
+    'note',
+    columns: [on],
+    referencedTable: 'note',
+    referencedColumns: [Note.id],
+  );
+}
+
 /// A row of the `note` table, as `select()` reads it with every column.
 extension type const NoteRow(Map<String, dynamic> _json) implements Object {
   String get body => _json['body'] as String;
@@ -2896,12 +3459,20 @@ class Note {
     NoteRow.new,
     schema: 'public',
     primaryKey: [],
-    relations: [team, noteReply],
+    relations: [type, team, noteReply],
   );
 
   static const body = PostgrestColumn<NoteRow, String>('body');
   static const id = PostgrestColumn<NoteRow, int>('id');
   static const teamId = PostgrestColumn<NoteRow, int>('team_id');
+
+  /// The `type` rows referencing this row through `on`.
+  static const type = PostgrestToManyRelation<NoteRow, TypeRow>(
+    'type',
+    columns: [id],
+    referencedTable: 'type',
+    referencedColumns: [Type.on],
+  );
 
   /// The `team` row referenced by `team_id`.
   static const team = PostgrestToOneRelation<NoteRow, TeamRow>(
@@ -3156,6 +3727,24 @@ class String$$ {
   static const document = PostgrestJsonColumn<StringRow>('document');
 }
 
+/// A row returned by the `operator` function.
+extension type const OperatorRow(Map<String, dynamic> _json) implements Object {
+  String? get type => _json['type'] as String?;
+  int? get late => _json['late'] as int?;
+
+  /// The row as decoded from the response.
+  Map<String, dynamic> toJson() => _json;
+}
+
+/// Column tokens of the rows the `operator` function returns, for filtering and
+/// ordering them.
+class Operator {
+  const Operator._();
+
+  static const type = PostgrestNullableColumn<OperatorRow, String>('type');
+  static const late = PostgrestNullableColumn<OperatorRow, int>('late');
+}
+
 /// A row returned by the `class` function.
 extension type const ClassRow(Map<String, dynamic> _json) implements Object {
   String$? get string => switch (_json['string']) {
@@ -3205,6 +3794,27 @@ class Map$$ {
 /// passes an unnamed parameter that is the sole one and of type json or jsonb;
 /// call it through `client.rpc` instead
 extension DatabaseFunctions on PostgrestRpc {
+  /// Calls the `operator` function, which returns rows filterable through
+  /// `Operator`. When [get] is set, it is called with a `GET` request in
+  /// read-only access mode, so that it is retried like a select, and fails if
+  /// the function writes. An argument that starts like a filter, such as
+  /// `eq.foo`, or that is passed as `null`, keeps it a `POST`, which is not
+  /// retried and may write.
+  PostgrestTypedFilterBuilder<OperatorRow, List<OperatorRow>> Function({
+    required int on,
+    String? await,
+    bool get,
+  })
+  get operator =>
+      ({required int on, Object? await = const _Omitted(), bool get = false}) =>
+          rows(
+            'operator',
+            arguments: {'on': on, if (await is! _Omitted) 'await': await},
+            rowFromJson: OperatorRow.new,
+            schema: 'public',
+            get: get,
+          );
+
   /// Calls the `call` function. When [get] is set, it is called with a `GET`
   /// request in read-only access mode, so that it is retried like a select, and
   /// fails if the function writes.
@@ -3534,12 +4144,56 @@ extension TeamBadgePartialRow on PostgrestPartialRow<TeamBadgeRow> {
   PostgrestPartialRow<BadgeRow>? get badge => read(TeamBadge.badge);
 }
 
+/// The values of a partial row of `type`, as `selectOnly` returns it. A getter
+/// throws a [StateError] when the `select` list did not ask for its entry.
+extension TypePartialRow on PostgrestPartialRow<TypeRow> {
+  String get abstract => read(Type.abstract);
+  String? get as => read(Type.as);
+  String get async => read(Type.async);
+  String? get await => read(Type.await);
+  String get base => read(Type.base);
+  String? get covariant => read(Type.covariant);
+  String get deferred => read(Type.deferred);
+  String? get export => read(Type.export);
+  String get extension => read(Type.extension);
+  String? get external => read(Type.external);
+  String get factory => read(Type.factory);
+  String? get get => read(Type.get);
+  String get hide => read(Type.hide);
+  String? get implements => read(Type.implements);
+  String get import => read(Type.import);
+  String? get interface => read(Type.interface);
+  String get late => read(Type.late);
+  String? get library => read(Type.library);
+  String get mixin => read(Type.mixin);
+  String? get of => read(Type.of);
+  int get on => read(Type.on);
+  String? get operator => read(Type.operator);
+  String get part => read(Type.part);
+  String? get required => read(Type.required);
+  String get sealed => read(Type.sealed);
+  String? get set => read(Type.set);
+  String get show => read(Type.show);
+  String? get static => read(Type.static);
+  String get sync => read(Type.sync);
+  String? get type => read(Type.type);
+  String get typedef => read(Type.typedef);
+  String? get when => read(Type.when);
+  String get yield => read(Type.yield);
+
+  /// The `note` row referenced by `on`.
+  PostgrestPartialRow<NoteRow>? get note => read(Type.note);
+}
+
 /// The values of a partial row of `note`, as `selectOnly` returns it. A getter
 /// throws a [StateError] when the `select` list did not ask for its entry.
 extension NotePartialRow on PostgrestPartialRow<NoteRow> {
   String get body => read(Note.body);
   int get id => read(Note.id);
   int get teamId => read(Note.teamId);
+
+  /// The `type` rows referencing this row through `on`.
+  List<PostgrestPartialRow<TypeRow>> get type => read(Note.type);
 
   /// The `team` row referenced by `team_id`.
   PostgrestPartialRow<TeamRow>? get team => read(Note.team);

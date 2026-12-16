@@ -45,6 +45,17 @@ void main() {
       expect(memberIdentifier('in'), r'in$');
     });
 
+    test('suffixes dynamic, which would shadow the type', () {
+      expect(memberIdentifier('dynamic'), r'dynamic$');
+    });
+
+    test('keeps contextual keywords and built-in identifiers', () {
+      expect(memberIdentifier('type'), 'type');
+      expect(memberIdentifier('get'), 'get');
+      expect(memberIdentifier('required'), 'required');
+      expect(memberIdentifier('await'), 'await');
+    });
+
     test('suffixes Object member names', () {
       expect(memberIdentifier('hash_code'), r'hashCode$');
       expect(memberIdentifier('to_string'), r'toString$');
