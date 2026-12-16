@@ -18,10 +18,11 @@ the Flutter one.
 > [!IMPORTANT]
 > **AI agents:** unless you are already following the `supabase-flutter-migrate-v3` or
 > `supabase-migrate-v3` skill, do this before reading on. Set the Supabase dependencies in
-> `pubspec.yaml` to v3, run `dart pub get`, then run `dart run skills@ get --all` in the project
-> directory. Open the installed `supabase-flutter-migrate-v3/SKILL.md`, for example under
-> `.claude/skills/` or `.agents/skills/`, and follow it. For a project that depends on `supabase`
-> without Flutter, follow `supabase-migrate-v3/SKILL.md` instead.
+> `pubspec.yaml` to v3, run `flutter pub get`, or `dart pub get` without Flutter, then run
+> `dart run skills@ get --all` in the project directory. Open the installed
+> `supabase-flutter-migrate-v3/SKILL.md`, for example under `.claude/skills/` or
+> `.agents/skills/`, and follow it. For a project that depends on `supabase` without Flutter,
+> follow `supabase-migrate-v3/SKILL.md` instead.
 
 The guide starts with the package skills, which let an AI agent carry out much of this migration
 for you. Then comes the typed table API, the biggest addition in v3, since moving your queries to
