@@ -5,10 +5,11 @@ import 'package:http/http.dart' show RequestAbortedException;
 import 'package:http_parser/http_parser.dart' show parseHttpDate;
 import 'package:supabase_common/src/http_header.dart';
 import 'package:supabase_common/src/retry_options.dart';
+import 'package:supabase_common/src/retry_policy.dart';
 import 'package:supabase_common/src/trace_scope.dart';
 
 /// Calls [action], retrying it so long as [retryIf] returns `true` for the
-/// thrown [Exception], up to [SupabaseRetryOptions.count] times.
+/// thrown [Exception], up to [RetryPolicy.count] times.
 ///
 /// A client that retries on what the server answered, a `503` for example,
 /// passes [retryIfResult]. A result it returns `true` for is retried like a
@@ -22,9 +23,9 @@ import 'package:supabase_common/src/trace_scope.dart';
 /// The delay before the next attempt is the one [retryAfter] returns for the
 /// outcome being retried, the thrown exception or the result, typically read
 /// from a `Retry-After` header with [parseRetryAfter]. An outcome [retryAfter]
-/// asks to wait longer than [SupabaseRetryOptions.maxDelay] for is not
+/// asks to wait longer than [RetryPolicy.maxDelay] for is not
 /// retried, but rethrown or returned as is. When [retryAfter] is omitted or
-/// returns `null`, the jittered backoff of [options] is waited instead.
+/// returns `null`, [RetryPolicy.delay] of [options] is waited instead.
 ///
 /// A [RequestAbortedException] is never retried. Completing [abortSignal],
 /// with a value or an error, while the delay before the next attempt is
@@ -35,7 +36,7 @@ import 'package:supabase_common/src/trace_scope.dart';
 /// for the first attempt is shared by the ones that follow.
 Future<T> retry<T extends Object>(
   FutureOr<T> Function() action, {
-  SupabaseRetryOptions options = const SupabaseRetryOptions(),
+  RetryPolicy options = const SupabaseRetryOptions(),
   FutureOr<bool> Function(Exception)? retryIf,
   FutureOr<bool> Function(T)? retryIfResult,
   FutureOr<void> Function(Exception)? onRetry,
@@ -55,7 +56,7 @@ Future<T> retry<T extends Object>(
 
 Future<T> _retry<T extends Object>(
   FutureOr<T> Function() action, {
-  required SupabaseRetryOptions options,
+  required RetryPolicy options,
   required FutureOr<bool> Function(Exception)? retryIf,
   required FutureOr<bool> Function(T)? retryIfResult,
   required FutureOr<void> Function(Exception)? onRetry,

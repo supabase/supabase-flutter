@@ -105,7 +105,7 @@ needs every non-nullable column in each row.
 - An unmatched request throws a `StateError` naming the request and the
   registered stubs, and fails the test even when a client wraps the error.
 - `testSupabaseClient` does not retry, so a failure surfaces at once. Pass
-  `retryOptions` to test retry handling.
+  `autoRetry: true` to test retry handling.
 - `single()` receives the only row of a one-row stub, and a count query
   receives the number of rows, or `count:` when it is given.
 

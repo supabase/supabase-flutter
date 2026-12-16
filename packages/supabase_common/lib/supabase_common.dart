@@ -32,6 +32,7 @@ export 'src/replay_subject.dart';
 export 'src/request_body.dart';
 export 'src/retry.dart';
 export 'src/retry_options.dart';
+export 'src/retry_policy.dart';
 export 'src/snake_case.dart';
 export 'src/sort_direction.dart';
 export 'src/supabase_exception.dart';

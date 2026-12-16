@@ -32,8 +32,8 @@ class PostgrestTransformBuilder<T> extends PostgrestBuilder<T> {
       PostgrestTransformBuilder(_copyWith(url: url));
 
   @override
-  PostgrestTransformBuilder<T> retry({bool enabled = true, int? count}) =>
-      PostgrestTransformBuilder(super.retry(enabled: enabled, count: count));
+  PostgrestTransformBuilder<T> retry({bool enabled = true}) =>
+      PostgrestTransformBuilder(super.retry(enabled: enabled));
 
   @override
   PostgrestTransformBuilder<T> requestTimeout(Duration timeout) =>

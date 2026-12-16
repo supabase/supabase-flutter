@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:postgrest/postgrest.dart';
+import 'package:supabase_common/supabase_common.dart' show runWithRetryJitter;
 import 'package:supabase_test/supabase_test.dart';
 import 'package:test/test.dart';
 
@@ -1886,21 +1887,18 @@ void main() {
   });
 
   group('request options', () {
-    late PostgrestClient retryingClient;
+    late PostgrestClient nonRetryingClient;
 
     setUp(() {
-      retryingClient = PostgrestClient(
+      nonRetryingClient = PostgrestClient(
         'http://localhost/rest/v1',
         httpClient: httpClient,
-        retryOptions: SupabaseRetryOptions(
-          count: 1,
-          initialDelay: Duration.zero,
-        ),
+        autoRetry: false,
       );
     });
 
     tearDown(() async {
-      await retryingClient.dispose();
+      await nonRetryingClient.dispose();
     });
 
     test('setHeader sends the header from every phase', () async {
@@ -1987,19 +1985,19 @@ void main() {
       httpClient.stubStatuses([503, 200], body: bookRows);
 
       await expectLater(
-        () => retryingClient.table(Books.table).select().retry(enabled: false),
+        () => client.table(Books.table).select().retry(enabled: false),
         throwsA(isA<PostgrestApiException>()),
       );
       expect(httpClient.requests, hasLength(1));
     });
 
-    test('retry(count:) overrides the retry count of the client', () async {
+    test('retry() turns retries on for a client without them', () async {
       httpClient.stubStatuses([503, 503, 200], body: bookRows);
 
-      final List<Book> books = await retryingClient
-          .table(Books.table)
-          .retry(count: 2)
-          .select();
+      final List<Book> books = await runWithRetryJitter(
+        0,
+        () => nonRetryingClient.table(Books.table).retry().select(),
+      );
 
       expect(books, hasLength(2));
       expect(httpClient.requests, hasLength(3));

@@ -25,8 +25,8 @@ final class PostgrestTypedCountBuilder<Row> extends PostgrestTypedBuilder<int> {
       PostgrestTypedCountBuilder._(changed, _executor, _convert);
 
   @override
-  PostgrestTypedCountBuilder<Row> retry({bool enabled = true, int? count}) =>
-      _with(request._retry(enabled, count));
+  PostgrestTypedCountBuilder<Row> retry({bool enabled = true}) =>
+      _with(request._retry(enabled));
 
   @override
   PostgrestTypedCountBuilder<Row> requestTimeout(Duration timeout) =>

@@ -158,7 +158,7 @@ The sections that most often apply:
 - "The auth client persists the session itself": `localStorage:` and
   `LocalStorage` subclasses become an `AuthAsyncStorage`.
 - "Service exceptions share one base" and "`FunctionsException` is sealed".
-- "Every client takes one `SupabaseRetryOptions`".
+- "Automatic retry is a switch with a fixed rule".
 - "Timestamps are `DateTime` instead of `String` or `int`".
 - "`rpc` is a getter", "`insert()` and `upsert()` no longer take filters" and
   "The rest client and its builders are stateless".
@@ -177,7 +177,7 @@ decide for the summary in step 9.
 | Confirming an email or phone change emits `userUpdated`           | `AuthChangeEvent\.signedIn`                                                       | Handle `userUpdated` where an email or phone change confirmation should be seen.                                                                                  |
 | `AuthChangeEvent.initialSession` is emitted to every subscriber   | `onAuthStateChange`                                                               | Listeners that act on `signedIn` at subscription time must also act on `initialSession`.                                                                          |
 | A client without an `asyncStorage` keeps pkce verifiers in memory | `SupabaseClient\(`                                                                | A directly constructed client whose pkce flow completes in another process, such as from an email link, passes a persistent `AuthClientOptions(asyncStorage: …)`. |
-| The retry backoff defaults are the same in every client           | `retryOptions\|SupabaseRetryOptions`                                              | Ask whether the old PostgREST curve matters. If it does, pass the options shown in the reference.                                                                 |
+| Storage retries reads by default and never retries uploads        | `retryAttempts`                                                                   | An upload is sent once. Ask whether a failed upload must be retried; if so, retry it in the app where a duplicate is acceptable, for example with `upsert`.       |
 | The rest client and its builders are stateless                    | `=\s*await .*\.(insert\|upsert\|update\|delete)\(`                                | A write without `select()` resolves to `void`. Drop the assignment or add `.select()`.                                                                            |
 | `userMetadata` is never null                                      | `userMetadata\s*(\?\|==\|!=)`                                                     | Remove the dead null checks.                                                                                                                                      |
 | `PostgresChangePayload.errors` is a `List<String>`                | `errors\s*[!=]=\s*null`                                                           | Replace `!= null` with `errors.isNotEmpty` and `== null` with `errors.isEmpty`.                                                                                   |

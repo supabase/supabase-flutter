@@ -269,6 +269,18 @@ features:
       - AuthClientOptions.autoRefreshToken
       - AuthClient.retryOptions
       - AuthClientOptions.retryOptions
+      - SupabaseRetryOptions
+      - SupabaseRetryOptions.SupabaseRetryOptions
+      - SupabaseRetryOptions.enabled
+      - SupabaseRetryOptions.count
+      - SupabaseRetryOptions.initialDelay
+      - SupabaseRetryOptions.maxDelay
+      - SupabaseRetryOptions.randomizationFactor
+      - SupabaseRetryOptions.copyWith
+      - SupabaseRetryOptions.delay
+      - SupabaseRetryOptions.==
+      - SupabaseRetryOptions.hashCode
+      - SupabaseRetryOptions.toString
   auth.session.subscribe_auth_events:
     status: implemented
     symbols:
@@ -966,7 +978,6 @@ features:
       - PostgrestRequestOptions.PostgrestRequestOptions
       - PostgrestRequestOptions.headers
       - PostgrestRequestOptions.retryEnabled
-      - PostgrestRequestOptions.retryCount
       - PostgrestRequestOptions.requestTimeout
       - PostgrestRequestOptions.abortSignal
       - PostgrestRequestOptions.copyWith
@@ -1726,16 +1737,10 @@ features:
   database.configuration.auto_retry:
     status: implemented
     symbols:
-      - PostgrestClient.retryOptions
-      - PostgrestClientOptions.retryOptions
+      - PostgrestClient.autoRetry
+      - PostgrestClientOptions.autoRetry
       - PostgrestClient.retryableStatusCodes
       - PostgrestBuilder.retry
-      - SupabaseRetryOptions
-      - SupabaseRetryOptions.enabled
-      - SupabaseRetryOptions.count
-      - SupabaseRetryOptions.initialDelay
-      - SupabaseRetryOptions.maxDelay
-      - SupabaseRetryOptions.randomizationFactor
     supporting_symbols:
       - PostgrestFilterBuilder.retry
       - PostgrestQueryBuilder.retry
@@ -1745,12 +1750,6 @@ features:
       - PostgrestTypedFilterBuilder.retry
       - PostgrestTypedQueryBuilder.retry
       - PostgrestTypedTransformBuilder.retry
-      - SupabaseRetryOptions.SupabaseRetryOptions
-      - SupabaseRetryOptions.copyWith
-      - SupabaseRetryOptions.delay
-      - SupabaseRetryOptions.==
-      - SupabaseRetryOptions.hashCode
-      - SupabaseRetryOptions.toString
   database.configuration.request_timeout:
     status: implemented
     symbols:
@@ -2632,8 +2631,8 @@ features:
   storage.configuration.auto_retry:
     status: implemented
     symbols:
-      - StorageClientOptions.retryOptions
-      - SupabaseStorageClient.retryOptions
+      - StorageClientOptions.autoRetry
+      - SupabaseStorageClient.autoRetry
 
   # storage — errors
   storage.errors.error_codes:

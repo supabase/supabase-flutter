@@ -6,46 +6,22 @@ import 'dart:typed_data';
 import 'package:http/http.dart';
 import 'package:http/testing.dart';
 import 'package:supabase_storage/supabase_storage.dart';
-import 'package:supabase_test/internal.dart' show stallUntilAborted;
 import 'package:supabase_test/supabase_test.dart';
 import 'package:test/test.dart';
 
 const storageUrl = 'http://localhost/storage/v1';
 const headers = {'Authorization': 'Bearer token'};
 
-/// Client that finalizes (reads) the request body before failing, mimicking a
-/// real HTTP client. This exercises body finalization on every retry attempt,
-/// which needs a fresh body stream since the previous attempt consumed it.
-class FinalizingRetryHttpClient extends BaseClient {
-  FinalizingRetryHttpClient({
-    this.failuresBeforeSuccess = 1,
-    this.failsAfterWholeBody = false,
-  });
-
-  final int failuresBeforeSuccess;
-
-  /// Whether a failing attempt reads the whole body before it fails, instead
-  /// of failing after the first chunk.
-  final bool failsAfterWholeBody;
+/// Client that reads the first chunk of the request body and then fails, as
+/// a connection that drops during an upload does.
+class FailingUploadHttpClient extends BaseClient {
   int attempts = 0;
 
   @override
   Future<StreamedResponse> send(BaseRequest request) async {
     attempts++;
-    final body = request.finalize();
-    if (failsAfterWholeBody || attempts > failuresBeforeSuccess) {
-      await body.drain<void>();
-    } else {
-      await body.first;
-    }
-    if (attempts <= failuresBeforeSuccess) {
-      throw ClientException('Offline');
-    }
-    return StreamedResponse(
-      Stream.value(utf8.encode(jsonEncode({'Key': 'public/a.txt'}))),
-      201,
-      request: request,
-    );
+    await request.finalize().first;
+    throw ClientException('Offline');
   }
 }
 
@@ -202,26 +178,6 @@ void main() {
       },
     );
 
-    test('re-reads the file on every retry attempt', () async {
-      final retryClient = FinalizingRetryHttpClient(failuresBeforeSuccess: 2);
-      final client = SupabaseStorageClient(
-        storageUrl,
-        headers,
-        httpClient: retryClient,
-        retryOptions: const SupabaseRetryOptions(
-          count: 3,
-          initialDelay: Duration(milliseconds: 1),
-        ),
-      );
-      final file = File('${temporaryDirectory.path}/notes.txt')
-        ..writeAsStringSync('hello');
-
-      final result = await client.from('bucket').upload('notes.txt', file);
-
-      expect(result.fullPath, 'public/a.txt');
-      expect(retryClient.attempts, 3);
-    });
-
     test('an update sends the body with PUT', () async {
       final mockClient = MockSupabaseHttpClient();
       mockClient.stub({'Key': 'bucket/a.txt'});
@@ -240,162 +196,41 @@ void main() {
       expect(request.bodyBytes, [4, 5]);
     });
 
-    test(
-      'retries a binary upload after a failure that finalized the request',
-      () async {
-        final retryClient = FinalizingRetryHttpClient(failuresBeforeSuccess: 1);
+    test('never retries an upload', () async {
+      final file = File('${temporaryDirectory.path}/a.txt')
+        ..writeAsStringSync('a');
+      final uploads = <Future<void> Function(StorageFileApi api)>[
+        (api) => api.upload('a.txt', file),
+        (api) => api.uploadBinary(
+          'a.txt',
+          Uint8List(3),
+          fileOptions: const FileOptions(upsert: true),
+        ),
+        (api) => api.update('a.txt', file),
+        (api) => api.updateBinary('a.txt', Uint8List(3)),
+        (api) => api.uploadToSignedUrl('a.txt', 'token', file),
+        (api) => api.uploadBinaryToSignedUrl('a.txt', 'token', Uint8List(3)),
+      ];
+      for (final upload in uploads) {
+        final retryClient = FailingUploadHttpClient();
         final client = SupabaseStorageClient(
           storageUrl,
           headers,
           httpClient: retryClient,
-          retryOptions: const SupabaseRetryOptions(count: 3),
-        );
-
-        final result = await client
-            .from('bucket')
-            .uploadBinary('folder/file.png', Uint8List.fromList([1, 2, 3]));
-
-        expect(result.fullPath, 'public/a.txt');
-        expect(retryClient.attempts, 2);
-      },
-    );
-
-    test(
-      'does not retry a new upload that failed after its whole body was sent',
-      () async {
-        final retryClient = FinalizingRetryHttpClient(
-          failsAfterWholeBody: true,
-          failuresBeforeSuccess: 2,
-        );
-        final client = SupabaseStorageClient(
-          storageUrl,
-          headers,
-          httpClient: retryClient,
-          retryOptions: const SupabaseRetryOptions(count: 3),
         );
 
         await expectLater(
-          client.from('bucket').uploadBinary('a.txt', Uint8List(3)),
-          throwsA(isA<StorageTransportException>()),
+          upload(client.from('bucket')),
+          throwsA(
+            isA<StorageTransportException>().having(
+              (error) => error.cause,
+              'cause',
+              isA<ClientException>(),
+            ),
+          ),
         );
-        await expectLater(
-          client
-              .from('bucket')
-              .uploadBinaryToSignedUrl('a.txt', 'token', Uint8List(3)),
-          throwsA(isA<StorageTransportException>()),
-        );
-        expect(retryClient.attempts, 2);
-      },
-    );
-
-    test(
-      'retries an upload that replaces the object after its whole body was '
-      'sent',
-      () async {
-        final uploads = <Future<void> Function(StorageFileApi api)>[
-          (api) => api.uploadBinary(
-            'a.txt',
-            Uint8List(3),
-            fileOptions: const FileOptions(upsert: true),
-          ),
-          (api) => api.updateBinary('a.txt', Uint8List(3)),
-        ];
-        for (final upload in uploads) {
-          final retryClient = FinalizingRetryHttpClient(
-            failsAfterWholeBody: true,
-          );
-          final client = SupabaseStorageClient(
-            storageUrl,
-            headers,
-            httpClient: retryClient,
-            retryOptions: const SupabaseRetryOptions(
-              count: 3,
-              initialDelay: Duration(milliseconds: 1),
-            ),
-          );
-
-          await upload(client.from('bucket'));
-
-          expect(retryClient.attempts, 2);
-        }
-      },
-    );
-
-    test('does not retry an upload by default', () async {
-      final retryClient = FinalizingRetryHttpClient(failuresBeforeSuccess: 1);
-      final client = SupabaseStorageClient(
-        storageUrl,
-        headers,
-        httpClient: retryClient,
-      );
-
-      await expectLater(
-        client
-            .from('bucket')
-            .uploadBinary(
-              'folder/file.png',
-              Uint8List.fromList([1, 2, 3]),
-            ),
-        throwsA(
-          isA<StorageTransportException>().having(
-            (error) => error.cause,
-            'cause',
-            isA<ClientException>(),
-          ),
-        ),
-      );
-      expect(retryClient.attempts, 1);
-    });
-
-    test('does not retry an upload with retries disabled', () async {
-      final retryClient = FinalizingRetryHttpClient(failuresBeforeSuccess: 1);
-      final client = SupabaseStorageClient(
-        storageUrl,
-        headers,
-        httpClient: retryClient,
-        retryOptions: const SupabaseRetryOptions(count: 3, enabled: false),
-      );
-
-      await expectLater(
-        client
-            .from('bucket')
-            .uploadBinary(
-              'folder/file.png',
-              Uint8List.fromList([1, 2, 3]),
-            ),
-        throwsA(
-          isA<StorageTransportException>().having(
-            (error) => error.cause,
-            'cause',
-            isA<ClientException>(),
-          ),
-        ),
-      );
-      expect(retryClient.attempts, 1);
-    });
-
-    test('a per-upload override replaces the client retry options', () async {
-      final retryClient = FinalizingRetryHttpClient(failuresBeforeSuccess: 2);
-      final client = SupabaseStorageClient(
-        storageUrl,
-        headers,
-        httpClient: retryClient,
-        retryOptions: const SupabaseRetryOptions(count: 0),
-      );
-
-      final result = await client
-          .from('bucket')
-          .uploadBinary(
-            'folder/file.png',
-            Uint8List.fromList([1, 2, 3]),
-            retryOptions: const SupabaseRetryOptions(
-              count: 2,
-              initialDelay: Duration(milliseconds: 1),
-            ),
-          );
-
-      expect(result.fullPath, 'public/a.txt');
-      expect(retryClient.attempts, 3);
+        expect(retryClient.attempts, 1);
+      }
     });
 
     test(
@@ -548,12 +383,11 @@ void main() {
     );
 
     test('is never retried, since the stream can be read only once', () async {
-      final retryClient = FinalizingRetryHttpClient(failuresBeforeSuccess: 1);
+      final retryClient = FailingUploadHttpClient();
       final retryingClient = SupabaseStorageClient(
         storageUrl,
         headers,
         httpClient: retryClient,
-        retryOptions: const SupabaseRetryOptions(count: 3),
       );
 
       await expectLater(
@@ -626,10 +460,6 @@ void main() {
         storageUrl,
         headers,
         httpClient: mockClient,
-        retryOptions: const SupabaseRetryOptions(
-          count: 2,
-          initialDelay: Duration(milliseconds: 1),
-        ),
       );
     });
 
@@ -696,23 +526,7 @@ void main() {
       expect(reports, [(0, 0)]);
     });
 
-    test('reports a reset before a retry sends the body again', () async {
-      mockClient.stubError(ClientException('Offline'), times: 1);
-
-      await client
-          .from('bucket')
-          .uploadBinary(
-            'a.bin',
-            Uint8List(5),
-            fileOptions: const FileOptions(upsert: true),
-            onProgress: recordProgress,
-          );
-
-      expect(mockClient.requests, hasLength(2));
-      expect(reports, [(5, 5), (0, 5), (5, 5)]);
-    });
-
-    test('fails with what the callback throws, without a retry', () async {
+    test('fails with what the callback throws', () async {
       const error = FormatException('widget disposed');
       var calls = 0;
 
@@ -818,7 +632,6 @@ void main() {
         storageUrl,
         headers,
         httpClient: mockClient,
-        retryOptions: const SupabaseRetryOptions(count: 3),
       );
       final abortSignal = Future<void>.delayed(
         const Duration(milliseconds: 50),
@@ -905,6 +718,7 @@ void main() {
           ),
         ),
         requestTimeout: const Duration(milliseconds: 50),
+        autoRetry: false,
       );
 
       await expectLater(
@@ -913,82 +727,26 @@ void main() {
       );
     });
 
-    test(
-      'does not retry an upload that timed out after its whole body was sent',
-      () async {
-        final client = SupabaseStorageClient(
-          storageUrl,
-          headers,
-          httpClient: mockClient,
-          requestTimeout: const Duration(milliseconds: 50),
-          retryOptions: const SupabaseRetryOptions(
-            count: 1,
-            initialDelay: Duration.zero,
-          ),
-        );
+    test('does not retry an upload that timed out', () async {
+      final client = SupabaseStorageClient(
+        storageUrl,
+        headers,
+        httpClient: mockClient,
+        requestTimeout: const Duration(milliseconds: 50),
+      );
 
-        await expectLater(
-          client.from('bucket').uploadBinary('a.txt', Uint8List(3)),
-          throwsTimeout(),
-        );
-        expect(mockClient.requests, hasLength(1));
-      },
-    );
-
-    test(
-      'retries an upload that timed out before its whole body was sent',
-      () async {
-        var attempts = 0;
-        final client = SupabaseStorageClient(
-          storageUrl,
-          headers,
-          httpClient: MockClient.streaming((request, body) async {
-            attempts++;
-            await body.first;
-            return stallUntilAborted(request);
-          }),
-          requestTimeout: const Duration(milliseconds: 50),
-          retryOptions: const SupabaseRetryOptions(
-            count: 1,
-            initialDelay: Duration.zero,
-          ),
-        );
-
-        await expectLater(
-          client.from('bucket').uploadBinary('a.txt', Uint8List(256 * 1024)),
-          throwsTimeout(),
-        );
-        expect(attempts, 2);
-      },
-    );
-
-    test(
-      'retries an upsert that timed out after its whole body was sent',
-      () async {
-        final client = SupabaseStorageClient(
-          storageUrl,
-          headers,
-          httpClient: mockClient,
-          requestTimeout: const Duration(milliseconds: 50),
-          retryOptions: const SupabaseRetryOptions(
-            count: 1,
-            initialDelay: Duration.zero,
-          ),
-        );
-
-        await expectLater(
-          client
-              .from('bucket')
-              .uploadBinary(
-                'a.txt',
-                Uint8List(3),
-                fileOptions: const FileOptions(upsert: true),
-              ),
-          throwsTimeout(),
-        );
-        expect(mockClient.requests, hasLength(2));
-      },
-    );
+      await expectLater(
+        client
+            .from('bucket')
+            .uploadBinary(
+              'a.txt',
+              Uint8List(3),
+              fileOptions: const FileOptions(upsert: true),
+            ),
+        throwsTimeout(),
+      );
+      expect(mockClient.requests, hasLength(1));
+    });
 
     test('keeps a caller abort apart from the timeout', () async {
       final client = SupabaseStorageClient(

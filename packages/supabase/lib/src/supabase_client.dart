@@ -64,9 +64,6 @@ import 'trace_http_client.dart';
 /// that could not reach the server. There, an [httpClient] must honor
 /// [BaseRequest.followRedirects] for the client to refuse a redirect.
 ///
-/// Set the `retryOptions` field of [storageOptions] to configure how an upload
-/// to Supabase storage that failed due to a network interruption is retried.
-///
 /// [requestTimeout] bounds how long a request to the database, auth, storage or
 /// functions service may go without progress. The timer restarts whenever a
 /// chunk of a request or response body moves, so a large transfer that keeps
@@ -558,7 +555,7 @@ class SupabaseClient {
       schema: _postgrestOptions.schema,
       httpClient: _authHttpClient,
       jsonCodec: _jsonCodec,
-      retryOptions: _postgrestOptions.retryOptions,
+      autoRetry: _postgrestOptions.autoRetry,
       requestTimeout: _postgrestOptions.requestTimeout ?? _requestTimeout,
     );
   }
@@ -581,7 +578,7 @@ class SupabaseClient {
       _storageUrl,
       {...headers},
       httpClient: _authHttpClient,
-      retryOptions: storageOptions.retryOptions,
+      autoRetry: storageOptions.autoRetry,
       useNewHostname: storageOptions.useNewHostname,
       requestTimeout: storageOptions.requestTimeout ?? _requestTimeout,
       resumableUploadOptions: storageOptions.resumableUploadOptions,

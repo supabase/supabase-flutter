@@ -45,7 +45,7 @@ class _RequestConfig {
     this.maybeSingle = false,
     this.stripNulls = false,
     this.functionCall = false,
-    required this.retry,
+    required this.autoRetry,
     this.requestTimeout,
     this.abortSignal,
   });
@@ -64,7 +64,7 @@ class _RequestConfig {
   /// Whether this request calls a database function, whose [body] holds the
   /// arguments.
   final bool functionCall;
-  final SupabaseRetryOptions retry;
+  final bool autoRetry;
   final Duration? requestTimeout;
   final Future<void>? abortSignal;
 
@@ -80,7 +80,7 @@ class _RequestConfig {
     bool? maybeSingle,
     bool? stripNulls,
     bool? functionCall,
-    SupabaseRetryOptions? retry,
+    bool? autoRetry,
     Duration? requestTimeout,
     Future<void>? abortSignal,
   }) {
@@ -96,7 +96,7 @@ class _RequestConfig {
       maybeSingle: maybeSingle ?? this.maybeSingle,
       stripNulls: stripNulls ?? this.stripNulls,
       functionCall: functionCall ?? this.functionCall,
-      retry: retry ?? this.retry,
+      autoRetry: autoRetry ?? this.autoRetry,
       requestTimeout: requestTimeout ?? this.requestTimeout,
       abortSignal: abortSignal ?? this.abortSignal,
     );
@@ -345,7 +345,7 @@ class PostgrestBuilder<T> implements Future<T> {
     Client? httpClient,
     AsyncJsonCodec? jsonCodec,
     bool maybeSingle = false,
-    SupabaseRetryOptions retryOptions = const SupabaseRetryOptions(),
+    bool autoRetry = true,
     Duration? requestTimeout,
     Future<void>? abortSignal,
   }) : _decode = _bodyDecoder<T>(),
@@ -358,7 +358,7 @@ class PostgrestBuilder<T> implements Future<T> {
          httpClient: httpClient,
          jsonCodec: jsonCodec,
          maybeSingle: maybeSingle,
-         retry: retryOptions,
+         autoRetry: autoRetry,
          requestTimeout: requestTimeout,
          abortSignal: abortSignal,
        );
@@ -391,7 +391,6 @@ class PostgrestBuilder<T> implements Future<T> {
   Client? get _httpClient => _config.httpClient;
   AsyncJsonCodec? get _jsonCodec => _config.jsonCodec;
   CountOption? get _count => _config.count;
-  SupabaseRetryOptions get _retry => _config.retry;
   Duration? get _requestTimeout => _config.requestTimeout;
   Future<void>? get _abortSignal => _config.abortSignal;
 
@@ -406,7 +405,7 @@ class PostgrestBuilder<T> implements Future<T> {
     CountOption? count,
     bool? maybeSingle,
     bool? stripNulls,
-    SupabaseRetryOptions? retry,
+    bool? autoRetry,
     Duration? requestTimeout,
     Future<void>? abortSignal,
   }) => PostgrestBuilder._(
@@ -421,7 +420,7 @@ class PostgrestBuilder<T> implements Future<T> {
       count: count,
       maybeSingle: maybeSingle,
       stripNulls: stripNulls,
-      retry: retry,
+      autoRetry: autoRetry,
       requestTimeout: requestTimeout,
       abortSignal: abortSignal,
     ),
@@ -487,17 +486,19 @@ class PostgrestBuilder<T> implements Future<T> {
     ),
   );
 
-  /// Overrides the retry behavior for this specific request.
+  /// Turns the automatic retry on or off for this request, overriding
+  /// [PostgrestClient.autoRetry].
   ///
-  /// When [enabled] is `false`, retries are disabled for this request even if
-  /// the [SupabaseRetryOptions] of the client enable them. When [enabled] is
-  /// `true`, retries are enabled for this request even if the client disables
-  /// them.
-  ///
-  /// [count] overrides the number of retry attempts for this request.
-  PostgrestBuilder<T> retry({bool enabled = true, int? count}) => _copyWith(
-    retry: _retry.copyWith(enabled: enabled, count: count),
-  );
+  /// {@template postgrest_auto_retry}
+  /// A GET or HEAD request that fails with a network error or answers with
+  /// one of [PostgrestClient.retryableStatusCodes] is sent up to 3 more times.
+  /// The n-th retry carries an `X-Retry-Count: n` header and waits a random
+  /// delay of up to 1, 2 and 4 seconds, or what a `Retry-After` header of up
+  /// to 30 seconds asks for. A longer `Retry-After` ends the retries. No other
+  /// request is retried, since a write could take effect twice.
+  /// {@endtemplate}
+  PostgrestBuilder<T> retry({bool enabled = true}) =>
+      _copyWith(autoRetry: enabled);
 
   /// Bounds how long a single attempt of this request may go without
   /// progress, overriding the timeout configured on [PostgrestClient].
@@ -695,6 +696,12 @@ class PostgrestBuilder<T> implements Future<T> {
     return await _parseResponse(response, method);
   }
 
+  static const _retryPolicy = FullJitterRetryPolicy(
+    count: 3,
+    initialDelay: Duration(seconds: 1),
+    maxDelay: Duration(seconds: 30),
+  );
+
   Future<http.Response> _executeWithRetry(
     Future<http.Response> Function() send,
     HttpMethod method,
@@ -702,7 +709,7 @@ class PostgrestBuilder<T> implements Future<T> {
   ) {
     final isRetryableMethod =
         method == HttpMethod.get || method == HttpMethod.head;
-    if (!isRetryableMethod) {
+    if (!isRetryableMethod || !_config.autoRetry) {
       return send();
     }
 
@@ -710,12 +717,12 @@ class PostgrestBuilder<T> implements Future<T> {
     return common.retry(
       () {
         if (attempt > 0) {
-          execHeaders['X-Retry-Count'] = attempt.toString();
+          execHeaders[HttpHeader.retryCount] = attempt.toString();
         }
         attempt++;
         return send();
       },
-      options: _retry,
+      options: _retryPolicy,
       // A 503 or 520 whose body failed to arrive is retried like any other,
       // since the body of a retried response is discarded anyway.
       retryIf: (error) =>

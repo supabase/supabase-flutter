@@ -116,8 +116,8 @@ class Supabase {
   ///
   /// [realtimeOptions], [postgrestOptions], and [storageOptions]
   /// configure their respective underlying clients, for example
-  /// `storageOptions.retryOptions` configures how an upload to Supabase
-  /// storage that failed due to a network interruption is retried. The
+  /// `storageOptions.autoRetry` turns off the retry of storage downloads and
+  /// listings that failed due to a network interruption. The
   /// records that let a resumable upload continue after a restart are kept
   /// in the storage of the session unless
   /// `storageOptions.resumableUploadOptions.storage` names another.

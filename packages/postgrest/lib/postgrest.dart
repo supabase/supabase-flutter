@@ -31,7 +31,6 @@ export 'package:supabase_common/supabase_common.dart'
         SupabaseApiException,
         SupabaseException,
         SupabaseTransportException,
-        SupabaseRetryOptions,
         postgresBytea,
         postgresTimestamp,
         postgresVector;

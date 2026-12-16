@@ -2,6 +2,7 @@ import 'package:clock/clock.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase/supabase.dart';
 import 'package:supabase_test/supabase_test.dart';
+import 'package:supabase_common/supabase_common.dart' show runWithRetryJitter;
 import 'package:test/test.dart';
 
 void main() {
@@ -80,14 +81,14 @@ void main() {
       ..stubStatuses([503, 503, 200], body: []);
     final supabase = testSupabaseClient(
       httpClient: httpClient,
-      retryOptions: const SupabaseRetryOptions(
-        initialDelay: Duration.zero,
-        maxDelay: Duration.zero,
-      ),
+      autoRetry: true,
     );
     addTearDown(supabase.dispose);
 
-    expect(await supabase.from('todos').select(), isEmpty);
+    expect(
+      await runWithRetryJitter(0, () => supabase.from('todos').select()),
+      isEmpty,
+    );
     expect(httpClient.requests, hasLength(3));
   });
 

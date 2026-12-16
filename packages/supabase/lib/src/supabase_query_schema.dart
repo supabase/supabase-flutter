@@ -58,7 +58,7 @@ class SupabaseQuerySchema {
       httpClient: _authHttpClient,
       counter: _counter,
       jsonCodec: _jsonCodec,
-      retryOptions: _rest.retryOptions,
+      autoRetry: _rest.autoRetry,
       requestTimeout: _rest.requestTimeout,
     );
   }

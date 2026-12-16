@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:supabase/supabase.dart';
 import 'package:supabase_test/supabase_test.dart';
+import 'package:supabase_common/supabase_common.dart' show runWithRetryJitter;
 import 'package:test/test.dart';
 
 void main() {
@@ -566,17 +567,17 @@ void main() {
     test('a client with retries rides out the failures', () async {
       final retrying = testSupabaseClient(
         httpClient: httpClient,
-        retryOptions: const SupabaseRetryOptions(
-          initialDelay: Duration.zero,
-          maxDelay: Duration.zero,
-        ),
+        autoRetry: true,
       );
       addTearDown(retrying.dispose);
       httpClient
         ..stubTable('todos', rows: [])
         ..stubError(http.ClientException('Offline'), times: 2);
 
-      expect(await retrying.from('todos').select(), isEmpty);
+      expect(
+        await runWithRetryJitter(0, () => retrying.from('todos').select()),
+        isEmpty,
+      );
       expect(httpClient.requests, hasLength(3));
     });
 
@@ -602,7 +603,7 @@ void main() {
         ),
         postgrestOptions: const PostgrestClientOptions(
           requestTimeout: Duration(milliseconds: 50),
-          retryOptions: SupabaseRetryOptions(count: 0),
+          autoRetry: false,
         ),
       );
       addTearDown(stalling.dispose);

@@ -15,11 +15,72 @@ import 'file_stub.dart' if (dart.library.io) './file_io.dart';
 
 @internal
 class Fetch {
-  const Fetch([this.httpClient, this.requestTimeout]);
+  const Fetch(this.httpClient, this.requestTimeout, {this.autoRetry = true});
   final Client? httpClient;
 
   /// How long a request may go without progress, `null` for no limit.
   final Duration? requestTimeout;
+
+  /// Whether a request that only reads is retried after a transient failure,
+  /// see [_retryRead].
+  final bool autoRetry;
+
+  static const _retryPolicy = FullJitterRetryPolicy(
+    count: 2,
+    initialDelay: Duration(milliseconds: 500),
+    maxDelay: Duration(seconds: 20),
+  );
+
+  static const _retryableStatusCodes = {
+    408,
+    429,
+    500,
+    502,
+    503,
+    504,
+    520,
+    521,
+    522,
+    523,
+    524,
+    530,
+  };
+
+  /// Calls [attempt] once, or, when [readOnly] and [autoRetry] are set,
+  /// retries it up to twice while it fails with a network error or an error
+  /// status in [_retryableStatusCodes].
+  ///
+  /// [attempt] receives the headers that mark a retry, `X-Retry-Count: n` on
+  /// the n-th one. A `429` is only retried when a `Retry-After` header says
+  /// when, and a `Retry-After` of more than 20 seconds ends the retries.
+  /// Otherwise the n-th retry waits a random delay of up to
+  /// `min(20 s, 500 ms * 2^(n - 1))`.
+  Future<R> _retryRead<R extends Object>(
+    Future<R> Function(Map<String, String> retryHeaders) attempt, {
+    required bool readOnly,
+    Future<void>? abortSignal,
+  }) {
+    if (!readOnly || !autoRetry) return attempt(const {});
+    var retries = 0;
+    return retry(
+      () => attempt({if (retries > 0) HttpHeader.retryCount: '$retries'}),
+      options: _retryPolicy,
+      retryIf: (error) => switch (error) {
+        StorageTransportException() => true,
+        StorageApiException(statusCode: 429, :final headers) =>
+          parseRetryAfter(headers) != null,
+        StorageApiException(:final statusCode) =>
+          _retryableStatusCodes.contains(statusCode),
+        _ => false,
+      },
+      onRetry: (_) => retries++,
+      retryAfter: (outcome) => switch (outcome) {
+        StorageApiException(:final headers) => parseRetryAfter(headers),
+        _ => null,
+      },
+      abortSignal: abortSignal,
+    );
+  }
 
   MediaType _parseMediaType(String path, [String? fallbackPath]) {
     final mime =
@@ -153,49 +214,58 @@ class Fetch {
     String url,
     Map<String, dynamic>? body,
     FetchOptions? options, {
+    bool readOnly = false,
     Future<void>? abortSignal,
     ByteRange? range,
     DownloadProgressCallback? onProgress,
   }) async {
-    final idleTimeout = IdleTimeout(requestTimeout);
-    final request = _createRequest(
-      method,
-      url,
-      options,
-      idleTimeout,
-      abortSignal,
-    );
-    if (method != HttpMethod.get) {
-      request.headers.putIfAbsent(
-        HttpHeader.contentType,
-        () => HttpMediaType.json.value,
-      );
-    }
-    if (body != null) {
-      request.body = json.encode(body);
-    }
+    final encodedBody = body == null ? null : json.encode(body);
+    final (result,) = await _retryRead(
+      readOnly: readOnly,
+      abortSignal: abortSignal,
+      (retryHeaders) async {
+        final idleTimeout = IdleTimeout(requestTimeout);
+        final request = _createRequest(
+          method,
+          url,
+          options,
+          idleTimeout,
+          abortSignal,
+        )..headers.addAll(retryHeaders);
+        if (method != HttpMethod.get) {
+          request.headers.putIfAbsent(
+            HttpHeader.contentType,
+            () => HttpMediaType.json.value,
+          );
+        }
+        if (encodedBody != null) {
+          request.body = encodedBody;
+        }
 
-    storageLogger.finest(
-      () => 'Request: ${method.value} ${Uri.parse(url).loggable}',
+        storageLogger.finest(
+          () => 'Request: ${method.value} ${Uri.parse(url).loggable}',
+        );
+        final streamedResponse = await _send(request, idleTimeout);
+        if (range != null) {
+          await _requirePartialContent(streamedResponse, range);
+        }
+        if (onProgress == null ||
+            !isSuccessStatusCode(streamedResponse.statusCode)) {
+          return (await _handleResponse<T>(streamedResponse, options),);
+        }
+        final progress = _DownloadProgress(onProgress, streamedResponse);
+        try {
+          return (await _handleResponse<T>(progress.response, options),);
+        } on Object {
+          progress.rethrowCallbackError();
+          rethrow;
+        }
+      },
     );
-    final streamedResponse = await _send(request, idleTimeout);
-    if (range != null) await _requirePartialContent(streamedResponse, range);
-    if (onProgress == null ||
-        !isSuccessStatusCode(streamedResponse.statusCode)) {
-      return _handleResponse(streamedResponse, options);
-    }
-    final progress = _DownloadProgress(onProgress, streamedResponse);
-    try {
-      return await _handleResponse(progress.response, options);
-    } on Object {
-      progress.rethrowCallbackError();
-      rethrow;
-    }
+    return result;
   }
 
-  /// Sends an upload whose body is produced by [createBody] on every attempt,
-  /// so a retry reads a fresh stream instead of one an earlier attempt already
-  /// consumed.
+  /// Sends an upload whose body is produced by [createBody].
   ///
   /// The file is the raw request body. `Content-Type`, `Cache-Control`,
   /// `x-upsert` and `x-metadata` carry what the multipart form fields used to.
@@ -203,11 +273,10 @@ class Fetch {
   /// body goes out with chunked transfer encoding.
   ///
   /// [onProgress] is called as the body is handed to the HTTP client. An
-  /// exception it throws fails the upload without a retry.
+  /// exception it throws fails the upload.
   ///
-  /// Unless [idempotent], an attempt that fails after the HTTP client read
-  /// the whole body is not retried, since storage may have stored the file
-  /// and a retry would then fail as a duplicate.
+  /// An upload is never retried, since storage may already have stored the
+  /// file when the attempt failed.
   Future<Map<String, dynamic>> _handleUploadRequest(
     HttpMethod method,
     String url,
@@ -216,11 +285,9 @@ class Fetch {
     String contentType,
     FileOptions fileOptions,
     FetchOptions? options,
-    SupabaseRetryOptions retryOptions,
     Future<void>? abortSignal,
-    UploadProgressCallback? onProgress, {
-    bool idempotent = false,
-  }) async {
+    UploadProgressCallback? onProgress,
+  ) async {
     final headers = {
       ...?options?.headers,
       HttpHeader.contentType: contentType,
@@ -241,43 +308,22 @@ class Fetch {
       return progress?.watch(body) ?? body;
     }
 
-    var attempts = 0;
-    var bodySent = false;
     final http.StreamedResponse streamedResponse;
     try {
-      streamedResponse = await retry<http.StreamedResponse>(
-        () async {
-          final attempt = ++attempts;
-          bodySent = false;
-          storageLogger.finest(
-            () =>
-                'Request: attempt: $attempts ${method.value} '
-                '${Uri.parse(url).loggable}',
-          );
-          final idleTimeout = IdleTimeout(requestTimeout);
-          final request = _UploadRequest(
-            method.value,
-            Uri.parse(url),
-            () => _onDone(
-              idleTimeout.watchRequestBody(createWatchedBody()),
-              () {
-                if (attempt == attempts) bodySent = true;
-              },
-            ),
-            abortTrigger: idleTimeout.abortTrigger(abortSignal),
-          );
-          request
-            ..headers.addAll(headers)
-            ..contentLength = contentLength;
-          return _send(request, idleTimeout);
-        },
-        options: retryOptions,
-        retryIf: (error) =>
-            error is StorageTransportException &&
-            progress?.callbackError == null &&
-            (idempotent || !bodySent),
-        abortSignal: abortSignal,
+      storageLogger.finest(
+        () => 'Request: ${method.value} ${Uri.parse(url).loggable}',
       );
+      final idleTimeout = IdleTimeout(requestTimeout);
+      final request = _UploadRequest(
+        method.value,
+        Uri.parse(url),
+        () => idleTimeout.watchRequestBody(createWatchedBody()),
+        abortTrigger: idleTimeout.abortTrigger(abortSignal),
+      );
+      request
+        ..headers.addAll(headers)
+        ..contentLength = contentLength;
+      streamedResponse = await _send(request, idleTimeout);
     } on Object {
       progress?.rethrowCallbackError();
       rethrow;
@@ -342,6 +388,7 @@ class Fetch {
       url,
       null,
       options,
+      readOnly: true,
       abortSignal: abortSignal,
       range: range,
       onProgress: onProgress,
@@ -383,24 +430,32 @@ class Fetch {
     Future<void>? abortSignal,
     DownloadProgressCallback? onProgress,
   }) async {
-    final idleTimeout = IdleTimeout(requestTimeout);
-    final request = _createRequest(
-      HttpMethod.get,
-      url,
-      options,
-      idleTimeout,
-      abortSignal,
-    );
+    final streamedResponse = await _retryRead(
+      readOnly: true,
+      abortSignal: abortSignal,
+      (retryHeaders) async {
+        final idleTimeout = IdleTimeout(requestTimeout);
+        final request = _createRequest(
+          HttpMethod.get,
+          url,
+          options,
+          idleTimeout,
+          abortSignal,
+        )..headers.addAll(retryHeaders);
 
-    storageLogger.finest(
-      () => 'Request: GET (stream) ${Uri.parse(url).loggable}',
-    );
-    final streamedResponse = await _send(request, idleTimeout);
+        storageLogger.finest(
+          () => 'Request: GET (stream) ${Uri.parse(url).loggable}',
+        );
+        final response = await _send(request, idleTimeout);
 
-    if (!isSuccessStatusCode(streamedResponse.statusCode)) {
-      final response = await _read(streamedResponse);
-      throw _handleError(response, response.request?.url, options);
-    }
+        if (!isSuccessStatusCode(response.statusCode)) {
+          final errorResponse = await _read(response);
+          throw _handleError(errorResponse, errorResponse.request?.url, options);
+        }
+        return response;
+      },
+    );
+    final request = streamedResponse.request;
 
     final progress = onProgress == null
         ? null
@@ -448,12 +503,21 @@ class Fetch {
     return controller.stream;
   }
 
+  /// Performs a POST request, retried like a GET request when [readOnly]
+  /// marks it as one that changes nothing on the server.
   Future<T> post<T>(
     String url,
     Map<String, dynamic>? body, {
     FetchOptions? options,
+    bool readOnly = false,
   }) {
-    return _handleRequest(HttpMethod.post, url, body, options);
+    return _handleRequest(
+      HttpMethod.post,
+      url,
+      body,
+      options,
+      readOnly: readOnly,
+    );
   }
 
   Future<T> put<T>(
@@ -526,19 +590,12 @@ class Fetch {
   ).toString();
 
   /// Uploads [file] with [method], streaming it from disk.
-  ///
-  /// {@template storage_fetch_idempotent}
-  /// [idempotent] marks an upload that replaces the object, which is retried
-  /// even after its whole body was sent.
-  /// {@endtemplate}
   Future<Map<String, dynamic>> uploadFile(
     HttpMethod method,
     String url,
     File file,
     FileOptions fileOptions, {
     FetchOptions? options,
-    required SupabaseRetryOptions retryOptions,
-    required bool idempotent,
     Future<void>? abortSignal,
     UploadProgressCallback? onProgress,
   }) async {
@@ -551,24 +608,18 @@ class Fetch {
       _uploadContentType(fileOptions, file.path, Uri.parse(url).path),
       fileOptions,
       options,
-      retryOptions,
       abortSignal,
       onProgress,
-      idempotent: idempotent,
     );
   }
 
   /// Uploads [data] with [method].
-  ///
-  /// {@macro storage_fetch_idempotent}
   Future<Map<String, dynamic>> uploadBytes(
     HttpMethod method,
     String url,
     Uint8List data,
     FileOptions fileOptions, {
     FetchOptions? options,
-    required SupabaseRetryOptions retryOptions,
-    required bool idempotent,
     Future<void>? abortSignal,
     UploadProgressCallback? onProgress,
   }) {
@@ -580,16 +631,12 @@ class Fetch {
       _uploadContentType(fileOptions, Uri.parse(url).path),
       fileOptions,
       options,
-      retryOptions,
       abortSignal,
       onProgress,
-      idempotent: idempotent,
     );
   }
 
   /// Uploads the bytes of [data] with [method] as they are read.
-  ///
-  /// A stream can only be listened to once, so the request is never retried.
   Future<Map<String, dynamic>> uploadStream(
     HttpMethod method,
     String url,
@@ -608,24 +655,14 @@ class Fetch {
       _uploadContentType(fileOptions, Uri.parse(url).path),
       fileOptions,
       options,
-      const SupabaseRetryOptions(enabled: false),
       abortSignal,
       onProgress,
     );
   }
 }
 
-/// Passes [body] through and calls [onDone] once all of it was read.
-Stream<List<int>> _onDone(
-  Stream<List<int>> body,
-  void Function() onDone,
-) async* {
-  yield* body;
-  onDone();
-}
-
-/// A request whose body is created when it is finalized, so each attempt of a
-/// retried upload sends a fresh stream.
+/// A request whose body is created when it is finalized, so a file is only
+/// opened once the request is sent.
 final class _UploadRequest extends http.BaseRequest with http.Abortable {
   _UploadRequest(
     super.method,
@@ -667,41 +704,31 @@ mixin _CallbackFailure {
   }
 }
 
-/// Reports the progress of the bodies an upload sends, one per attempt.
+/// Reports the progress of the body an upload sends.
 ///
-/// Only the body of the latest attempt reports, and nothing reports once the
-/// upload is [finish]ed. A body sent after an earlier one has reported starts
-/// with a report of `0`, and a body that yields no bytes reports `0` once.
+/// Nothing reports once the upload is [finish]ed, and a body that yields no
+/// bytes reports `0` once.
 final class _UploadProgress with _CallbackFailure {
   _UploadProgress(this._onProgress, this._totalBytes);
 
   final UploadProgressCallback _onProgress;
   final int? _totalBytes;
-  var _attempt = 0;
-  var _reported = false;
   var _finished = false;
 
-  Stream<List<int>> watch(Stream<List<int>> body) =>
-      _watch(++_attempt, sliceRequestBody(body));
-
-  Stream<List<int>> _watch(int attempt, Stream<List<int>> body) async* {
+  Stream<List<int>> watch(Stream<List<int>> body) async* {
     var reported = false;
-    if (_reported) {
-      reported = _report(attempt, 0);
-    }
     var sentBytes = 0;
-    await for (final chunk in body) {
+    await for (final chunk in sliceRequestBody(body)) {
       yield chunk;
       if (chunk.isEmpty) continue;
       sentBytes += chunk.length;
-      reported = _report(attempt, sentBytes);
+      reported = _report(sentBytes);
     }
-    if (!reported) _report(attempt, 0);
+    if (!reported) _report(0);
   }
 
-  bool _report(int attempt, int sentBytes) {
-    if (_finished || attempt != _attempt) return false;
-    _reported = true;
+  bool _report(int sentBytes) {
+    if (_finished) return false;
     guardCallback(() => _onProgress(sentBytes, _totalBytes));
     return true;
   }

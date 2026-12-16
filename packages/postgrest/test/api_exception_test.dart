@@ -219,7 +219,7 @@ void main() {
             (request) =>
                 throw ClientException('Connection refused', request.url),
           ),
-        retryOptions: const SupabaseRetryOptions(enabled: false),
+        autoRetry: false,
       );
 
       await expectLater(
@@ -278,7 +278,7 @@ void main() {
             request: request,
           ),
         ),
-        retryOptions: const SupabaseRetryOptions(enabled: false),
+        autoRetry: false,
       );
 
       return expectLater(
@@ -304,7 +304,7 @@ void main() {
             headers: {'sb-request-id': 'request-1'},
           ),
         ),
-        retryOptions: const SupabaseRetryOptions(enabled: false),
+        autoRetry: false,
       );
 
       return expectLater(
@@ -482,7 +482,7 @@ void main() {
         headers: _traceHeaders,
         httpClient: MockSupabaseHttpClient()
           ..stubError(ClientException('Offline')),
-        retryOptions: const SupabaseRetryOptions(enabled: false),
+        autoRetry: false,
       );
 
       await expectLater(
