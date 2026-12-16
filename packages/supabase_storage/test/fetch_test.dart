@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart';
 import 'package:http/testing.dart';
+import 'package:supabase_common/supabase_common.dart' show runWithRetryJitter;
 import 'package:supabase_storage/supabase_storage.dart';
 import 'package:supabase_test/supabase_test.dart';
 import 'package:test/test.dart';
@@ -725,6 +726,39 @@ void main() {
         client.from('bucket').download('a.txt'),
         throwsTimeout(),
       );
+    });
+
+    test('judges a read whose error body times out by its status', () {
+      return runWithRetryJitter(0, () async {
+        final cases = <(int, Map<String, String>, int)>[
+          (503, {}, 3),
+          (400, {}, 1),
+          (429, {'retry-after': '21'}, 1),
+        ];
+        for (final (status, responseHeaders, attempts) in cases) {
+          final requests = <BaseRequest>[];
+          final client = SupabaseStorageClient(
+            storageUrl,
+            headers,
+            httpClient: MockClient.streaming((request, _) async {
+              requests.add(request);
+              return StreamedResponse(
+                StreamController<List<int>>().stream,
+                status,
+                request: request,
+                headers: responseHeaders,
+              );
+            }),
+            requestTimeout: const Duration(milliseconds: 50),
+          );
+
+          await expectLater(
+            client.from('bucket').download('a.txt'),
+            throwsTimeout(),
+          );
+          expect(requests, hasLength(attempts), reason: '$status');
+        }
+      });
     });
 
     test('does not retry an upload that timed out', () async {

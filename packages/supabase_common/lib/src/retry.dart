@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:clock/clock.dart';
 import 'package:http/http.dart' show RequestAbortedException;
@@ -106,6 +107,12 @@ Future<T> _retry<T extends Object>(
   }
 }
 
+final _digits = RegExp(r'^\d+$');
+
+/// Far longer than any client waits, and small enough that a [Duration] of
+/// it cannot overflow.
+const _maxRetryAfterSeconds = 1 << 32;
+
 /// The wait a `Retry-After` header in [headers] asks for, or `null` when there
 /// is none or it carries no usable timing.
 ///
@@ -123,9 +130,11 @@ Duration? parseRetryAfter(Map<String, String> headers) {
   if (value == null || value.isEmpty) {
     return null;
   }
-  final seconds = int.tryParse(value);
-  if (seconds != null) {
-    return seconds > 0 ? Duration(seconds: seconds) : null;
+  if (_digits.hasMatch(value)) {
+    final seconds = int.tryParse(value) ?? _maxRetryAfterSeconds;
+    return seconds > 0
+        ? Duration(seconds: min(seconds, _maxRetryAfterSeconds))
+        : null;
   }
   final DateTime date;
   try {

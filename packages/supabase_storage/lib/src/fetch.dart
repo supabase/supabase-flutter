@@ -50,41 +50,65 @@ class Fetch {
   /// retries it up to twice while it fails with a network error or an error
   /// status in [_retryableStatusCodes].
   ///
-  /// [attempt] receives the headers that mark a retry, `X-Retry-Count: n` on
-  /// the n-th one. A `429` is only retried when a `Retry-After` header says
-  /// when, and a `Retry-After` of more than 20 seconds ends the retries.
-  /// Otherwise the n-th retry waits a random delay of up to
+  /// [attempt] receives a [_ReadAttempt] carrying the headers that mark a
+  /// retry, `X-Retry-Count: n` on the n-th one, and records the head of its
+  /// response there, so that a body that fails to arrive on an error status
+  /// is judged by that status. A `429` is only retried when a `Retry-After`
+  /// header says when, and a `Retry-After` of more than 20 seconds ends the
+  /// retries. Otherwise the n-th retry waits a random delay of up to
   /// `min(20 s, 500 ms * 2^(n - 1))`.
   ///
   /// A failure is not retried once [canRetry] returns `false`.
   Future<R> _retryRead<R extends Object>(
-    Future<R> Function(Map<String, String> retryHeaders) attempt, {
+    Future<R> Function(_ReadAttempt attempt) attempt, {
     required bool readOnly,
     bool Function()? canRetry,
     Future<void>? abortSignal,
   }) {
-    if (!readOnly || !autoRetry) return attempt(const {});
+    if (!readOnly || !autoRetry) return attempt(_ReadAttempt(const {}));
     var retries = 0;
+    var current = _ReadAttempt(const {});
     return retry(
-      () => attempt({if (retries > 0) HttpHeader.retryCount: '$retries'}),
+      () => attempt(
+        current = _ReadAttempt({
+          if (retries > 0) HttpHeader.retryCount: '$retries',
+        }),
+      ),
       options: _retryPolicy,
       retryIf: (error) => switch (error) {
         _ when canRetry?.call() == false => false,
-        StorageTransportException() => true,
-        StorageApiException(statusCode: 429, :final headers) =>
-          parseRetryAfter(headers) != null,
-        StorageApiException(:final statusCode) =>
-          _retryableStatusCodes.contains(statusCode),
+        StorageTransportException() => switch (current.head) {
+          null => true,
+          final head =>
+            isSuccessStatusCode(head.statusCode) ||
+                _isRetryableStatus(head.statusCode, head.headers),
+        },
+        StorageApiException(:final statusCode, :final headers) =>
+          _isRetryableStatus(statusCode, headers),
         _ => false,
       },
       onRetry: (_) => retries++,
       retryAfter: (outcome) => switch (outcome) {
         StorageApiException(:final headers) => parseRetryAfter(headers),
+        StorageTransportException() => switch (current.head) {
+          final head? when !isSuccessStatusCode(head.statusCode) =>
+            parseRetryAfter(head.headers),
+          _ => null,
+        },
         _ => null,
       },
       abortSignal: abortSignal,
     );
   }
+
+  /// Whether an error [statusCode] is transient: a `429` only when its
+  /// [headers] carry a usable `Retry-After`.
+  static bool _isRetryableStatus(
+    int statusCode,
+    Map<String, String> headers,
+  ) => statusCode == 429
+      ? parseRetryAfter(headers) != null
+      : _retryableStatusCodes.contains(statusCode);
 
   MediaType _parseMediaType(String path, [String? fallbackPath]) {
     final mime =
@@ -234,7 +258,7 @@ class Fetch {
       readOnly: readOnly,
       canRetry: () => !reported,
       abortSignal: abortSignal,
-      (retryHeaders) async {
+      (attempt) async {
         final idleTimeout = IdleTimeout(requestTimeout);
         final request = _createRequest(
           method,
@@ -242,7 +266,7 @@ class Fetch {
           options,
           idleTimeout,
           abortSignal,
-        )..headers.addAll(retryHeaders);
+        )..headers.addAll(attempt.retryHeaders);
         if (method != HttpMethod.get) {
           request.headers.putIfAbsent(
             HttpHeader.contentType,
@@ -256,7 +280,10 @@ class Fetch {
         storageLogger.finest(
           () => 'Request: ${method.value} ${Uri.parse(url).loggable}',
         );
-        final streamedResponse = await _send(request, idleTimeout);
+        final streamedResponse = attempt.head = await _send(
+          request,
+          idleTimeout,
+        );
         if (range != null) {
           await _requirePartialContent(streamedResponse, range);
         }
@@ -444,7 +471,7 @@ class Fetch {
     final streamedResponse = await _retryRead(
       readOnly: true,
       abortSignal: abortSignal,
-      (retryHeaders) async {
+      (attempt) async {
         final idleTimeout = IdleTimeout(requestTimeout);
         final request = _createRequest(
           HttpMethod.get,
@@ -452,12 +479,12 @@ class Fetch {
           options,
           idleTimeout,
           abortSignal,
-        )..headers.addAll(retryHeaders);
+        )..headers.addAll(attempt.retryHeaders);
 
         storageLogger.finest(
           () => 'Request: GET (stream) ${Uri.parse(url).loggable}',
         );
-        final response = await _send(request, idleTimeout);
+        final response = attempt.head = await _send(request, idleTimeout);
 
         if (!isSuccessStatusCode(response.statusCode)) {
           final errorResponse = await _read(response);
@@ -674,6 +701,15 @@ class Fetch {
       onProgress,
     );
   }
+}
+
+/// One attempt of a read: the headers that mark it as a retry, and the head
+/// of its response once that arrived.
+final class _ReadAttempt {
+  _ReadAttempt(this.retryHeaders);
+
+  final Map<String, String> retryHeaders;
+  http.BaseResponse? head;
 }
 
 /// A request whose body is created when it is finalized, so a file is only

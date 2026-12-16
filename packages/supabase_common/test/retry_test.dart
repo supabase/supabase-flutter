@@ -409,6 +409,16 @@ void main() {
       );
     });
 
+    test('caps a number of seconds too large for a Duration', () {
+      for (final value in ['2305843009213693952', '1' * 40]) {
+        expect(
+          parse({'retry-after': value}),
+          greaterThan(const Duration(days: 365)),
+          reason: value,
+        );
+      }
+    });
+
     test('ignores a missing, zero, negative or unparseable value', () {
       expect(parse({}), isNull);
       expect(parse({'retry-after': '0'}), isNull);
