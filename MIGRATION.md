@@ -1227,6 +1227,63 @@ right after, so a listener that subscribes to `onAuthStateChange` once `initiali
 `signedIn` or `passwordRecovery` on web too. Code that read `currentSession` right after
 `initialize` to find the session of the callback should wait for that event instead.
 
+This is not a compile error. Choosing the first screen from `currentSession` now sends a user who
+comes back from a web OAuth sign-in to the sign-in screen, with no error:
+
+```dart skip
+// Before
+await Supabase.initialize(url: url, anonKey: anonKey);
+final session = Supabase.instance.client.auth.currentSession;
+runApp(session == null ? const SignInApp() : const HomeApp());
+```
+
+Build the screen from `onAuthStateChange` instead. Its first event, `AuthInitialSession`, carries
+the persisted session, and the session of the callback follows as `AuthSignedIn`:
+
+```dart file
+// After
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+Future<void> main() async {
+  await Supabase.initialize(
+    url: 'https://xyzcompany.supabase.co',
+    publishableKey: 'publishable-key',
+  );
+  runApp(const App());
+}
+
+class App extends StatelessWidget {
+  const App({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<AuthState>(
+      stream: Supabase.instance.client.auth.onAuthStateChange,
+      builder: (context, snapshot) => switch (snapshot.data) {
+        null => const CircularProgressIndicator(),
+        AuthState(session: null) => const SignInApp(),
+        AuthState() => const HomeApp(),
+      },
+    );
+  }
+}
+
+class SignInApp extends StatelessWidget {
+  const SignInApp({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Placeholder();
+}
+
+class HomeApp extends StatelessWidget {
+  const HomeApp({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Placeholder();
+}
+```
+
 #### `OAuthResponse.url` is a `Uri`
 
 `getOAuthSignInUrl()` and `getLinkIdentityUrl()` return a `Uri` in `OAuthResponse.url` rather than
