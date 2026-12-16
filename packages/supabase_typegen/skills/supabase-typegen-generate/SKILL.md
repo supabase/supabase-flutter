@@ -147,11 +147,12 @@ constants but no insert or update type, so writes to them do not compile.
   CLI says so in its summary.
 - **A relation constant is missing.** Foreign keys into another schema and
   self-referencing foreign keys get no relation, since PostgREST cannot embed
-  them. Query those through a second request, or add a computed relationship,
-  a function taking the row and returning rows of a table, which gets one.
-- **A name has a suffix.** A name the generated code itself uses, such as
-  `String`, a reserved word, such as `class`, and `await`, `yield` and
-  `dynamic` get `$`. Other keywords, such as `type`, are kept as they are.
+  them. Query those through a second request.
+- **A name has a suffix.** A type named like one the generated code itself
+  uses, such as `String`, gets `$`. So does a member named like a reserved
+  word, such as `class`, like `await`, `yield` or `dynamic`, or like a member
+  of `Object`, such as `hashCode`. Other keywords, such as `type`, are kept as
+  they are.
 - **A function has no method.** The doc comment of the `DatabaseFunctions`
   extension lists it with the reason. Call it untyped with
   `supabase.rpc('fn', params: {...})`.
