@@ -44,8 +44,8 @@ it against this file. To upgrade an existing v2 project, use the
   `unused_result` warning.
 - Import `supabase` and the generated schema without `show`. A `show`
   import has to list every extension the file uses, see Imports below.
-- Create one `SupabaseClient` per process and reuse it. Call `dispose()` on
-  it before a script exits.
+- Create one `SupabaseClient` per process and reuse it. Await its
+  `dispose()` before a script exits.
 
 ## Imports
 
@@ -68,6 +68,7 @@ calls:
 | `PostgrestTypedRowsBuilder`                            | `single()`, `maybeSingle()`                                            |
 | `PostgrestTypedDelete`, `PostgrestTypedReadOnlyDelete` | `delete()`                                                             |
 | `DatabaseFunctions`, from the generated file           | The typed function calls, such as `rpc.bookById()`                     |
+| `BooksPartialRow` per table, from the generated file   | The getters of rows read with `selectOnly()`                           |
 | `TypedPostgresChanges`                                 | `onTableChanges()`, `onTableChangesOnly()`                             |
 | `StorageByteStream`                                    | `collectBytes()`, `writeToFile()`                                      |
 
@@ -259,9 +260,11 @@ Broadcast and connection status are streams too:
 
 ```dart
 final channel = supabase.channel('room');
-channel
-    .onBroadcast(event: 'cursor')
-    .listen((message) => print(message.payload));
+channel.onBroadcast(event: 'cursor').listen((message) {
+  if (message.payload case JsonBroadcastPayload(value: {'x': final num x})) {
+    print(x);
+  }
+});
 channel.onStatusChange.listen((change) async {
   if (change.status == RealtimeSubscribeStatus.subscribed) {
     await channel.sendBroadcastMessage(event: 'cursor', payload: {'x': 1});
@@ -269,6 +272,9 @@ channel.onStatusChange.listen((change) async {
 });
 channel.subscribe();
 ```
+
+For a typed payload, declare a `BroadcastEvent` and listen and send through
+`channel.broadcast(event)`.
 
 The table must be added to the `supabase_realtime` publication in the
 database, or no changes arrive.

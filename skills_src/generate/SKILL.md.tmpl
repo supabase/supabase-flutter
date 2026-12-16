@@ -123,6 +123,8 @@ For a table `books` in `public`:
 | `Books.table`                      | The table definition passed to `client.table()`                                           |
 | `Books.title`, `Books.authorId`, … | Column constants for filters, orderings and `selectOnly`                                  |
 | `Books.authors`                    | A relation constant per foreign key, for embedding                                        |
+| `Books.titleUpper`                 | A constant per computed field, which `*` leaves out, so it only goes into `selectOnly`    |
+| `BooksPartialRow`                  | The extension with the typed getters of a `selectOnly` row, `book.title`                  |
 | `Mood`                             | A Dart enum per Postgres enum                                                             |
 | `client.rpc.bookById(…)`           | A typed method per function PostgREST exposes                                             |
 
@@ -145,29 +147,37 @@ constants but no insert or update type, so writes to them do not compile.
   CLI says so in its summary.
 - **A relation constant is missing.** Foreign keys into another schema and
   self-referencing foreign keys get no relation, since PostgREST cannot embed
-  them. Query those through a second request.
+  them. Query those through a second request, or add a computed relationship,
+  a function taking the row and returning rows of a table, which gets one.
 - **A name has a suffix.** A name the generated code itself uses, such as
   `String`, gets `$`.
-- **A function has no method.** The generated file has a comment where the
-  method would be, explaining why. Call it untyped with
+- **A function has no method.** The doc comment of the `DatabaseFunctions`
+  extension lists it with the reason. Call it untyped with
   `supabase.rpc('fn', params: {...})`.
-- **A function method "isn't defined".** The typed function calls are the
-  extension `DatabaseFunctions`, which the header of the generated file
-  names. An import of the file with `show` has to list it.
+- **A function method has no `get` parameter.** One of its arguments is a
+  row, an array or `json`, which cannot be sent as a query parameter, so the
+  call is always a `POST`.
+- **A function method or partial row getter "isn't defined".** They live in
+  the extension `DatabaseFunctions` and one extension per table,
+  `BooksPartialRow`, which the header of the generated file names. An import
+  of the file with `show` has to list them.
 - **A column has an unexpected type.** `numeric` maps to `num`, `date` to
   `PostgresDate`, `interval` to `PostgresInterval`, and array elements are
-  assumed non-null. The full list is in the
-  [`supabase_typegen` README](https://pub.dev/packages/supabase_typegen).
+  assumed non-null. A `text` column limited by `CHECK (status IN (…))` is an
+  enum named after the table and column, `ProfilesStatus`. The full list is in
+  the [`supabase_typegen` README](https://pub.dev/packages/supabase_typegen).
 
 ## Errors
 
 The CLI reports a generator failure as
 `failed to generate dart types: dart run supabase_typegen exited with code N: …`,
-followed by the generator's own message.
+followed by the generator's own message. A warning goes to stderr and the
+file is still written.
 
 | Symptom                                                                                                 | Fix                                                                              |
 | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | `dart run` cannot find `supabase_typegen`                                                               | Add the dev dependency and run `pub get` in the directory the command runs in.   |
+| `Warning: …/pubspec.yaml does not depend on supabase_typegen`                                           | Add the dev dependency there, so the project pins the generator version.         |
 | `The project is on Dart X, but the generated code needs Dart Y or newer`                                | Raise the lower bound of `environment.sdk` in `pubspec.yaml`.                    |
 | `The database has no schema "x"`                                                                        | Check the schema name, or that the stack has run the migration that creates it.  |
 | `The project resolves supabase_flutter 2.x, but the generated code needs version 3 of supabase_flutter` | Upgrade the package to version 3 following `MIGRATION.md`, then run `pub get`.   |
