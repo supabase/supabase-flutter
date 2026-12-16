@@ -46,7 +46,8 @@ const testPublishableKey = 'sb_publishable_supabase_flutter_testing';
 /// touched, turns off the retries of database and storage requests and token
 /// refreshes so a stubbed failure surfaces at once, and defaults
 /// [publishableKey] to [testPublishableKey]. Set [autoRetry] to exercise retry
-/// handling. Pass a
+/// handling, and wrap the requests in `withoutRetryDelays` of
+/// `package:supabase_test` to skip the delays. Pass a
 /// `MockSupabaseHttpClient` as [httpClient] to answer the requests, and the
 /// `call` method of a `MockRealtimeTransport` as [realtimeTransport] to
 /// answer the realtime traffic, the same way `testSupabaseClient` takes them.

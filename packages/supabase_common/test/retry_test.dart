@@ -365,6 +365,47 @@ void main() {
     });
   });
 
+  group('runWithoutRetryDelays', () {
+    test('retries at once instead of after the delay', () {
+      fakeAsync((async) {
+        var attempts = 0;
+        String? result;
+        unawaited(
+          runWithoutRetryDelays(
+            () => retry(
+              () {
+                attempts++;
+                if (attempts < 3) throw const FormatException('fail');
+                return 'ok';
+              },
+              options: const SupabaseRetryOptions(
+                initialDelay: Duration(hours: 1),
+              ),
+              retryAfter: (_) => const Duration(seconds: 10),
+            ),
+          ).then((value) => result = value),
+        );
+        async.elapse(Duration.zero);
+        expect(attempts, 3);
+        expect(result, 'ok');
+      });
+    });
+
+    test('keeps the number of retries', () async {
+      var attempts = 0;
+      await expectLater(
+        runWithoutRetryDelays(
+          () => retry<String>(() {
+            attempts++;
+            throw const FormatException('fail');
+          }, options: const SupabaseRetryOptions(count: 2)),
+        ),
+        throwsA(isA<FormatException>()),
+      );
+      expect(attempts, 3);
+    });
+  });
+
   group('parseRetryAfter', () {
     final now = DateTime.utc(2015, 10, 21, 7, 28);
 

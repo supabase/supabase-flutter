@@ -91,7 +91,10 @@ Future<T> _retry<T extends Object>(
       if (onRetry != null) {
         await onRetry(error);
       }
-      await _delayUnlessAborted(delay, abortSignal);
+      await _delayUnlessAborted(
+        _skipDelay ? Duration.zero : delay,
+        abortSignal,
+      );
       retries++;
       continue;
     }
@@ -102,10 +105,27 @@ Future<T> _retry<T extends Object>(
     if (delay == null) {
       return result;
     }
-    await _delayUnlessAborted(delay, abortSignal);
+    await _delayUnlessAborted(_skipDelay ? Duration.zero : delay, abortSignal);
     retries++;
   }
 }
+
+final _skipDelayKey = Object();
+
+bool get _skipDelay => Zone.current[_skipDelayKey] == true;
+
+/// Awaits [body] with every retry [retry] makes in it sent at once, instead
+/// of after its backoff or `Retry-After` delay.
+///
+/// Which failures are retried and how often stays the same, so a test can
+/// exercise retry handling without waiting for the real delays. The future
+/// [body] returns is awaited in that zone too, so a lazy request builder that
+/// only starts once it is awaited is covered as well.
+Future<R> runWithoutRetryDelays<R>(Future<R> Function() body) =>
+    runZoned(() async {
+      final result = await body();
+      return result;
+    }, zoneValues: {_skipDelayKey: true});
 
 final _digits = RegExp(r'^\d+$');
 

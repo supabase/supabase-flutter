@@ -3460,7 +3460,8 @@ publishable key. Pass a JWT as `publishableKey` if a test relies on the old head
 
 - `testSupabaseClient` and `initializeTestSupabase` no longer retry database and storage requests
   and token refreshes, so a stubbed failure surfaces at once instead of after the backoff delays.
-  Pass `autoRetry: true` to a test that exercises retry handling.
+  Pass `autoRetry: true` to a test that exercises retry handling, and wrap its requests in
+  `withoutRetryDelays` to skip the delays.
 - A request no stub matches still throws a `StateError`, and is now also reported to the current
   zone as an uncaught error. It therefore fails the test even when the code under test catches the
   error, or auth and functions wrap it in a `SupabaseTransportException`. Pass

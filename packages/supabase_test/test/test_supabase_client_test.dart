@@ -2,7 +2,6 @@ import 'package:clock/clock.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase/supabase.dart';
 import 'package:supabase_test/supabase_test.dart';
-import 'package:supabase_common/supabase_common.dart' show runWithRetryJitter;
 import 'package:test/test.dart';
 
 void main() {
@@ -76,7 +75,7 @@ void main() {
     expect(httpClient.requests, hasLength(1));
   });
 
-  test('testSupabaseClient retries with the given options', () async {
+  test('testSupabaseClient retries when autoRetry is set', () async {
     final httpClient = MockSupabaseHttpClient()
       ..stubStatuses([503, 503, 200], body: []);
     final supabase = testSupabaseClient(
@@ -86,10 +85,78 @@ void main() {
     addTearDown(supabase.dispose);
 
     expect(
-      await runWithRetryJitter(0, () => supabase.from('todos').select()),
+      await withoutRetryDelays(() => supabase.from('todos').select()),
       isEmpty,
     );
     expect(httpClient.requests, hasLength(3));
+  });
+
+  test('withoutRetryDelays sends the retries at once', () async {
+    final httpClient = MockSupabaseHttpClient()
+      ..stubStatuses([503, 503, 503, 200], body: []);
+    final supabase = testSupabaseClient(
+      httpClient: httpClient,
+      autoRetry: true,
+    );
+    addTearDown(supabase.dispose);
+    final stopwatch = Stopwatch()..start();
+
+    await withoutRetryDelays(() => supabase.from('todos').select());
+
+    expect(httpClient.requests, hasLength(4));
+    // The real delays add up to as much as 7 seconds.
+    expect(stopwatch.elapsed, lessThan(const Duration(seconds: 1)));
+  });
+
+  test('withoutRetryDelays also covers storage reads', () async {
+    final httpClient = MockSupabaseHttpClient()
+      ..stubStatuses([503, 200], body: {});
+    final supabase = testSupabaseClient(
+      httpClient: httpClient,
+      autoRetry: true,
+    );
+    addTearDown(supabase.dispose);
+
+    await withoutRetryDelays(
+      () => supabase.storage.from('avatars').download('a.png'),
+    );
+
+    expect(httpClient.requests, hasLength(2));
+  });
+
+  test('withoutRetryDelays also covers the token refresh', () async {
+    final httpClient = MockSupabaseHttpClient()
+      ..stub(
+        testSessionResponseJson(
+          accessToken: unsignedTestJwt({
+            'sub': testUserId,
+            'exp':
+                clock
+                    .now()
+                    .add(const Duration(hours: 1))
+                    .millisecondsSinceEpoch ~/
+                1000,
+          }),
+        ),
+        path: '/auth/v1/token',
+      )
+      ..stubError(
+        http.ClientException('Offline'),
+        path: '/auth/v1/token',
+        times: 3,
+      );
+    final supabase = testSupabaseClient(
+      httpClient: httpClient,
+      autoRetry: true,
+    );
+    addTearDown(supabase.dispose);
+    await signInTestUser(supabase.auth);
+    final stopwatch = Stopwatch()..start();
+
+    await withoutRetryDelays(supabase.auth.refreshSession);
+
+    expect(httpClient.requestsTo('/auth/v1/token'), hasLength(4));
+    expect(stopwatch.elapsed, lessThan(const Duration(seconds: 1)));
   });
 
   group('signInTestUser', () {

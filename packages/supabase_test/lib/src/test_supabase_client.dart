@@ -21,7 +21,8 @@ const _testPublishableKey = 'sb_publishable_supabase_test';
 /// production publishable key produces. Database and storage requests and
 /// token refreshes are not retried, so a stubbed failure surfaces at once
 /// instead of after the real backoff delays; set [autoRetry] to exercise
-/// retry handling. Answer its requests by passing a `MockSupabaseHttpClient` as
+/// retry handling, and wrap the requests in [withoutRetryDelays] to skip the
+/// delays. Answer its requests by passing a `MockSupabaseHttpClient` as
 /// [httpClient], and its realtime traffic by passing the `call` method of a
 /// [MockRealtimeTransport] as [realtimeTransport]:
 ///

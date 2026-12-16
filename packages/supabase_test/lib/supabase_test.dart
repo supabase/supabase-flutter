@@ -16,6 +16,7 @@ export 'src/mock_http_clients.dart';
 export 'src/mock_realtime_transport.dart';
 export 'src/mock_supabase_http_client.dart';
 export 'src/realtime_frames.dart';
+export 'src/retry_delays.dart';
 export 'src/session_fixture.dart';
 export 'src/storage_fixture.dart';
 export 'src/test_jwt.dart';

@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:supabase/supabase.dart';
 import 'package:supabase_test/supabase_test.dart';
-import 'package:supabase_common/supabase_common.dart' show runWithRetryJitter;
 import 'package:test/test.dart';
 
 void main() {
@@ -575,7 +574,7 @@ void main() {
         ..stubError(http.ClientException('Offline'), times: 2);
 
       expect(
-        await runWithRetryJitter(0, () => retrying.from('todos').select()),
+        await withoutRetryDelays(() => retrying.from('todos').select()),
         isEmpty,
       );
       expect(httpClient.requests, hasLength(3));
