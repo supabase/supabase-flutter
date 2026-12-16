@@ -1169,26 +1169,6 @@ class RealtimeClient {
     }
   }
 
-  Future<void>? _accessTokenRefresh;
-
-  /// Asks [customAccessToken] for a fresh token, for a channel whose join was
-  /// rejected for an expired one, sharing one request between the channels
-  /// that ask at the same time.
-  @internal
-  Future<void> refreshAccessToken() {
-    return _accessTokenRefresh ??= _refreshAccessToken().whenComplete(
-      () => _accessTokenRefresh = null,
-    );
-  }
-
-  Future<void> _refreshAccessToken() async {
-    try {
-      await setAccessToken(null).timeout(timeout);
-    } catch (error) {
-      realtimeLogger.warning('Error refreshing the access token', error);
-    }
-  }
-
   /// The token for a request that bypasses the socket, such as
   /// `RealtimeChannel.httpSend`: a fresh one from [customAccessToken] when set,
   /// otherwise the current [accessToken]. Null when the only token is the API

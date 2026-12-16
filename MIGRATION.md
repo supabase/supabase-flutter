@@ -638,8 +638,8 @@ explicitly:
   `onDone` no longer fires after a failed fetch that a retry can fix
 - [Realtime reconnects with full jitter up to 30 seconds](#realtime-reconnects-with-full-jitter-up-to-30-seconds),
   and `reconnectAfter` no longer sets the channel rejoin delays
-- [A denied channel join is not retried](#a-denied-channel-join-is-not-retried), so a channel that
-  a row level security policy denies stays errored until you subscribe it again
+- [A join error marked not retryable is not retried](#a-join-error-marked-not-retryable-is-not-retried),
+  so a channel the server refuses for good stays errored until you subscribe it again
 - [Signing out removes every channel](#signing-out-removes-every-channel), so a channel that should
   outlive a sign-out, such as a public one, has to be subscribed again
 
@@ -2443,13 +2443,13 @@ answered with an error that a retry can fix is retried like a join that timed ou
 A heartbeat without a reply by the next one closes the socket at once, instead of waiting up to
 `connectionCloseTimeout` for it to close.
 
-#### A denied channel join is not retried
+#### A join error marked not retryable is not retried
 
-A join the server rejects with an error a retry cannot fix, such as `Unauthorized` from a row level
-security policy, `PrivateOnly` or `TenantNotFound`, reports `channelError` once and stops. The
-channel used to rejoin forever. The `RealtimeException` carries the server's code as `errorCode`.
-Call `subscribe()` on the channel again once the cause is fixed. Setting a new access token, for
-example after a sign in, retries it as well.
+A join error reply whose `retryable` field is `false` reports `channelError` once and stops. The
+channel used to rejoin forever. The server decides which errors are permanent, and every other join
+error is retried. The `RealtimeException` carries the server's code as `errorCode`. Call
+`subscribe()` on the channel again once the cause is fixed. Setting a new access token, for example
+after a sign in, retries it as well.
 
 ```dart
 final channel = supabase.channel(
@@ -2464,9 +2464,6 @@ channel.onStatusChange.listen((change) {
 });
 channel.subscribe();
 ```
-
-A join rejected because the access token expired refreshes the token and rejoins once. It stops
-when the refresh brings no new token or the new one is rejected as well.
 
 A socket upgrade the server refuses with HTTP status 401, 403 or 404 is reported on
 `RealtimeClient.onStatusChange` and is not retried until a channel subscribes again.

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:supabase/supabase.dart';
@@ -89,6 +90,35 @@ void main() {
 
       await subscribed(channel);
       expect(realtime.joinedTopics, ['realtime:todos']);
+    });
+
+    test('rejectNextJoin sends retryable when given', () async {
+      realtime.rejectNextJoin(
+        'todos',
+        reason: 'Unauthorized: You do not have permissions',
+        retryable: false,
+      );
+      final connection = realtime('ws://localhost:54321/realtime/v1', {});
+      final reply = connection.stream.first;
+
+      connection.sink.add('["1","1","realtime:todos","phx_join",{}]');
+
+      expect(
+        jsonDecode(await reply as String),
+        [
+          '1',
+          '1',
+          'realtime:todos',
+          'phx_reply',
+          {
+            'status': 'error',
+            'response': {
+              'reason': 'Unauthorized: You do not have permissions',
+              'retryable': false,
+            },
+          },
+        ],
+      );
     });
 
     test('a heartbeat is answered with an ok reply', () async {
