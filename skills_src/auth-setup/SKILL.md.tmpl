@@ -90,8 +90,9 @@ If the app already uses Flutter deep linking for its router, keep it and let
 the router ignore the auth callback path instead of disabling it. If the
 app's own links carry a `code`, `error`, `message` or `access_token`
 parameter, pass a `detectSessionInUriPredicate` that matches only the
-callback, for example `(uri) => uri.host == 'login-callback'`, or they are
-treated as auth redirects.
+callback, or they are treated as auth redirects. It receives the deep link on
+mobile and desktop, where `uri.host == 'login-callback'` matches, and the page
+URL on web, where it matches the path of the web callback URL.
 
 Windows and Linux need the scheme registered with the system, as described in
 the [`app_links` documentation](https://pub.dev/packages/app_links). Web needs

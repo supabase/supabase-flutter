@@ -115,18 +115,18 @@ The file is already formatted for the project's language version, so
 
 For a table `books` in `public`:
 
-| Generated                          | Use                                                                                       |
-| ---------------------------------- | ----------------------------------------------------------------------------------------- |
-| `BooksRow`                         | The row type returned by `select()`, with one typed getter per column                     |
-| `BooksInsert`                      | The only value `insert()` and `upsert()` accept; required columns are required parameters |
-| `BooksUpdate`                      | The only value `update()` accepts; `null` writes SQL `NULL`, a left out column is kept    |
-| `Books.table`                      | The table definition passed to `client.table()`                                           |
-| `Books.title`, `Books.authorId`, … | Column constants for filters, orderings and `selectOnly`                                  |
-| `Books.authors`                    | A relation constant per foreign key, for embedding                                        |
-| `Books.titleUpper`                 | A constant per computed field, which `*` leaves out, so it only goes into `selectOnly`    |
-| `BooksPartialRow`                  | The extension with the typed getters of a `selectOnly` row, `book.title`                  |
-| `Mood`                             | A Dart enum per Postgres enum                                                             |
-| `client.rpc.bookById(…)`           | A typed method per function PostgREST exposes                                             |
+| Generated                          | Use                                                                                                         |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `BooksRow`                         | The row type returned by `select()`, with one typed getter per column                                       |
+| `BooksInsert`                      | The only value `insert()` and `upsert()` accept; required columns are required parameters                   |
+| `BooksUpdate`                      | The only value `update()` accepts; `null` writes SQL `NULL`, a left out column is kept                      |
+| `Books.table`                      | The table definition passed to `client.table()`                                                             |
+| `Books.title`, `Books.authorId`, … | Column constants for filters, orderings and `selectOnly`                                                    |
+| `Books.authors`                    | A relation constant per foreign key, for embedding                                                          |
+| `Books.titleUpper`                 | A constant per computed field, which `*` leaves out. Select it with `selectOnly`, or filter and order by it |
+| `BooksPartialRow`                  | The extension with the typed getters of a `selectOnly` row, `book.title`                                    |
+| `Mood`                             | A Dart enum per Postgres enum                                                                               |
+| `client.rpc.bookById(…)`           | A typed method per function PostgREST exposes                                                               |
 
 ```dart
 final List<BooksRow> books = await supabase
@@ -154,9 +154,10 @@ constants but no insert or update type, so writes to them do not compile.
 - **A function has no method.** The doc comment of the `DatabaseFunctions`
   extension lists it with the reason. Call it untyped with
   `supabase.rpc('fn', params: {...})`.
-- **A function method has no `get` parameter.** One of its arguments is a
-  row, an array or `json`, which cannot be sent as a query parameter, so the
-  call is always a `POST`.
+- **A function method has no `get` parameter.** One of its arguments cannot
+  be sent as a query parameter, so the call is always a `POST`: a row, an
+  array or `json`, or an argument with a name PostgREST reads as a query
+  option, such as `select`, `order` or `limit`.
 - **A function method or partial row getter "isn't defined".** They live in
   the extension `DatabaseFunctions` and one extension per table,
   `BooksPartialRow`, which the header of the generated file names. An import

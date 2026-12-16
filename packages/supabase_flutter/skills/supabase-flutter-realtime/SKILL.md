@@ -257,8 +257,9 @@ client's state.
 the server declined, is a `channelError` status that carries the
 `RealtimeException` as `change.error`, not an error of the stream. The
 channel retries a failed join itself, unless the server marks the error as not
-retryable. Then it stays errored, with the server's code in `errorCode`, until
-`subscribe()` is called again or a new access token is set:
+retryable. Then it stays errored until `subscribe()` is called again or a new
+access token is set. Its `errorCode` holds the server's code when the reason
+carries one:
 
 ```dart
 final channel = supabase.channel('room-1');
