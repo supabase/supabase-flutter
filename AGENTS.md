@@ -302,6 +302,13 @@ await Supabase.initialize(
   "Package skills" CI check fails. The script also pads every Markdown table.
   The skills symlink `MIGRATION.md`, so links in it must be absolute URLs or
   anchors
+- A change to behavior or public API that a package skill describes updates
+  the skill in `skills_src/` in the same pull request, so agents are not taught
+  code that no longer works. A change that `MIGRATION.md` lists under "Changes
+  the compiler will not catch" also gets a row in step 7 of
+  `skills_src/migrate-v3`. When package code changes but no skill needs to,
+  write `Skills: no change` on its own line in the pull request description,
+  or the "Skill updates" CI check fails
 - Every ```dart block in a Markdown file other than a changelog must compile:
   `melos run check-skill-snippets` analyzes them against the workspace and the
   supabase_typegen schema golden. A plain block is checked as a function body,

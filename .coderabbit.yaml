@@ -2,3 +2,11 @@
 reviews:
   commit_status: true
   fail_commit_status: false
+  path_instructions:
+    - path: 'packages/*/lib/**'
+      instructions: >-
+        The package skills in skills_src/ teach coding agents this API. If the
+        change alters behavior, defaults or public API that a skill describes,
+        and the pull request does not update that skill, flag it. A change that
+        MIGRATION.md lists under "Changes the compiler will not catch" also
+        needs a row in step 7 of skills_src/migrate-v3/SKILL.md.tmpl.
