@@ -430,15 +430,15 @@ void main() {
     });
 
     test(
-      'reports a channelError with the reasons the server declined',
+      'reports a channelError with the reason the server declined',
       () async {
         Object? error;
         channel.onStatusChange.listen((change) => error = change.error);
         channel.subscribe();
 
         channel.joinPush.trigger(PushStatus.error, {
-          'reason': 'Unauthorized',
-          'detail': 'token expired',
+          'reason': 'Unauthorized: token expired',
+          'retryable': true,
         });
         await Future<void>.delayed(Duration.zero);
 
@@ -447,7 +447,7 @@ void main() {
           isA<RealtimeException>().having(
             (exception) => exception.message,
             'message',
-            'Unauthorized, token expired',
+            'Unauthorized: token expired',
           ),
         );
       },
@@ -1484,6 +1484,7 @@ void main() {
       channel.subscribe();
       channel.joinPush.trigger(PushStatus.error, {
         'reason': 'Unauthorized: You do not have permissions',
+        'retryable': false,
       });
       expect(channel.isJoinRejected, isTrue);
 

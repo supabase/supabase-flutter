@@ -49,7 +49,6 @@ class RealtimeChannel {
     _joinPush.receive(PushStatus.ok, (_) {
       _state = ChannelState.joined;
       _rejoinTimer.reset();
-      _refreshedTokenForRejoin = false;
       for (final pushEvent in _pushBuffer) {
         pushEvent.send();
       }
@@ -98,26 +97,15 @@ class RealtimeChannel {
       }
       _state = ChannelState.errored;
       final reason = _joinErrorReason(error);
-      final recovery = JoinRecovery.classify(reason);
-      final refreshedToken = _refreshedTokenForRejoin;
-      _refreshedTokenForRejoin = false;
-      if (recovery == JoinRecovery.fail ||
-          (recovery == JoinRecovery.refreshToken && refreshedToken)) {
+      if (endsSubscription(error)) {
         _rejectJoin(reason);
         return;
       }
       if (!socket.isConnected) {
         return;
       }
-      if (recovery == JoinRecovery.refreshToken) {
-        _refreshedTokenForRejoin = true;
-        unawaited(_refreshTokenAndRejoin(reason));
-        return;
-      }
       _rejoinTimer.scheduleTimeout(
-        delay: recovery == JoinRecovery.backOff
-            ? RetryTimer.rateLimitedRejoinDelay
-            : null,
+        delay: isRateLimited(reason) ? RetryTimer.rateLimitedRejoinDelay : null,
       );
     });
 
@@ -129,7 +117,6 @@ class RealtimeChannel {
         'Channel join timeout: $topic after ${_joinPush.timeout}',
       );
       _state = ChannelState.errored;
-      _refreshedTokenForRejoin = false;
       if (socket.isConnected) {
         _rejoinTimer.scheduleTimeout();
       }
@@ -214,14 +201,10 @@ class RealtimeChannel {
   /// repeated calls with the same event reuse one binding.
   final Map<String, Stream<BroadcastMessage>> _broadcastStreams = {};
 
-  /// Whether the server rejected the last join with an error that a retry
-  /// cannot fix, so the channel waits for [subscribe] or a new access token
-  /// instead of rejoining.
+  /// Whether the server marked the last join error as not retryable, so the
+  /// channel waits for [subscribe] or a new access token instead of
+  /// rejoining.
   bool _isJoinRejected = false;
-
-  /// Whether the access token was already refreshed for a join rejected with
-  /// an expired token, so a second expired token rejection is final.
-  bool _refreshedTokenForRejoin = false;
 
   /// Whether the joins of the current subscription ask the server for
   /// presence, fixed when [subscribe] runs so every rejoin asks the same.
@@ -237,8 +220,7 @@ class RealtimeChannel {
   /// The client version sent with the join.
   String? _joinVersion;
 
-  /// Whether the server rejected the last join with an error that a retry
-  /// cannot fix, such as a row level security policy denying the topic.
+  /// Whether the server marked the last join error as not retryable.
   @internal
   bool get isJoinRejected => _isJoinRejected;
 
@@ -253,23 +235,6 @@ class RealtimeChannel {
     realtimeLogger.warning('Channel join rejected: $topic ($reason)');
     _isJoinRejected = true;
     _rejoinTimer.reset();
-  }
-
-  /// Rejoins with a fresh access token after a join rejected for an expired
-  /// one, or gives up when the refresh did not produce a new token.
-  Future<void> _refreshTokenAndRejoin(String reason) async {
-    realtimeLogger.fine('Channel join token expired: $topic, refreshing it');
-    final expiredToken = socket.accessToken;
-    await socket.refreshAccessToken();
-    if (!isErrored || _isJoinRejected || !socket.isConnected) {
-      return;
-    }
-    if (socket.accessToken == expiredToken) {
-      _refreshedTokenForRejoin = false;
-      _rejectJoin(reason);
-      return;
-    }
-    rejoin();
   }
 
   /// Clears a rejected join so the channel rejoins like any errored channel,
@@ -337,9 +302,8 @@ class RealtimeChannel {
   /// channel returned by [RealtimeClient.channel] for a name already in use
   /// can be subscribed without checking its state first.
   ///
-  /// A join that fails or times out is retried with backoff. A join the
-  /// server rejects for good, for example because a row level security
-  /// policy denies the topic, reports
+  /// A join that fails or times out is retried with backoff. A join error
+  /// the server marks as not retryable reports
   /// [RealtimeSubscribeStatus.channelError] and stops. Call [subscribe] again
   /// to retry it once the cause is fixed; a new access token retries it as
   /// well.
@@ -416,11 +380,16 @@ class RealtimeChannel {
         .receive(PushStatus.error, (error) {
           _state = ChannelState.errored;
           final reply = jsonObject(error, description: 'the join error');
+          final reason = _joinErrorReason(error);
           _addStatus(
             RealtimeSubscribeStatus.channelError,
             RealtimeException(
-              reply.isNotEmpty ? reply.values.join(', ') : 'error',
-              errorCode: joinErrorCode(_joinErrorReason(error)),
+              reason.isNotEmpty
+                  ? reason
+                  : reply.isNotEmpty
+                  ? reply.values.join(', ')
+                  : 'error',
+              errorCode: joinErrorCode(reason),
             ),
           );
         })
