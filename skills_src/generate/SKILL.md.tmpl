@@ -149,8 +149,8 @@ constants but no insert or update type, so writes to them do not compile.
   self-referencing foreign keys get no relation, since PostgREST cannot embed
   them. Query those through a second request.
 - **A name has a suffix.** A type or member named like one the generated
-  code itself uses, such as the type `String` or the member `table`, gets
-  `$`. So does a member named like a reserved word, such as `class`, like
+  code itself uses in the same scope, such as the type `String` or the
+  member `table` of a table definition, gets `$`. So does a member named like a reserved word, such as `class`, like
   `await`, `yield` or `dynamic`, or like a member of `Object`, such as
   `hashCode`. Other keywords, such as `type`, are kept as they are.
 - **A function has no method.** The doc comment of the `DatabaseFunctions`
