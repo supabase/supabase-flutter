@@ -49,11 +49,16 @@ void main() {
       expect(memberIdentifier('dynamic'), r'dynamic$');
     });
 
+    test('suffixes await and yield, which async code cannot use', () {
+      expect(memberIdentifier('await'), r'await$');
+      expect(memberIdentifier('yield'), r'yield$');
+    });
+
     test('keeps contextual keywords and built-in identifiers', () {
       expect(memberIdentifier('type'), 'type');
       expect(memberIdentifier('get'), 'get');
       expect(memberIdentifier('required'), 'required');
-      expect(memberIdentifier('await'), 'await');
+      expect(memberIdentifier('async'), 'async');
     });
 
     test('suffixes Object member names', () {

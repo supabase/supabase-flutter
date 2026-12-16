@@ -1,7 +1,9 @@
-/// Reserved words, which no identifier can use, and `dynamic`, which a
+/// Reserved words, which no identifier can use, `await` and `yield`, which
+/// code in an async or generator function cannot use, and `dynamic`, which a
 /// member would shadow in the `Map<String, dynamic>` of the generated code.
 const _reservedWords = {
   'assert',
+  'await',
   'break',
   'case',
   'catch',
@@ -35,6 +37,7 @@ const _reservedWords = {
   'void',
   'while',
   'with',
+  'yield',
 };
 
 /// Members every extension type inherits from `Object`, so column getters
@@ -95,9 +98,10 @@ String camelCase(String name) {
 
 /// Converts [name] to a valid Dart member identifier in camelCase.
 ///
-/// Reserved words, `dynamic`, and members that would collide with `Object`
-/// get a `$` suffix, for example `class` becomes `class$`. Contextual
-/// keywords and built-in identifiers such as `type` are kept as they are.
+/// Reserved words, `await`, `yield`, `dynamic`, and members that would
+/// collide with `Object` get a `$` suffix, for example `class` becomes
+/// `class$`. Other contextual keywords and built-in identifiers, such as
+/// `type`, are kept as they are.
 String memberIdentifier(String name) {
   final identifier = camelCase(name);
   if (_reservedWords.contains(identifier) ||

@@ -765,10 +765,9 @@ const DatabaseDescription hostileSchema = DatabaseDescription(
         ),
       ],
     ),
-    // Views over the tables of a schema the Data API does not expose, which
-    // relate through the keys of those tables.
     // Named, like its columns, after the contextual keywords and built-in
-    // identifiers, which members and parameters can use as they are.
+    // identifiers. Only `await` and `yield` get suffixed, since async code
+    // cannot use them.
     TableDescription(
       schema: 'public',
       name: 'type',
@@ -866,9 +865,9 @@ const DatabaseDescription hostileSchema = DatabaseDescription(
           name: 'get',
           postgresFormat: 'text',
           typeKind: ColumnTypeKind.text,
-          isRequired: false,
+          isRequired: true,
           hasDefault: false,
-          isNullable: true,
+          isNullable: false,
         ),
         ColumnDescription(
           name: 'hide',
@@ -1040,6 +1039,8 @@ const DatabaseDescription hostileSchema = DatabaseDescription(
         ),
       ],
     ),
+    // Views over the tables of a schema the Data API does not expose, which
+    // relate through the keys of those tables.
     TableDescription(
       schema: 'public',
       name: 'note',
@@ -1217,14 +1218,14 @@ const DatabaseDescription hostileSchema = DatabaseDescription(
     ),
   ],
   relationships: [
-    // Embeds `type` in `note` as a member named after a contextual keyword.
+    // Embeds `type` in `team` as a member named after a contextual keyword.
     RelationshipDescription(
       foreignKeyName: 'type_on_fkey',
       sourceSchema: 'public',
       sourceTable: 'type',
       sourceColumns: ['on'],
       targetSchema: 'public',
-      targetTable: 'note',
+      targetTable: 'team',
       targetColumns: ['id'],
     ),
     // A self reference: PostgREST cannot embed it, so no member is generated.
