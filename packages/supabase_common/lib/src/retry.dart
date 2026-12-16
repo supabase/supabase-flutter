@@ -111,7 +111,7 @@ final _digits = RegExp(r'^\d+$');
 
 /// Far longer than any client waits, and small enough that a [Duration] of
 /// it cannot overflow.
-const _maxRetryAfterSeconds = 1 << 32;
+const _maxRetryAfterSeconds = 4294967296;
 
 /// The wait a `Retry-After` header in [headers] asks for, or `null` when there
 /// is none or it carries no usable timing.
