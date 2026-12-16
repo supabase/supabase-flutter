@@ -37,10 +37,23 @@ checks that make the migration complete.
 1. Read `pubspec.yaml`. Note which of these are dependencies and their
    versions: `supabase_flutter`, `supabase`, `gotrue`, `postgrest`,
    `realtime_client`, `storage_client`, `functions_client`.
-2. Run `git status`. If the tree is dirty, ask the user to commit or stash
-   first so the migration is one reviewable diff.
-3. Run `dart analyze` and save the output. Issues that exist before the
-   migration are the baseline, and step 9 is measured against it.
+2. Run `git status`. If the tree has changes other than the v3 upgrade of
+   `pubspec.yaml` and `pubspec.lock` and the installed skills, ask the user
+   to commit or stash them first so the migration is one reviewable diff.
+3. Save the output of `dart analyze` on v2. Issues that exist before the
+   migration are the baseline, and step 9 is measured against it. If
+   `pubspec.yaml` already depends on v3, take it with the committed one:
+
+   ```sh
+   git stash push -m v3-upgrade -- pubspec.yaml
+   dart pub get
+   dart analyze
+   git stash pop
+   dart pub get
+   ```
+
+   Without a commit on v2 to go back to, there is no baseline, and every
+   issue in step 9 counts.
 4. Check for a `supabase/` folder with `config.toml` and `migrations/`. It
    decides the source of the generated types in step 4.
 
@@ -68,10 +81,11 @@ passes:
 
 Do not continue on an older CLI and do not fall back to hand-written types.
 
-## 3. Pin the changed `order()` defaults while still on v2
+## 3. Pin the changed `order()` defaults
 
 v3 changed two defaults of `order()` without a compile error. Both pins
-below already mean the same thing on v2, so add them before upgrading:
+below mean the same thing on v2 and v3, so add them whether or not the
+dependencies are upgraded yet, but before step 8 moves the queries:
 
 ```sh
 grep -rnE '\.order\(' lib test bin
@@ -90,8 +104,9 @@ column, its null placement.
 
 ## 4. Dependencies and the typed schema
 
-Once `supabase_typegen` is added, its `supabase-typegen-generate` skill has
-the details of the generator, its options and its errors.
+Once `supabase_typegen` is added and its skills are installed below,
+its `supabase-typegen-generate` skill has the details of the generator, its
+options and its errors.
 
 1. Update the dependencies. Use the newest 3.x version of each package;
    `dart pub outdated` lists it, prereleases included.
@@ -109,7 +124,11 @@ the details of the generator, its options and its errors.
      re-exports can be removed instead.
 2. Add the generator: `dart pub add dev:supabase_typegen`.
 3. Run `dart pub get`.
-4. Generate the schema. Pick the source:
+4. Run `dart run skills@ get --all` again, with the `--agent` used before
+   if there was one, to install the skills of `supabase_typegen`.
+5. Generate the schema. Run `supabase gen types` in the directory of
+   `pubspec.yaml`, also when the `supabase/` folder is elsewhere, such as
+   next to it, where `supabase start` runs. Pick the source:
    - A `supabase/` folder with migrations: run `supabase start` (needs Docker),
      then `supabase gen types --lang dart`.
    - A project linked with `supabase link`: `--remote`.
@@ -123,7 +142,7 @@ the details of the generator, its options and its errors.
    ```sh
    supabase gen types --lang dart > lib/supabase_schema.g.dart
    ```
-5. Run `dart analyze lib/supabase_schema.g.dart`. It must be clean. If it is
+6. Run `dart analyze lib/supabase_schema.g.dart`. It must be clean. If it is
    not, report the error to the user rather than editing the file.
 
 ## 5. Mechanical renames
