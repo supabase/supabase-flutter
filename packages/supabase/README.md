@@ -37,6 +37,8 @@ auth, realtime, storage and edge functions.
 This README describes v3. Most Supabase Dart examples published elsewhere are
 v2 code, which no longer compiles. To upgrade a v2 project, follow
 [MIGRATION.md](https://github.com/supabase/supabase-flutter/blob/main/MIGRATION.md).
+To upgrade with a coding agent, install the skills below first and have it
+follow `supabase-migrate-v3`.
 
 ## Using an AI coding agent
 
