@@ -97,19 +97,20 @@ class SupabaseStorageClient extends StorageBucketApi {
   /// {@template storage_auto_retry}
   /// The requests that only read are the downloads, the requests for the
   /// details of a file or a bucket, and the listings of buckets and files.
-  /// One that fails with a network error, or answers with `408`, `500`, `502`, `503`, `504`, `520`
-  /// to `524` or `530`, is sent up to 2 more times. A `429` is only retried
-  /// when its `Retry-After` header says when. The n-th retry carries an
-  /// `X-Retry-Count: n` header and waits a random delay of up to 500 ms and
-  /// 1 s, or what a `Retry-After` header of up to 20 seconds asks for. A
-  /// longer `Retry-After` ends the retries.
+  /// One that fails with a network error, or answers with `408`, `500`,
+  /// `502`, `503`, `504`, `520` to `524` or `530`, is sent up to 2 more
+  /// times. A `429` is only retried when its `Retry-After` header says when.
+  /// The n-th retry carries an `X-Retry-Count: n` header and waits a random
+  /// delay of up to 500 ms and 1 s, or what a `Retry-After` header of up to
+  /// 20 seconds asks for. A longer `Retry-After` ends the retries.
   ///
   /// Uploads, moves, copies, removals, signed URL creation and bucket changes
   /// are never retried, since they could take effect twice, and neither are
-  /// the requests of [vectors]. A failure while
-  /// the body of [StorageFileApi.downloadStream] is read is not retried
-  /// either, since part of it may already have been read. Resumable uploads
-  /// retry by their own rules, see [ResumableUploadOptions].
+  /// the requests of [vectors]. A failure while the body of
+  /// [StorageFileApi.downloadStream] is read is not retried either, since
+  /// part of it may already have been read, and neither is a download that
+  /// already reported progress. Resumable uploads retry by their own rules,
+  /// see [ResumableUploadOptions].
   /// {@endtemplate}
   final bool autoRetry;
 
