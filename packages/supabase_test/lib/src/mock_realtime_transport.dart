@@ -66,8 +66,8 @@ class MockRealtimeTransport {
 
   final _joinedTopics = <String>{};
 
-  /// The reasons the next joins of each topic are rejected with, oldest
-  /// first.
+  /// The error replies the next joins of each topic are rejected with,
+  /// oldest first.
   final _joinRejections = <String, List<Map<String, dynamic>>>{};
 
   /// The error codes the next acknowledged broadcasts of each topic are
