@@ -48,7 +48,7 @@ checks that make the migration complete.
    ```sh
    cp pubspec.yaml pubspec.yaml.v3
    cp pubspec.lock pubspec.lock.v3
-   git restore --source=HEAD --worktree -- pubspec.yaml
+   git restore --source=HEAD --worktree -- pubspec.yaml pubspec.lock
    flutter pub get
    flutter analyze
    mv pubspec.yaml.v3 pubspec.yaml
@@ -56,8 +56,10 @@ checks that make the migration complete.
    flutter pub get
    ```
 
-   If the upgrade is already committed, or there is no commit on v2, there
-   is no baseline, and every issue in step 9 counts.
+   Leave `pubspec.lock` out of `git restore` when it is not committed. If the
+   first `flutter pub get` fails, skip `flutter analyze` and restore the v3 files.
+   Then, as when the upgrade is already committed or there is no commit on
+   v2, there is no baseline, and every issue in step 9 counts.
 4. Check for a `supabase/` folder with `config.toml` and `migrations/`. It
    decides the source of the generated types in step 4.
 
@@ -134,8 +136,8 @@ options and its errors.
    `pubspec.yaml`. The CLI finds the `supabase/` folder there or in a parent
    directory. When it is elsewhere, such as in a sibling directory, pass the
    directory that contains it with `--workdir`. Pick the source:
-   - A `supabase/` folder with migrations: run `supabase start` (needs Docker),
-     then `supabase gen types --lang dart`.
+   - A `supabase/` folder with migrations: run `supabase start` (needs Docker)
+     with the same `--workdir`, if any, then `supabase gen types --lang dart`.
    - A project linked with `supabase link`: `--remote`.
    - Otherwise ask the user for the project ref and use
      `--remote=<ref>`.

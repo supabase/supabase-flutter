@@ -53,8 +53,8 @@ install into the skills folder of each agent it detects, such as `.claude/skills
 `.cursor/skills/` for Cursor or `.agents/skills/` for Codex, and `.config/dart_skills/` records
 which ones it installed. Commit both, or add both to `.gitignore`. Name the agent when the project
 has no folder for it yet, or none for any agent, where the command stops with "Could not auto-detect
-agent". For example `dart run skills@ get --all --agent claude`, and pass the same `--agent`
-whenever you run it again.
+agent". For example `dart run skills@ get --all --agent claude`, and pass the same `--agent`, once
+for each agent, whenever you run it again.
 
 ### Moving from `from()` to the typed table API
 
