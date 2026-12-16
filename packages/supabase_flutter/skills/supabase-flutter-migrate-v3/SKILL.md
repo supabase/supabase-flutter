@@ -42,12 +42,12 @@ checks that make the migration complete.
    to commit or stash them first so the migration is one reviewable diff.
 3. Save the output of `flutter analyze` on v2. Issues that exist before the
    migration are the baseline, and step 9 is measured against it. If
-   `git diff -- pubspec.yaml` shows an uncommitted upgrade to v3, take it
-   with the committed `pubspec.yaml`:
+   `git diff HEAD -- pubspec.yaml` shows an uncommitted upgrade to v3, take
+   it with the committed `pubspec.yaml`:
 
    ```sh
    cp pubspec.yaml pubspec.yaml.v3
-   git checkout -- pubspec.yaml
+   git restore --source=HEAD --worktree -- pubspec.yaml
    flutter pub get
    flutter analyze
    mv pubspec.yaml.v3 pubspec.yaml
