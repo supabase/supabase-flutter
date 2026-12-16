@@ -685,7 +685,7 @@ class SupabaseClient {
   Future<void> _handleTokenChanged(AuthChangeEvent event, String? token) {
     return realtime.setAccessToken(
       event == AuthChangeEvent.signedOut
-          ? _authorizationHeaderToken ?? _supabaseKey
+          ? (_authorizationHeaderToken ?? _supabaseKey)
           : token,
     );
   }
