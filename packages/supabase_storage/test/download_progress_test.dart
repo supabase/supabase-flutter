@@ -25,7 +25,6 @@ SupabaseStorageClient _client(
         headers: headers,
       ),
     ),
-    autoRetry: false,
   );
 }
 

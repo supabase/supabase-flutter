@@ -55,9 +55,12 @@ class Fetch {
   /// when, and a `Retry-After` of more than 20 seconds ends the retries.
   /// Otherwise the n-th retry waits a random delay of up to
   /// `min(20 s, 500 ms * 2^(n - 1))`.
+  ///
+  /// A failure is not retried once [canRetry] returns `false`.
   Future<R> _retryRead<R extends Object>(
     Future<R> Function(Map<String, String> retryHeaders) attempt, {
     required bool readOnly,
+    bool Function()? canRetry,
     Future<void>? abortSignal,
   }) {
     if (!readOnly || !autoRetry) return attempt(const {});
@@ -66,6 +69,7 @@ class Fetch {
       () => attempt({if (retries > 0) HttpHeader.retryCount: '$retries'}),
       options: _retryPolicy,
       retryIf: (error) => switch (error) {
+        _ when canRetry?.call() == false => false,
         StorageTransportException() => true,
         StorageApiException(statusCode: 429, :final headers) =>
           parseRetryAfter(headers) != null,
@@ -220,8 +224,15 @@ class Fetch {
     DownloadProgressCallback? onProgress,
   }) async {
     final encodedBody = body == null ? null : json.encode(body);
+    var reported = false;
+    void reportProgress(int receivedBytes, int? totalBytes) {
+      reported = true;
+      onProgress?.call(receivedBytes, totalBytes);
+    }
+
     final (result,) = await _retryRead(
       readOnly: readOnly,
+      canRetry: () => !reported,
       abortSignal: abortSignal,
       (retryHeaders) async {
         final idleTimeout = IdleTimeout(requestTimeout);
@@ -253,7 +264,7 @@ class Fetch {
             !isSuccessStatusCode(streamedResponse.statusCode)) {
           return (await _handleResponse<T>(streamedResponse, options),);
         }
-        final progress = _DownloadProgress(onProgress, streamedResponse);
+        final progress = _DownloadProgress(reportProgress, streamedResponse);
         try {
           return (await _handleResponse<T>(progress.response, options),);
         } on Object {
@@ -450,7 +461,11 @@ class Fetch {
 
         if (!isSuccessStatusCode(response.statusCode)) {
           final errorResponse = await _read(response);
-          throw _handleError(errorResponse, errorResponse.request?.url, options);
+          throw _handleError(
+            errorResponse,
+            errorResponse.request?.url,
+            options,
+          );
         }
         return response;
       },

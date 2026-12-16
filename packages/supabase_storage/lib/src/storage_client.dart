@@ -96,8 +96,8 @@ class SupabaseStorageClient extends StorageBucketApi {
   ///
   /// {@template storage_auto_retry}
   /// The requests that only read are the downloads, the requests for the
-  /// details of a file or a bucket, and the listings. One that fails with a
-  /// network error, or answers with `408`, `500`, `502`, `503`, `504`, `520`
+  /// details of a file or a bucket, and the listings of buckets and files.
+  /// One that fails with a network error, or answers with `408`, `500`, `502`, `503`, `504`, `520`
   /// to `524` or `530`, is sent up to 2 more times. A `429` is only retried
   /// when its `Retry-After` header says when. The n-th retry carries an
   /// `X-Retry-Count: n` header and waits a random delay of up to 500 ms and
@@ -105,7 +105,8 @@ class SupabaseStorageClient extends StorageBucketApi {
   /// longer `Retry-After` ends the retries.
   ///
   /// Uploads, moves, copies, removals, signed URL creation and bucket changes
-  /// are never retried, since they could take effect twice. A failure while
+  /// are never retried, since they could take effect twice, and neither are
+  /// the requests of [vectors]. A failure while
   /// the body of [StorageFileApi.downloadStream] is read is not retried
   /// either, since part of it may already have been read. Resumable uploads
   /// retry by their own rules, see [ResumableUploadOptions].
@@ -237,7 +238,8 @@ class SupabaseStorageClient extends StorageBucketApi {
   ///
   /// [bucketId] is the identifier of the analytics bucket (the warehouse) whose
   /// namespaces and tables you want to manage. The catalog shares the HTTP
-  /// client, headers and request timeout of this client.
+  /// client, headers and request timeout of this client, and retries only
+  /// when [autoRetry] is set.
   ///
   /// ```dart
   /// final catalog = storage.analyticsCatalog('my-analytics-bucket');
@@ -254,6 +256,7 @@ class SupabaseStorageClient extends StorageBucketApi {
       accessDelegation: accessDelegation,
       httpClient: storageFetch.httpClient,
       requestTimeout: storageFetch.requestTimeout,
+      retryOptions: SupabaseRetryOptions(enabled: autoRetry),
     );
   }
 
