@@ -47,10 +47,12 @@ checks that make the migration complete.
 
    ```sh
    cp pubspec.yaml pubspec.yaml.v3
+   cp pubspec.lock pubspec.lock.v3
    git restore --source=HEAD --worktree -- pubspec.yaml
    dart pub get
    dart analyze
    mv pubspec.yaml.v3 pubspec.yaml
+   mv pubspec.lock.v3 pubspec.lock
    dart pub get
    ```
 
@@ -129,8 +131,9 @@ options and its errors.
 4. Run `dart run skills@ get --all` again, with the `--agent` used before
    if there was one, to install the skills of `supabase_typegen`.
 5. Generate the schema. Run `supabase gen types` in the directory of
-   `pubspec.yaml`, also when the `supabase/` folder is elsewhere, such as
-   next to it, where `supabase start` runs. Pick the source:
+   `pubspec.yaml`. The CLI finds the `supabase/` folder there or in a parent
+   directory. When it is elsewhere, such as in a sibling directory, pass the
+   directory that contains it with `--workdir`. Pick the source:
    - A `supabase/` folder with migrations: run `supabase start` (needs Docker),
      then `supabase gen types --lang dart`.
    - A project linked with `supabase link`: `--remote`.
