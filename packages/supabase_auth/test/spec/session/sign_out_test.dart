@@ -1,8 +1,8 @@
 // Spec tests for auth.session.sign_out, scaffolded from supabase/sdk.
-// The sync in `tool/spec-tests` adds stubs and owns the link above each test.
-// Everything else is yours.
+// The sync in `packages/spec_test` adds stubs and owns the link above each
+// test. Everything else is yours.
 
-import 'package:supabase_test/spec_test.dart';
+import 'package:spec_test/spec_test.dart';
 
 void main() {
   // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L352

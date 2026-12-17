@@ -1,3 +1,8 @@
+/// `specTest` and `SpecSkip`, for the spec tests of the packages in this
+/// repository: the tests of the scenarios in the capability specs of
+/// supabase/sdk. See the README of this package.
+library;
+
 import 'dart:async';
 
 import 'package:meta/meta.dart';
@@ -40,9 +45,9 @@ final class _Pending extends SpecSkip {
 /// The test of one scenario of a capability spec in supabase/sdk.
 ///
 /// [id] is the qualified id of the scenario, such as
-/// `auth.session.sign_out.local_no_session`. The reader in `tool/spec-tests`
-/// finds a spec test by this call, so a change to its parameters needs a
-/// change there.
+/// `auth.session.sign_out.local_no_session`. The reader in
+/// `lib/src/reader.dart` finds a spec test by this call, so a change to its
+/// parameters needs a change there.
 ///
 /// A scenario tagged `@mock` in the spec has [mock] set: no local stack can
 /// produce the server's answer, so the test answers the request itself. Every

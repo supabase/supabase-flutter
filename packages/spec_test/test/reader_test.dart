@@ -1,4 +1,4 @@
-import 'package:spec_test_reader/spec_test_reader.dart';
+import 'package:spec_test/src/reader.dart';
 import 'package:test/test.dart';
 
 /// The tests in [text], without their lines.

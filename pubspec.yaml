@@ -21,6 +21,7 @@ workspace:
   - packages/supabase_common
   - packages/supabase_lints
   - packages/supabase_test
+  - packages/spec_test
   - packages/supabase_typegen
   - packages/yet_another_json_isolate
   - examples/authentication
