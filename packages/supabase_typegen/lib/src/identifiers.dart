@@ -1,19 +1,18 @@
 /// The names a generated member cannot use as they are.
 ///
-/// Dart has three kinds of
-/// [keywords](https://dart.dev/language/keywords):
+/// The Dart [keywords](https://dart.dev/language/keywords) table puts each
+/// keyword in one of four groups:
 ///
-/// - Reserved words, such as `class`, which no identifier can use. All of
-///   them are here.
-/// - Built-in identifiers, such as `get` and `required`, which cannot name a
-///   type or an import prefix but can name a member or a parameter.
-/// - Contextual keywords, such as `type` and `on`, which are keywords only in
-///   certain places.
-///
-/// Of the other two kinds, only these are here: `await` and `yield`, which
-/// code in an async or generator function cannot use as a name, and
-/// `dynamic`, which a member would shadow in the `Map<String, dynamic>` of the
-/// generated code.
+/// - Keywords no identifier can use, such as `class`. All of them are here.
+/// - Keywords that can be used as an identifier depending on context:
+///   `await` and `yield`. Code in an async or generator function cannot use
+///   them as a name, so they are here.
+/// - Keywords that cannot name a type, an extension or an import prefix, such
+///   as `get` and `type`. Of these, only `dynamic` is here, since a member
+///   named `dynamic` would shadow the type in the `Map<String, dynamic>` of
+///   the generated code.
+/// - Keywords that can be used as an identifier without restriction, such as
+///   `on`.
 const _reservedWords = {
   'assert',
   'await',
@@ -111,10 +110,10 @@ String camelCase(String name) {
 
 /// Converts [name] to a valid Dart member identifier in camelCase.
 ///
-/// [Reserved words](https://dart.dev/language/keywords#reserved-words),
-/// `await`, `yield`, `dynamic`, and members that would collide with `Object`
-/// get a `$` suffix, for example `class` becomes `class$`. Built-in
-/// identifiers and the other contextual keywords, such as `get` and `type`,
+/// Keywords no identifier can use, `await`, `yield`, `dynamic`, and members
+/// that would collide with `Object` get a `$` suffix, for example `class`
+/// becomes `class$`. The other Dart
+/// [keywords](https://dart.dev/language/keywords), such as `get` and `type`,
 /// can name a member, so they are kept as they are.
 String memberIdentifier(String name) {
   final identifier = camelCase(name);
