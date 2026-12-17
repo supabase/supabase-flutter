@@ -58,7 +58,8 @@ void main() {
     expect(book.inPrint, isTrue);
     expect(book.mood, Mood.veryHappy);
     expect(book.tags, ['dart', 'types']);
-    expect(book.metadata, {'reprint': true});
+    final PostgrestJson? metadata = book.metadata;
+    expect(metadata, {'reprint': true});
     expect(book.createdAt, DateTime.utc(2026, 7, 23, 10));
     expect(book.publishedOn, PostgresDate(2026, 7, 23));
     expect(book.updatedAt == null, isTrue);

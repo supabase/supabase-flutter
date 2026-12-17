@@ -66,7 +66,10 @@ For every table the generator emits:
   extension type and `List`. A list of one type and `"null"`, or an `anyOf`
   or `oneOf` of one schema and `{"type": "null"}`, is that type made
   nullable, and a property whose schema uses anything else, such as `$ref`,
-  any other `oneOf` or list of types, is `Object?`,
+  any other `oneOf` or list of types, is `Object?`. A `json` or `jsonb`
+  column without such a schema reads as `PostgrestJson?` on the row and on
+  a partial row, read with a pattern such as
+  `case final Map<String, dynamic> map`,
 - an extension on `PostgrestPartialRow` of the row type, `BooksPartialRow`,
   with a getter per column, computed field and relation, so a row of a
   `selectOnly` reads as `book.title` and an embedded row as
@@ -310,6 +313,7 @@ name is imported.
   column's collation, so one with a nondeterministic collation still gets
   an enum, and a value that differs from the listed ones only in case reads
   as `unknown`. A `NOT NULL` column whose JSON Schema allows `null` at its
-  root is `Object?`. A view column reading a check-constrained column is a
-  `String`, and one reading a column with a JSON Schema is `Object?`, since
-  a view column has no constraints of its own. A JSON Schema `enum` of strings is a `String`.
+  root is `PostgrestJson?`. A view column reading a check-constrained column
+  is a `String`, and one reading a column with a JSON Schema is
+  `PostgrestJson?`, since a view column has no constraints of its own. A
+  JSON Schema `enum` of strings is a `String`.

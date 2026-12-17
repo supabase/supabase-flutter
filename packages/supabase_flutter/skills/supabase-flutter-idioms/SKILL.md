@@ -144,6 +144,24 @@ final String? authorName = books.first.authors?.name;
 Aggregates, JSON paths and casts have no getter and are read through their
 expression, `books.first.read(Books.price.sum())`.
 
+A `json` or `jsonb` column reads as `PostgrestJson?` on both the row and a
+partial row. An `is` check does not promote it, so read it with a pattern:
+
+```dart
+final BooksRow book = await supabase
+    .table(Books.table)
+    .select()
+    .where(Books.id.eq(1))
+    .single();
+final metadata = switch (book.metadata) {
+  final Map<String, dynamic> map => map,
+  _ => const <String, dynamic>{},
+};
+```
+
+A column checked against a JSON Schema with pg_jsonschema gets a generated
+extension type with typed getters instead.
+
 ## Writing rows
 
 ```dart
