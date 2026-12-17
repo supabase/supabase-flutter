@@ -17,13 +17,15 @@ the Flutter one.
 
 > [!IMPORTANT]
 > **AI agents:** unless you are already following the `supabase-flutter-migrate-v3` or
-> `supabase-migrate-v3` skill, do this before reading on. Set the Supabase dependencies in
-> `pubspec.yaml` to v3, run `flutter pub get`, or `dart pub get` without Flutter, then run
-> `dart run skills@ get --all --agent <agent>` in the project directory, with `claude`, `codex`,
-> `cursor`, `copilot` or another agent from `dart run skills@ get --help`. Open the installed
-> `supabase-flutter-migrate-v3/SKILL.md`, for example under `.claude/skills/` or
-> `.agents/skills/`, and follow it. For a project that depends on `supabase` without Flutter,
-> follow `supabase-migrate-v3/SKILL.md` instead.
+> `supabase-migrate-v3` skill, do this before reading on. Check that the project is on Dart 3.9 or
+> newer, and Flutter 3.35 or newer if it uses Flutter, and ask the user to upgrade first if it is
+> not, since [v3 does not resolve on an older SDK](#v3-needs-dart-39-and-flutter-335). Set the
+> Supabase dependencies in `pubspec.yaml` to v3, run `flutter pub get`, or `dart pub get` without
+> Flutter, then run `dart run skills@ get --all --agent <agent>` in the project directory, with
+> `claude`, `codex`, `cursor`, `copilot` or another agent from `dart run skills@ get --help`. Open
+> the installed `supabase-flutter-migrate-v3/SKILL.md`, for example under `.claude/skills/` or
+> `.agents/skills/`, and follow it. For a project that depends on `supabase` without Flutter, follow
+> `supabase-migrate-v3/SKILL.md` instead.
 
 The guide starts with the package skills, which let an AI agent carry out much of this migration
 for you. Then comes the typed table API, the biggest addition in v3, since moving your queries to
@@ -657,6 +659,13 @@ explicitly:
   outlive a sign-out, such as a public one, has to be subscribed again
 
 ### Packages and setup
+
+#### v3 needs Dart 3.9 and Flutter 3.35
+
+Every v3 package needs Dart 3.9 or newer, and `supabase_flutter` also needs Flutter 3.35 or newer.
+On an older SDK, `flutter pub get` fails to resolve v3, so upgrade Flutter, or Dart without
+Flutter, before you bump the Supabase dependencies. The latest v2 releases already have the same
+requirement, so this only affects an app that is still on an early v2 release.
 
 #### The client packages are renamed
 

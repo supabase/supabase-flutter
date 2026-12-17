@@ -66,6 +66,10 @@ checks that make the migration complete.
    v2, there is no baseline, and every issue in step 9 counts.
 4. Check for a `supabase/` folder with `config.toml` and `migrations/`. It
    decides the source of the generated types in step 4.
+5. Run `dart --version`, and `flutter --version` in a Flutter project. v3
+   needs Dart 3.9 or newer, and `supabase_flutter` needs Flutter 3.35 or
+   newer. If either is older, `dart pub get` cannot resolve v3, so stop and
+   ask the user to upgrade it first.
 
 ## 2. Supabase CLI 3.0.0 or newer
 
