@@ -37,10 +37,29 @@ checks that make the migration complete.
 1. Read `pubspec.yaml`. Note which of these are dependencies and their
    versions: `supabase_flutter`, `supabase`, `gotrue`, `postgrest`,
    `realtime_client`, `storage_client`, `functions_client`.
-2. Run `git status`. If the tree is dirty, ask the user to commit or stash
-   first so the migration is one reviewable diff.
-3. Run `dart analyze` and save the output. Issues that exist before the
-   migration are the baseline, and step 9 is measured against it.
+2. Run `git status`. If the tree has changes other than the v3 upgrade of
+   `pubspec.yaml` and `pubspec.lock` and the installed skills, ask the user
+   to commit or stash them first so the migration is one reviewable diff.
+3. Save the output of `dart analyze` on v2. Issues that exist before the
+   migration are the baseline, and step 9 is measured against it. If
+   `git diff HEAD -- pubspec.yaml` shows an uncommitted upgrade to v3, take
+   it with the committed `pubspec.yaml`:
+
+   ```sh
+   cp pubspec.yaml pubspec.yaml.v3
+   cp pubspec.lock pubspec.lock.v3
+   git restore --source=HEAD --worktree -- pubspec.yaml pubspec.lock
+   dart pub get
+   dart analyze
+   mv pubspec.yaml.v3 pubspec.yaml
+   mv pubspec.lock.v3 pubspec.lock
+   dart pub get
+   ```
+
+   Leave `pubspec.lock` out of `git restore` when it is not committed. If the
+   first `dart pub get` fails, skip `dart analyze` and restore the v3 files.
+   Then, as when the upgrade is already committed or there is no commit on
+   v2, there is no baseline, and every issue in step 9 counts.
 4. Check for a `supabase/` folder with `config.toml` and `migrations/`. It
    decides the source of the generated types in step 4.
 
@@ -68,10 +87,11 @@ passes:
 
 Do not continue on an older CLI and do not fall back to hand-written types.
 
-## 3. Pin the changed `order()` defaults while still on v2
+## 3. Pin the changed `order()` defaults
 
 v3 changed two defaults of `order()` without a compile error. Both pins
-below already mean the same thing on v2, so add them before upgrading:
+below mean the same thing on v2 and v3, so add them whether or not the
+dependencies are upgraded yet, but before step 8 moves the queries:
 
 ```sh
 grep -rnE '\.order\(' lib test bin
@@ -90,8 +110,9 @@ column, its null placement.
 
 ## 4. Dependencies and the typed schema
 
-Once `supabase_typegen` is added, its `supabase-typegen-generate` skill has
-the details of the generator, its options and its errors.
+Once `supabase_typegen` is added and its skills are installed below,
+its `supabase-typegen-generate` skill has the details of the generator, its
+options and its errors.
 
 1. Update the dependencies. Use the newest 3.x version of each package;
    `dart pub outdated` lists it, prereleases included.
@@ -109,9 +130,14 @@ the details of the generator, its options and its errors.
      re-exports can be removed instead.
 2. Add the generator: `dart pub add dev:supabase_typegen`.
 3. Run `dart pub get`.
-4. Generate the schema. Pick the source:
-   - A `supabase/` folder with migrations: run `supabase start` (needs Docker),
-     then `supabase gen types --lang dart`.
+4. Run `dart run skills@ get --all` again, with the `--agent` used before
+   if there was one, to install the skills of `supabase_typegen`.
+5. Generate the schema. Run `supabase gen types` in the directory of
+   `pubspec.yaml`. The CLI finds the `supabase/` folder there or in a parent
+   directory. When it is elsewhere, such as in a sibling directory, pass the
+   directory that contains it with `--workdir`. Pick the source:
+   - A `supabase/` folder with migrations: run `supabase start` (needs Docker)
+     with the same `--workdir`, if any, then `supabase gen types --lang dart`.
    - A project linked with `supabase link`: `--remote`.
    - Otherwise ask the user for the project ref and use
      `--remote=<ref>`.
@@ -123,7 +149,7 @@ the details of the generator, its options and its errors.
    ```sh
    supabase gen types --lang dart > lib/supabase_schema.g.dart
    ```
-5. Run `dart analyze lib/supabase_schema.g.dart`. It must be clean. If it is
+6. Run `dart analyze lib/supabase_schema.g.dart`. It must be clean. If it is
    not, report the error to the user rather than editing the file.
 
 ## 5. Mechanical renames

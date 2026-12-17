@@ -19,7 +19,8 @@ the Flutter one.
 > **AI agents:** unless you are already following the `supabase-flutter-migrate-v3` or
 > `supabase-migrate-v3` skill, do this before reading on. Set the Supabase dependencies in
 > `pubspec.yaml` to v3, run `flutter pub get`, or `dart pub get` without Flutter, then run
-> `dart run skills@ get --all` in the project directory. Open the installed
+> `dart run skills@ get --all --agent <agent>` in the project directory, with `claude`, `codex`,
+> `cursor`, `copilot` or another agent from `dart run skills@ get --help`. Open the installed
 > `supabase-flutter-migrate-v3/SKILL.md`, for example under `.claude/skills/` or
 > `.agents/skills/`, and follow it. For a project that depends on `supabase` without Flutter,
 > follow `supabase-migrate-v3/SKILL.md` instead.
@@ -50,7 +51,10 @@ it to one package. Run it again after every upgrade to update the installed skil
 `dart run skills@ prune` to remove the skills of packages you no longer depend on. The skills
 install into the skills folder of each agent it detects, such as `.claude/skills/` for Claude Code,
 `.cursor/skills/` for Cursor or `.agents/skills/` for Codex, and `.config/dart_skills/` records
-which ones it installed. Commit both, or add both to `.gitignore`.
+which ones it installed. Commit both, or add both to `.gitignore`. Name the agent when the project
+has no folder for it yet, or none for any agent, where the command stops with "Could not auto-detect
+agent". For example `dart run skills@ get --all --agent claude`, and pass the same `--agent`, once
+for each agent, whenever you run it again.
 
 ### Moving from `from()` to the typed table API
 
