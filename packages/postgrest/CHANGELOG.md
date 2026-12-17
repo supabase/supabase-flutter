@@ -1,3 +1,12 @@
+## 3.0.0-dev.22
+
+> Note: This release has breaking changes.
+
+ - **REFACTOR**: remove code comments ([#2386](https://github.com/supabase/supabase-flutter/issues/2386)). ([53dcfa63](https://github.com/supabase/supabase-flutter/commit/53dcfa63a403e7a53a89ba8406696586ecf21281))
+ - **FIX**(postgrest): return the plan of explain() after maybeSingle() ([#2359](https://github.com/supabase/supabase-flutter/issues/2359)). ([bf2b6d07](https://github.com/supabase/supabase-flutter/commit/bf2b6d07b414a8dcf04a149e15363853222eba42))
+ - **FIX**(postgrest): read the result of an rpc typed as a list of scalars ([#2376](https://github.com/supabase/supabase-flutter/issues/2376)). ([409a5e7e](https://github.com/supabase/supabase-flutter/commit/409a5e7e04ce679496f48e0d51cf1de570515bbf))
+ - **BREAKING** **FEAT**: align PostgREST and Storage automatic retry with the auto_retry specs ([#2379](https://github.com/supabase/supabase-flutter/issues/2379)). ([0d4ea14e](https://github.com/supabase/supabase-flutter/commit/0d4ea14eed98e256bee3e0b4ffff0b49c1d0038f))
+
 ## 3.0.0-dev.21
 
  - **FIX**(postgrest): retry a 503 or 520 whose body fails to arrive ([#2346](https://github.com/supabase/supabase-flutter/issues/2346)). ([a17ffbd2](https://github.com/supabase/supabase-flutter/commit/a17ffbd239e60101a374a64cd8aded8c09967fc2))
