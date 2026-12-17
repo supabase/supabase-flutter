@@ -1,5 +1,6 @@
 // Checks that every Markdown file in the repository keeps its lines within
-// the maximum length and pads its tables so the columns line up. Run with
+// the maximum length, pads its tables so the columns line up and only links
+// to headings that exist within itself. Run with
 // --fix to pad the tables in place. Long lines have to be wrapped by hand.
 //
 // Fenced code blocks and tables are exempt from the line length, and so is a
@@ -8,6 +9,7 @@
 
 import 'dart:io';
 
+import 'src/markdown_anchors.dart';
 import 'src/markdown_tables.dart';
 
 const maximumLineLength = 100;
@@ -28,6 +30,7 @@ void main(List<String> arguments) {
 
   final unformatted = <String>[];
   final longLines = <String>[];
+  final brokenLinks = <String>[];
   for (final path in files) {
     final file = File(path);
     final content = file.readAsStringSync();
@@ -37,6 +40,12 @@ void main(List<String> arguments) {
       if (fix) file.writeAsStringSync(formatted);
     }
     longLines.addAll(_longLines(path, formatted));
+    final anchors = headingAnchors(content);
+    brokenLinks.addAll(
+      inPageLinks(content)
+          .where((anchor) => !anchors.contains(anchor))
+          .map((anchor) => '$path: #$anchor'),
+    );
   }
 
   if (unformatted.isNotEmpty) {
@@ -57,6 +66,12 @@ void main(List<String> arguments) {
       ..writeln('Lines longer than $maximumLineLength characters:')
       ..writeAll(longLines.map((line) => '  $line\n'))
       ..writeln('Wrap them by hand.');
+    exitCode = 1;
+  }
+  if (brokenLinks.isNotEmpty) {
+    stderr
+      ..writeln('Links to headings that do not exist:')
+      ..writeAll(brokenLinks.map((link) => '  $link\n'));
     exitCode = 1;
   }
   if (exitCode == 0) stdout.writeln('Markdown files are formatted.');

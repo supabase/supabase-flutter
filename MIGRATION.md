@@ -594,10 +594,10 @@ explicitly:
 - [The Supabase URL must use `https`](#the-supabase-url-must-use-https), so an `http` URL of a host
   other than `localhost`, such as `10.0.2.2` from the Android emulator, throws an `ArgumentError`
 - [A web callback URL is exchanged after `Supabase.initialize` completes](#a-web-callback-url-is-exchanged-after-supabaseinitialize-completes)
-- [Deep links are only exchanged when they are auth redirects](#deep-links-are-only-exchanged-when-they-are-auth-redirects),
-  so a `code` link with no pending PKCE flow no longer surfaces an `AuthException`
-- [A PKCE client rejects links with an `access_token`](#a-pkce-client-rejects-links-with-an-access_token),
-  so an invite link no longer signs the user in with the default flow
+- [Deep links with a `message` or the `sb` marker are auth redirects](#deep-links-with-a-message-or-the-sb-marker-are-auth-redirects),
+  so a link of your own app with one of those parameters needs a `detectSessionInUriPredicate`
+- [Links with an `access_token` need `acceptImplicitTokens`](#links-with-an-access_token-need-acceptimplicittokens),
+  so an invite link or a sign in with the implicit flow throws instead of signing the user in
 - [Storage retries reads by default and never retries uploads](#storage-retries-reads-by-default-and-never-retries-uploads)
 - [`DateTime` filter values carry their offset from UTC](#datetime-filter-values-carry-their-offset-from-utc)
 - [The rest client and its builders are stateless](#the-rest-client-and-its-builders-are-stateless),

@@ -101,12 +101,16 @@ needs every non-nullable column in each row.
 - `times:` limits how often a stub answers. Register the later responses
   first to answer a sequence.
 - `query:` narrows a stub to requests carrying those query parameters, for
-  example `query: {'id': 'eq.1'}`.
+  example `query: {'id': 'eq.1'}`. `schema:` narrows a `stubTable` or
+  `stubRpc` to one schema.
 - An unmatched request throws a `StateError` naming the request and the
-  registered stubs, and fails the test even when a client wraps the error.
-- `testSupabaseClient` does not retry, so a failure surfaces at once. Pass
-  `autoRetry: true` to test retry handling, and wrap the requests in
-  `withoutRetryDelays` so the retries are sent without their delays.
+  registered stubs, and fails the test even when the code under test catches
+  the error. Pass `MockSupabaseHttpClient(reportUnmatchedRequests: false)` to a
+  test that expects an unmatched request to fail.
+- `testSupabaseClient` does not retry database and storage requests or token
+  refreshes, so a failure surfaces at once. Pass `autoRetry: true` to test
+  retry handling, and wrap the requests in `withoutRetryDelays` so the retries
+  are sent without their delays.
 - `single()` receives the only row of a one-row stub, and a count query
   receives the number of rows, or `count:` when it is given.
 
@@ -168,6 +172,9 @@ expect(
 );
 ```
 
+`signInTestUser` emits `AuthChangeEvent.signedIn` to `onAuthStateChange`,
+after the `initialSession` every subscriber receives first.
+
 To test a sign-in flow itself, stub the endpoint and call the real method:
 
 ```dart test
@@ -210,11 +217,14 @@ final change = await changes.first;
 expect(change, isA<TypedPostgresInsert<BooksRow, BooksRow>>());
 ```
 
-A `stream()` test stubs the initial rows with `stubTable` and then emits the
-changes it wants applied. `emitBroadcast` delivers a broadcast message,
-`emitPresenceState` and `emitPresenceDiff` deliver presence,
-`closeConnection` drops the socket, and `sent` and `joinedTopics` record what
-the client sent.
+Filters are not evaluated, so emit only the changes the code under test
+should see. `emitPostgresChange` throws a `StateError` when no joined channel
+listens to the change, so wait for `subscribed` first. A `stream()` test stubs
+the initial rows with `stubTable` and then emits the changes it wants applied.
+`emitBroadcast` delivers a broadcast message, `emitPresenceState` and
+`emitPresenceDiff` deliver presence, `rejectNextJoin` and
+`rejectNextBroadcast` answer with a server error, `closeConnection` drops the
+socket, and `sent` and `joinedTopics` record what the client sent.
 
 ## Partial rows
 
@@ -242,7 +252,10 @@ query would return.
 
 `initializeTestSupabase` from `package:supabase_flutter/testing.dart`
 initializes `Supabase.instance` with the same test defaults, so widgets that
-read `Supabase.instance.client` work unchanged:
+read `Supabase.instance.client` work unchanged. It keeps the session in
+memory, so the test needs no `shared_preferences` or platform channel setup.
+Dispose it in every test: `initializeTestSupabase` throws a `StateError` while
+an earlier test's instance is still initialized.
 
 ```dart test-file
 import 'package:flutter/widgets.dart';
