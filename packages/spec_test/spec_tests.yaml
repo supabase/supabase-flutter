@@ -18,6 +18,7 @@ reader:
 # Capability area to the folder of its test files. Each area is a package of
 # its own. An area left out has no spec tests yet. Add it when the first spec
 # of the area gets a `## Tests` section. Its package then also needs
-# `spec_test` as a dev dependency and the `spec` tag in its `dart_test.yaml`.
+# `spec_test` as a path dev dependency and the `spec` tag in its
+# `dart_test.yaml`.
 output:
   auth: ../supabase_auth/test/spec
