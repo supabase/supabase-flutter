@@ -320,7 +320,12 @@ Rules for the conversion:
   analyzer reports it as an `unused_result` warning. Fix every one of them.
 - A parameter of an `Insert` or `Update` type that is left out leaves the
   column out, and passing `null` writes SQL `NULL`, the same as a key that is
-  missing from the map or set to `null`.
+  missing from the map or set to `null`. Passing a nullable variable to the
+  parameter of a `NOT NULL` column does not compile, and to the parameter of a
+  nullable column writes `NULL` where the value should stay. Leave such an
+  argument out, or set it with `copyWith()` behind a null check. A required
+  `Insert` parameter, such as a `NOT NULL` column without a default, takes a
+  value that is not `null`.
 - `insertAll()` and `upsertAll()` give a column left out of only some rows its
   database default, where the untyped list `insert()` wrote `NULL`, and take
   no `defaultToNull`. Where the code relied on `NULL`, pass `null` for the
