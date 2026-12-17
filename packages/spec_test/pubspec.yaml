@@ -1,0 +1,24 @@
+name: spec_test
+description: The helper, the generator and the reader of the spec tests of this repository, the tests of the scenarios in the capability specs of supabase/sdk. Never published.
+publish_to: none
+
+environment:
+  sdk: '>=3.9.0 <4.0.0'
+
+resolution: workspace
+
+dependencies:
+  # Only the reader uses the analyzer, and it needs 13.3 or later: the syntax
+  # tree it reads is the one of analyzer 13. The floor is lower than that so
+  # the workspace still resolves on the oldest Flutter that CI tests, 3.35
+  # with Dart 3.9. There, flutter_test pins a test package that takes no
+  # analyzer above 7, and every analyzer from 13.1 needs Dart 3.11. Nothing
+  # compiles the reader on that Flutter. The sync, and the analyzer and the
+  # tests of this package, run on stable, with the analyzer that the
+  # pubspec.lock of the repository names.
+  analyzer: '>=7.0.0 <15.0.0'
+  meta: ^1.16.0
+  test: ^1.25.0
+
+dev_dependencies:
+  supabase_lints: ^0.1.2

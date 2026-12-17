@@ -1,4 +1,4 @@
-import 'package:supabase_test/spec_test.dart';
+import 'package:spec_test/spec_test.dart';
 import 'package:test/test.dart';
 
 void main() {

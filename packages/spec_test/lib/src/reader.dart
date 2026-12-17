@@ -4,7 +4,7 @@
 /// them.
 ///
 /// A spec test is a call of `specTest` from
-/// `package:supabase_test/spec_test.dart`. Its forms:
+/// `package:spec_test/spec_test.dart`. Its forms:
 ///
 /// ```dart skip
 /// specTest('<id>', ...)                                            // implemented
