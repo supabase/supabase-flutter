@@ -320,8 +320,8 @@ Rules for the conversion:
   parameter of a `NOT NULL` column does not compile, and to the parameter of a
   nullable column writes `NULL` where the value should stay. Leave such an
   argument out, or set it with `copyWith()` behind a null check. A required
-  `Insert` parameter, a `NOT NULL` column without a default, takes a value
-  that is not `null`.
+  `Insert` parameter, such as a `NOT NULL` column without a default, takes a
+  value that is not `null`.
 - `insertAll()` and `upsertAll()` give a column left out of only some rows its
   database default, where the untyped list `insert()` wrote `NULL`, and take
   no `defaultToNull`. Where the code relied on `NULL`, pass `null` for the

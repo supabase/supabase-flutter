@@ -1195,9 +1195,9 @@ ways after regenerating, also on an upsert:
 - For a nullable column the call still compiles, but now writes `NULL` where it used to keep the
   stored value. Check every such call.
 
-Leave the argument out where the stored value or the database default should stay. A `NOT NULL`
-column without a default is a required parameter of the `Insert` type, so pass a value that is
-not `null` there. When leaving the argument out depends on the variable, set the column with
+Leave the argument out where the stored value or the database default should stay. A required
+parameter of an `Insert` type, such as a `NOT NULL` column without a default, takes a value that
+is not `null`. When leaving the argument out depends on the variable, set the column with
 `copyWith()` behind a null check:
 
 ```dart file
