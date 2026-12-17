@@ -1227,6 +1227,74 @@ right after, so a listener that subscribes to `onAuthStateChange` once `initiali
 `signedIn` or `passwordRecovery` on web too. Code that read `currentSession` right after
 `initialize` to find the session of the callback should wait for that event instead.
 
+This is not a compile error. Choosing the first screen from `currentSession` now sends a user who
+comes back from a web OAuth sign-in to the sign-in screen, with no error:
+
+```dart skip
+// Before
+await Supabase.initialize(url: url, anonKey: anonKey);
+final session = Supabase.instance.client.auth.currentSession;
+runApp(session == null ? const SignInApp() : const HomeApp());
+```
+
+Rebuild the screen on every `onAuthStateChange` event instead. Its first event,
+`AuthInitialSession`, carries the persisted session, and the session of the callback follows as
+`AuthSignedIn`. Reading `currentSession` on each event also keeps the sign-in screen when the
+callback fails and the stream emits an error:
+
+```dart file
+// After
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+Future<void> main() async {
+  await Supabase.initialize(
+    url: 'https://xyzcompany.supabase.co',
+    publishableKey: 'publishable-key',
+  );
+  runApp(const App());
+}
+
+class App extends StatefulWidget {
+  const App({super.key});
+
+  @override
+  State<App> createState() => _AppState();
+}
+
+class _AppState extends State<App> {
+  final _auth = Supabase.instance.client.auth;
+  late final _authStateChanges = _auth.onAuthStateChange;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<AuthState>(
+      stream: _authStateChanges,
+      builder: (context, snapshot) => switch (snapshot.connectionState) {
+        ConnectionState.none ||
+        ConnectionState.waiting => const CircularProgressIndicator(),
+        _ when _auth.currentSession == null => const SignInApp(),
+        _ => const HomeApp(),
+      },
+    );
+  }
+}
+
+class SignInApp extends StatelessWidget {
+  const SignInApp({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Placeholder();
+}
+
+class HomeApp extends StatelessWidget {
+  const HomeApp({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Placeholder();
+}
+```
+
 #### `OAuthResponse.url` is a `Uri`
 
 `getOAuthSignInUrl()` and `getLinkIdentityUrl()` return a `Uri` in `OAuthResponse.url` rather than
