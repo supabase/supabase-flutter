@@ -1147,33 +1147,6 @@ analyzer reports every such line as an `unused_result` warning, which is on by d
 Anything chained directly after `update()` or `delete()` has to move after the `where()` or `all()`.
 `update()` and `delete()` on `from()` are unchanged.
 
-#### Typed inserts and upserts have no `defaultToNull`
-
-The typed `insert()`, `insertAll()`, `upsert()` and `upsertAll()` no longer take `defaultToNull`.
-A column left out of an inserted row always gets its database default, and SQL `NULL` is written
-by passing `null` for the column. An upsert that merges into an existing row only updates
-the columns the request sends, so a column left out of every row keeps its value. On `insert()` and
-`upsert()` the parameter had no effect.
-
-```dart skip
-// Before
-await supabase.table(Books.table).insertAll([
-  BooksInsert(authorId: 2, title: 'Dune', price: 10),
-  BooksInsert(authorId: 3, title: 'Emma'),
-], defaultToNull: true);
-```
-
-```dart
-// After
-await supabase.table(Books.table).insertAll([
-  BooksInsert(authorId: 2, title: 'Dune', price: 10),
-  BooksInsert(authorId: 3, title: 'Emma', price: null),
-]);
-```
-
-`insert()` and `upsert()` on `from()` keep `defaultToNull`. `PostgrestTableRequest` has no
-`defaultToNull` either: an executor sends a list payload with `Prefer: missing=default`.
-
 #### Transforms that sent a different request now throw or narrow
 
 These used to compile and send something other than what was asked for:
