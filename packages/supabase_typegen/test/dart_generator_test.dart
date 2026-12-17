@@ -578,8 +578,15 @@ void main() {
       compact,
       contains("PostgrestNullableColumn<NotesRow,Object>('shape');"),
     );
-    expect(compact, contains("Object?getbody=>_json['body']asObject?;"));
+    expect(
+      compact,
+      contains(
+        "PostgrestJson?getbody=>switch(_json['body']){null=>null,"
+        'finalObjectvalue=>PostgrestJson(value),};',
+      ),
+    );
     expect(compact, contains('PostgrestJson?getbody=>read(Notes.body);'));
+    expect(compact, contains("Object?getshape=>_json['shape']asObject?;"));
     expect(compact, contains('Object?getshape=>read(Notes.shape);'));
   });
 

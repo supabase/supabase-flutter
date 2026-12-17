@@ -1287,9 +1287,7 @@ void _writePartialRow(
     final binding = bindings[column.name]!;
     final entry = '$namespaceType.${members.columnMembers[column.name]}';
     final name = _claimName(used, members.rowMembers[column.name]!);
-    final type = column.typeKind == ColumnTypeKind.json && !binding.isJsonObject
-        ? 'PostgrestJson?'
-        : _getterType(column, binding);
+    final type = _getterType(column, binding);
     final body = binding.isJsonObject
         ? 'read($entry) as $type'
         : 'read($entry)';
@@ -1723,7 +1721,13 @@ String _boundParser(ColumnTypeKind? boundTypeKind) => switch (boundTypeKind) {
   null => '(bound) => bound',
 };
 
+/// Whether [column] is a `json` or `jsonb` column without a JSON Schema,
+/// read as a `PostgrestJson`.
+bool _isPlainJson(ColumnDescription column, _Binding binding) =>
+    column.typeKind == ColumnTypeKind.json && !binding.isJsonObject;
+
 String _getterType(ColumnDescription column, _Binding binding) {
+  if (_isPlainJson(column, binding)) return 'PostgrestJson?';
   if (binding.kind == ColumnTypeKind.json && !binding.isJsonObject) {
     return 'Object?';
   }
@@ -1737,6 +1741,10 @@ String _readExpression(
 ) {
   final access = "_json[${_stringLiteral(column.name)}]";
   final suffix = column.isNullable ? '?' : '';
+  if (_isPlainJson(column, binding)) {
+    return 'switch ($access) { null => null, '
+        'final Object value => PostgrestJson(value) }';
+  }
   if (binding.kind == ColumnTypeKind.json && !binding.isJsonObject) {
     return '$access as Object?';
   }

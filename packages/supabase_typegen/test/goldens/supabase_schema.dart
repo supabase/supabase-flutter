@@ -892,7 +892,10 @@ extension type const BooksRow(Map<String, dynamic> _json) implements Object {
       postgresTimestamp.decode(_json['created_at'] as String);
   int get id => _json['id'] as int;
   bool get inPrint => _json['in_print'] as bool;
-  Object? get metadata => _json['metadata'] as Object?;
+  PostgrestJson? get metadata => switch (_json['metadata']) {
+    null => null,
+    final Object value => PostgrestJson(value),
+  };
   Mood? get mood => switch (_json['mood']) {
     null => null,
     final Object value => Mood.fromWire(value as String),
@@ -1875,7 +1878,10 @@ class BookTitles {
 extension type const ProfileStatusesRow(Map<String, dynamic> _json)
     implements Object {
   int get id => _json['id'] as int;
-  Object? get settings => _json['settings'] as Object?;
+  PostgrestJson? get settings => switch (_json['settings']) {
+    null => null,
+    final Object value => PostgrestJson(value),
+  };
   String get status => _json['status'] as String;
 
   /// The row as decoded from the response.
