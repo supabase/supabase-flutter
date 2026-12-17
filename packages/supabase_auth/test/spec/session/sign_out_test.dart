@@ -793,7 +793,8 @@ void main() {
       // The refresh is over before the logout request goes on, so the client
       // holds a refreshed session when the server answers the logout.
       await device.auth.refreshSession();
-      await device.expectSession(device.refreshedSession);
+      final refreshed = device.refreshedSession;
+      await device.expectSession(refreshed);
       logout.release();
       await signOut;
 
