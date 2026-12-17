@@ -170,8 +170,9 @@ stack. A scenario never gains or loses the tag under its id.
 Only the areas in `output` of `spec_tests.yaml` get spec tests. For a new one:
 
 1. Add its folder to `output`, such as `storage: ../supabase_storage/test/spec`.
-2. Add `spec_test: any` to the `dev_dependencies` of that package. The workspace resolves it
-   to this package.
+2. Add `spec_test` to the `dev_dependencies` of that package, as a path dependency:
+   `path: ../spec_test`. With a version in its place, pana and pub.dev fail to resolve the
+   package when they score it, and it loses points.
 3. Add the tag `spec` to the `dart_test.yaml` of that package.
 
 ## In CI
