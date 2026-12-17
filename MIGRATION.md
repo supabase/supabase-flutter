@@ -1195,8 +1195,10 @@ ways after regenerating, also on an upsert:
 - For a nullable column the call still compiles, but now writes `NULL` where it used to keep the
   stored value. Check every such call.
 
-In both cases, leave the argument out where the stored value should stay. When that depends on
-the variable, set the column with `copyWith()` behind a null check:
+Leave the argument out where the stored value or the database default should stay. A `NOT NULL`
+column without a default is a required parameter of the `Insert` type, so pass a value that is
+not `null` there. When leaving the argument out depends on the variable, set the column with
+`copyWith()` behind a null check:
 
 ```dart file
 import 'package:my_app/supabase_schema.g.dart';
