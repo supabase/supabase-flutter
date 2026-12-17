@@ -46,7 +46,7 @@ _Capability _capability(Object? json) => switch (json) {
 };
 
 List<_Test> _tests(Object? entry) => switch (entry) {
-  {'kind': 'scenario', 'test': final Object? test} => [_test(test)],
+  {'kind': 'scenario', 'test': final test} => [_test(test)],
   {'kind': 'template', 'examples': final List<Object?> examples} => [
     for (final example in examples) _test(example),
   ],
