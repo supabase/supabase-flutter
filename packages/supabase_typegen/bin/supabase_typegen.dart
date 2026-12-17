@@ -35,8 +35,6 @@ final _argParser = ArgParser()
   ..addFlag('help', abbr: 'h', negatable: false, help: 'Show this usage.');
 
 Future<void> main(List<String> arguments) async {
-  // The value returned from main is ignored by the Dart VM, so the exit
-  // code has to be set explicitly.
   exitCode = await _run(arguments);
 }
 
@@ -140,10 +138,6 @@ Future<int> _run(List<String> arguments) async {
     );
   }
 
-  // Formatted by the formatter of the running SDK for the language version
-  // and the formatter settings of the project the file lands in, so
-  // `dart format` there leaves it unchanged. Code written to stdout is
-  // formatted as if it landed at the default output path.
   final projectDirectory = output == '-'
       ? Directory.current
       : File(output).parent;

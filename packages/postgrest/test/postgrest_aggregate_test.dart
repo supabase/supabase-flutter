@@ -18,8 +18,6 @@ void main() {
   });
 
   test('aggregates carry the right result type', () {
-    // sum and avg widen to double whatever the column's type, min and max
-    // keep it, and count is always an int.
     expect(
       Orders.quantity.sum(),
       isA<PostgrestDerivedExpression<Order, double>>(),
@@ -47,8 +45,6 @@ void main() {
   });
 
   test('an aggregate is selectable and nothing else', () {
-    // Neither `Orders.amount.sum().gt(100)` nor `Orders.amount.sum().desc()`
-    // compiles: PostgREST has no HAVING and cannot order by an aggregate.
     final Object sum = Orders.amount.sum();
 
     expect(sum, isA<PostgrestColumnExpression<Order, double>>());

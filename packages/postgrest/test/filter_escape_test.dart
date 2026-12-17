@@ -16,8 +16,6 @@ void main() {
   test('escapes double quotes and backslashes in list filter values', () async {
     await client.from('t').select().inFilter('name', [r'a"b\c']);
 
-    // The `"` and `\` are backslash-escaped so the element stays a single,
-    // well-formed quoted value rather than `in.("a"b\c")`.
     expect(
       httpClient.requests.last.queryParameters['name'],
       r'in.("a\"b\\c")',
@@ -45,8 +43,6 @@ void main() {
   test('escapes a comma in a likeAllOf pattern', () async {
     await client.from('t').select().likeAllOf('name', ['a,b']);
 
-    // Unquoted, the comma would split the array literal into the two patterns
-    // `a` and `b`, which no row matches under `all`.
     expect(
       httpClient.requests.last.queryParameters['name'],
       'like(all).{"a,b"}',
@@ -56,9 +52,6 @@ void main() {
   test('escapes a backslash in a likeAnyOf pattern', () async {
     await client.from('t').select().likeAnyOf('name', [r'50\%']);
 
-    // The array literal consumes the backslash, so unescaped this reaches LIKE
-    // as `50%` and the pattern matches any string starting with 50 rather than
-    // the literal `50%`.
     expect(
       httpClient.requests.last.queryParameters['name'],
       r'like(any).{"50\\%"}',
@@ -195,7 +188,6 @@ void main() {
   group('rpc with get', () {
     setUp(() => httpClient.stub(null, path: '/rpc/f'));
 
-    // PostgREST drops a bare `q`, so the function would never get the argument
     test('sends an empty string argument as key=', () async {
       await client.rpc<void>('f', params: {'q': ''}, get: true).limit(1);
 

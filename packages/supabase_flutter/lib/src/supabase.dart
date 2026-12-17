@@ -1,4 +1,3 @@
-// The interceptor seam is @experimental.
 // ignore_for_file: experimental_member_use
 
 import 'dart:async';
@@ -222,8 +221,6 @@ class Supabase {
       url: url,
       publishableKey: publishableKey,
     );
-    // A failure before the client exists leaves nothing for dispose to clean
-    // up, so the next call may try again.
     unawaited(
       future.then<void>(
         (_) {},
@@ -364,7 +361,6 @@ class Supabase {
 
   SupabaseAuth? _supabaseAuth;
 
-  // Listener for app lifecycle events to handle Realtime reconnection.
   AppLifecycleListener? _lifecycleListener;
 
   RealtimeLifecycleOptions _realtimeLifecycleOptions =
@@ -431,8 +427,6 @@ class Supabase {
     _cancelPendingPause();
     lifecycleListener?.dispose();
 
-    // The lifecycle observer is removed before the client is disposed, so a
-    // lifecycle event cannot reach a client that is already torn down.
     await _disposeAll([
       () => supabaseAuth?.dispose(),
       if (pendingLifecycleOperation != null) () => pendingLifecycleOperation,
@@ -487,8 +481,6 @@ class Supabase {
     final headers = CaseInsensitiveMap.from(
       SupabaseFlutterConstants.defaultHeaders,
     )..addAll({...?customHeaders});
-    // Close any previous realtime client that may still be connected due to
-    // flutter web hot-restart, even when the new configuration is rejected.
     if (kDebugMode) {
       disposePreviousClient();
     }
@@ -652,7 +644,6 @@ class Supabase {
         return;
       }
 
-      // No channels subscribed — nothing to reconnect.
       if (realtime.channels.isEmpty) return;
 
       if (replaceConnection && realtime.isConnected) {
@@ -660,13 +651,8 @@ class Supabase {
         if (_targetLifecycleState != AppLifecycleState.resumed) return;
       }
 
-      // Already connected (e.g. coming from [AppLifecycleState.inactive]
-      // where no disconnect happened).
       if (realtime.isConnected) return;
 
-      // A socket the app closed with [RealtimeClient.disconnect] stays
-      // closed. One that dropped is reconnected right away instead of
-      // waiting for the backoff of the client.
       final closedByApp = switch (realtime.connectionState) {
         SocketState.disconnecting || SocketState.disconnected =>
           // ignore: invalid_use_of_internal_member
@@ -678,16 +664,11 @@ class Supabase {
       };
       if (closedByApp) return;
 
-      // The client rejoins the channels the disconnect left behind once the
-      // connection opens.
       // ignore: invalid_use_of_internal_member
       await realtime.connect();
     } else {
       if (!_realtimeLifecycleOptions.managed) return;
 
-      // Paused or detached, states that are not triggered on web. A dropped
-      // socket is disconnected too, so that its armed backoff does not
-      // reconnect it in the background.
       if (realtime.connectionState
           case SocketState.open ||
               SocketState.connecting ||

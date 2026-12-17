@@ -58,15 +58,11 @@ Future<(File, RandomAccessFile)> _openTemporaryFile(String destination) async {
 Future<void> _deleteIfPresent(File file) async {
   try {
     await file.delete();
-  } on PathNotFoundException {
-    // The file is already gone.
-  }
+  } on PathNotFoundException catch (_) {}
 }
 
 void _cancel(Stream<Uint8List> bytes) {
   try {
     bytes.listen(null).cancel().ignore();
-  } on StateError {
-    // The stream already has a listener, which owns its cancellation.
-  }
+  } on StateError catch (_) {}
 }

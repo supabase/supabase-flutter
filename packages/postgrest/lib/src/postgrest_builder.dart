@@ -257,8 +257,6 @@ final Map<Type, Object Function(Object body)> _bodyDecoders = {
   PostgrestList: (body) => PostgrestList.from(body as Iterable),
   PostgrestMap: (body) => PostgrestMap.from(body as Map),
   _Nullable<PostgrestMap>: (body) => PostgrestMap.from(body as Map),
-  // JSON decodes a whole number such as `4` (Postgres' `4::float8`) as an
-  // int, and Postgres sends `NaN` and `Infinity` as strings.
   ..._scalarDecoders(postgrestJsonToDouble),
   ..._scalarDecoders(
     (json) => json is num ? json : postgrestJsonToDouble(json),
@@ -314,9 +312,6 @@ String _cleanFilterList(List<dynamic> filter) {
   if (filter.every((element) => element is num)) {
     return filter.map((s) => '$s').join(',');
   }
-  // Escape `\` and `"` inside each element before quoting, otherwise a value
-  // containing a double quote (e.g. `a"b`) produces a malformed PostgREST
-  // filter like `in.("a"b")`. This matches PostgREST/PostgreSQL array quoting.
   return filter
       .map((s) {
         final escaped = renderPostgrestQueryValue(
@@ -583,9 +578,6 @@ class PostgrestBuilder<T> implements Future<T> {
 
   Future<T> _execute() async {
     final HttpMethod? method = _method;
-    // Work with a local copy so repeated awaits and shared-map siblings are
-    // not affected by per-execution header mutations (Prefer, schema headers,
-    // X-Retry-Count, etc.).
     final execHeaders = {..._headers};
 
     if (_stripNulls) _applyStripNulls(execHeaders);
@@ -605,7 +597,6 @@ class PostgrestBuilder<T> implements Future<T> {
 
     final schema = _schema;
     if (schema == null) {
-      // skip
     } else if (method == HttpMethod.get || method == HttpMethod.head) {
       execHeaders[HttpHeader.acceptProfile] = schema;
     } else {
@@ -614,8 +605,6 @@ class PostgrestBuilder<T> implements Future<T> {
     if (method != HttpMethod.get && method != HttpMethod.head) {
       execHeaders[HttpHeader.contentType] = HttpMediaType.json.value;
     }
-    // Only a write carries a body, so a read skips the encode entirely and a
-    // client with a codec does not pay for one on every select.
     final bodyBytes = switch (method) {
       HttpMethod.post ||
       HttpMethod.put ||
@@ -627,13 +616,6 @@ class PostgrestBuilder<T> implements Future<T> {
     final requestTimeout = _requestTimeout;
 
     Future<http.Response> send() async {
-      // The request timeout bounds how long each individual attempt may go
-      // without progress. It is implemented on top of the abort mechanism so
-      // it actually cancels a stalled attempt instead of leaving it running. A
-      // timed-out attempt surfaces as a [PostgrestTransportException] so the
-      // retry loop treats it as a retryable failure, whereas the
-      // caller-provided [_abortSignal] keeps its [RequestAbortedException] and
-      // stops retries outright.
       final idleTimeout = IdleTimeout(requestTimeout);
       final request = idleTimeout.request(
         method.value,
@@ -643,7 +625,6 @@ class PostgrestBuilder<T> implements Future<T> {
       request.headers.addAll(execHeaders);
       switch (method) {
         case HttpMethod.post || HttpMethod.put || HttpMethod.patch:
-          // Encoded above for exactly these methods.
           request.bodyBytes = bodyBytes!;
         case HttpMethod.get || HttpMethod.head || HttpMethod.delete:
           break;
@@ -655,11 +636,6 @@ class PostgrestBuilder<T> implements Future<T> {
         } on RequestAbortedException {
           rethrow;
         } on Exception catch (error) {
-          // A body that stops arriving on a success status leaves the caller
-          // with nothing usable, so it is a transport failure, and so is a
-          // timeout on any status. Otherwise, on an error status the status
-          // itself is the answer, so it is kept with the read error as the
-          // details.
           if (isSuccessStatusCode(streamResponse.statusCode) ||
               error is TimeoutException) {
             rethrow;
@@ -723,8 +699,6 @@ class PostgrestBuilder<T> implements Future<T> {
         return send();
       },
       options: _retryPolicy,
-      // A 503 or 520 whose body failed to arrive is retried like any other,
-      // since the body of a retried response is discarded anyway.
       retryIf: (error) =>
           error is PostgrestTransportException ||
           (error is PostgrestApiException &&
@@ -777,11 +751,6 @@ class PostgrestBuilder<T> implements Future<T> {
               body = jsonDecode(utf8.decode(response.bodyBytes));
             }
           } on FormatException catch (_) {
-            // A 2xx status does not guarantee a JSON body. A proxy or gateway
-            // can return an HTML error page or a truncated response with a
-            // success status. Surface the raw body as a structured error
-            // instead of crashing with an opaque type error or silently
-            // returning null.
             throw PostgrestApiException(
               message: response.body,
               statusCode: response.statusCode,
@@ -797,9 +766,6 @@ class PostgrestBuilder<T> implements Future<T> {
 
       final contentRange = response.headers['content-range'];
 
-      // maybeSingle() on a read fetches the result unchanged and enforces the
-      // at-most-one-row constraint here, so that zero rows never produce a
-      // PostgREST 406. A write asks for one object instead.
       if (_maybeSingle && _countsMaybeSingleOnClient) {
         final rowCount = _rowCount(contentRange, body);
         if (rowCount > 1) {
@@ -846,8 +812,6 @@ class PostgrestBuilder<T> implements Future<T> {
     }
     PostgrestApiException error;
     if (response.request!.method != HttpMethod.head.value) {
-      // A proxy or gateway in front of PostgREST can answer with anything, so
-      // an error body that is not a JSON object is surfaced as-is.
       final errorJson = tryDecodeJsonObject(response.body);
       if (errorJson == null) {
         error = PostgrestApiException(
@@ -884,8 +848,6 @@ class PostgrestBuilder<T> implements Future<T> {
       );
     }
 
-    // A write sent with maybeSingle() asks PostgREST for one object, which it
-    // refuses when no row matched.
     if (_maybeSingle &&
         error.errorCode == 'PGRST116' &&
         _zeroRows.hasMatch('${error.details}')) {
@@ -931,8 +893,6 @@ class PostgrestBuilder<T> implements Future<T> {
       );
     }
 
-    // then() is called synchronously by Dart's async state machine, so user
-    // frames are still on the stack and appear in error traces.
     final callerTrace = StackTrace.current;
 
     StackTrace enrichStack(StackTrace stackTrace) =>

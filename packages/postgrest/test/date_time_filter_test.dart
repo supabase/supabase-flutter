@@ -1,4 +1,3 @@
-// PostgresRange is annotated @experimental.
 // ignore_for_file: experimental_member_use
 
 import 'package:postgrest/postgrest.dart';

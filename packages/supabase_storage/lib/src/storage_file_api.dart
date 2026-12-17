@@ -54,13 +54,6 @@ class StorageFileApi {
   }
 
   String _getFinalPath(String path) {
-    // Percent-encode each segment (RFC 3986) so object keys containing
-    // characters like `?`, `#`, `%` or spaces don't corrupt the request URL
-    // (for example a `?` being parsed as the start of the query string). `/`
-    // separators and characters that are already valid in a path segment
-    // (such as `:` in ISO-8601 timestamps) are preserved, so URLs for existing
-    // valid keys are unchanged. A `.` or `..` segment is rejected, since URL
-    // parsing would resolve it to a route outside the bucket.
     final segments = _removeEmptyFolders(path).split('/');
     if (segments.any((segment) => segment == '.' || segment == '..')) {
       throw ArgumentError.value(

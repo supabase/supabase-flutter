@@ -246,9 +246,6 @@ class PostgrestTransformBuilder<T> extends PostgrestBuilder<T> {
   /// so a write that affects more than one row is rolled back before the
   /// error is thrown.
   PostgrestTransformBuilder<PostgrestMap?> maybeSingle() {
-    // A read, or a function call, enforces the single-row constraint
-    // client-side, so that matching zero rows resolves to `null` without
-    // PostgREST answering 406 and polluting the API logs.
     return PostgrestTransformBuilder(
       _copyWithType(
         headers: _countsMaybeSingleOnClient
@@ -421,8 +418,6 @@ class PostgrestTransformBuilder<T> extends PostgrestBuilder<T> {
       if (wal) 'wal',
     ].join('|');
 
-    // An Accept header can carry multiple media types but postgrest-js always
-    // sends one
     final newHeaders = {..._headers};
     if (_stripNulls) _applyStripNulls(newHeaders);
     final forMediatype =

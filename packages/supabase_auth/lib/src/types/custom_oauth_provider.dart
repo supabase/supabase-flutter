@@ -1,7 +1,3 @@
-// Admin API types for managing custom OAuth/OIDC providers (identifiers
-// prefixed with `custom:`). Distinct from the OAuth 2.1 server client types
-// in types.dart.
-
 import 'package:supabase_common/supabase_common.dart';
 
 /// Type of a custom OAuth/OIDC provider managed through the admin API.

@@ -9,7 +9,6 @@ void main() {
     late AuthClient client;
 
     setUp(() async {
-      // A minimal enroll payload, so the call the test inspects succeeds.
       http = MockSupabaseHttpClient()
         ..stub({
           'id': '3f1e2d4c-1111-2222-3333-444455556666',
@@ -30,8 +29,6 @@ void main() {
     });
 
     test('a TOTP factor enrolls without an issuer', () async {
-      // `issuer` is optional for TOTP, so this must reach the network instead
-      // of throwing ArgumentError before the request is sent.
       await client.mfa.enroll();
 
       expect(

@@ -81,8 +81,6 @@ class PKCEVerifierStore {
     final result = pending == null
         ? operation()
         : pending.then((_) => operation());
-    // The error is swallowed here only so a failed operation does not poison
-    // the ones queued behind it. The caller still sees it through [result].
     _operations = result.then((_) {}, onError: (_) {});
     return result;
   }

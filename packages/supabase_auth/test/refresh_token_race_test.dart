@@ -39,7 +39,6 @@ class RefreshTokenTrackingHttpClient extends BaseClient {
     requestCount++;
     final requestNumber = requestCount;
 
-    // Extract refresh token from request body
     String? refreshToken;
     if (request is Request) {
       try {
@@ -52,19 +51,15 @@ class RefreshTokenTrackingHttpClient extends BaseClient {
       'Request #$requestNumber: refresh_token=${refreshToken ?? "unknown"}',
     );
 
-    // Simulate network latency if configured
     if (responseDelay != null) {
       await Future.delayed(responseDelay!);
     }
 
-    // Hold first request if completer is provided (to force race condition)
     if (requestNumber == 1 && holdFirstRequest != null) {
       await holdFirstRequest!.future;
     }
 
-    // Check if this refresh token was already used
     if (refreshToken != null && _usedRefreshTokens.contains(refreshToken)) {
-      // Return "refresh_token_already_used" error (like real GoTrue)
       return StreamedResponse(
         Stream.value(
           utf8.encode(
@@ -80,12 +75,10 @@ class RefreshTokenTrackingHttpClient extends BaseClient {
       );
     }
 
-    // Mark token as used
     if (refreshToken != null) {
       _usedRefreshTokens.add(refreshToken);
     }
 
-    // Generate new tokens
     final newRefreshToken =
         'new-refresh-token-${DateTime.now().millisecondsSinceEpoch}';
     final accessToken = signedTestJwt({
@@ -167,19 +160,15 @@ void main() {
           httpClient: httpClient,
         );
 
-        // Create an expired session for the same user
         final expiredSession = createExpiredSessionForUser1();
 
-        // Call recoverSession concurrently - these SHOULD be bundled
         final results = await Future.wait([
           client.recoverSession(expiredSession),
           client.recoverSession(expiredSession),
         ]);
 
-        // Both should succeed with same token (bundled into one request)
         expect(results[0].accessToken, results[1].accessToken);
 
-        // Only ONE HTTP request should have been made (bundling works)
         expect(
           httpClient.requestCount,
           1,
@@ -199,24 +188,17 @@ void main() {
           httpClient: httpClient,
         );
 
-        // Create an expired session for the test user
         final expiredSession = createExpiredSessionForUser1();
 
-        // First call succeeds and refreshes
         await client.recoverSession(expiredSession);
         expect(httpClient.requestCount, 1);
 
         final newRefreshToken = client.currentSession?.refreshToken;
         expect(newRefreshToken, isNot('-yeS4omysFs9tpUYBws9Rg'));
 
-        // Second call with the SAME stale session (same user ID)
-        // FIXED: Should return current valid session without making new request
         final result2 = await client.recoverSession(expiredSession);
 
-        // Should return the CURRENT valid session
         expect(result2.refreshToken, newRefreshToken);
-        // Should NOT have made another HTTP request (early return in
-        // recoverSession)
         expect(
           httpClient.requestCount,
           1,
@@ -242,29 +224,20 @@ void main() {
           autoRefreshToken: true,
         );
 
-        // Create an expired session for the test user
         final expiredSession = createExpiredSessionForUser1();
 
-        // Simulate the race: start recoverSession (will be held)
         final recoverFuture = client.recoverSession(expiredSession);
 
-        // Give time for the request to start
         await Future.delayed(Duration(milliseconds: 10));
 
-        // Now start auto-refresh tick (simulates
-        // didChangeAppLifecycleState(resumed))
         client.startAutoRefresh();
 
-        // Release the held request
         holdFirstRequest.complete();
 
-        // Wait for recovery to complete
         await recoverFuture;
 
-        // Stop auto-refresh to clean up
         client.stopAutoRefresh();
 
-        // With proper bundling, only ONE request should be made
         expect(httpClient.requestCount, lessThanOrEqualTo(2));
       },
     );
@@ -284,28 +257,21 @@ void main() {
           autoRefreshToken: true,
         );
 
-        // Create an expired session for the test user
         final expiredSession = createExpiredSessionForUser1();
 
-        // 1. Load the expired session without refreshing it
         client.signInWithSession(Session.fromJson(jsonDecode(expiredSession)));
         expect(client.currentSession?.isExpired, isTrue);
 
-        // 2. Start auto-refresh (simulates didChangeAppLifecycleState(resumed))
         client.startAutoRefresh();
 
-        // 3. Also call recoverSession (simulates lazy recovery call)
         final recoverFuture = client.recoverSession(expiredSession);
 
-        // Wait a bit for both to potentially race
         await Future.delayed(Duration(milliseconds: 100));
 
-        // FIXED: Should succeed without throwing
         await recoverFuture;
 
         client.stopAutoRefresh();
 
-        // Should only make 1 or 2 requests (not more due to races)
         expect(httpClient.requestCount, lessThanOrEqualTo(2));
       },
     );
@@ -323,35 +289,23 @@ void main() {
           autoRefreshToken: true,
         );
 
-        // Create expired session for the test user
         final expiredSession = createExpiredSessionForUser1();
 
-        // 1. Set initial session (doesn't refresh)
         client.signInWithSession(Session.fromJson(jsonDecode(expiredSession)));
         expect(client.currentSession?.isExpired, isTrue);
         expect(httpClient.requestCount, 0);
 
-        // 2. First refresh succeeds
         await client.refreshSession();
         expect(httpClient.requestCount, 1);
 
-        // 3. Verify the session now has a NEW refresh token
         final newToken = client.currentSession?.refreshToken;
         expect(newToken, isNot('-yeS4omysFs9tpUYBws9Rg'));
         expect(client.currentSession?.isExpired, isFalse);
 
-        // 4. Manually mark the current token as "already used" on the server
-        // This simulates a race condition where another request (e.g.,
-        // auto-refresh) already consumed the token before our next refresh
-        // attempt
         httpClient.markTokenAsUsed(newToken!);
 
-        // 5. Attempt refresh - this will get "already_used" error from server
-        // The error handler should detect we have a valid session and return it
         await client.refreshSession();
 
-        // Session should still be valid (the error handler returned current
-        // session)
         expect(client.currentSession, isNotNull);
         expect(client.currentSession?.isExpired, isFalse);
       },
@@ -367,39 +321,31 @@ void main() {
           httpClient: httpClient,
         );
 
-        // Create and recover an expired session (first refresh succeeds)
         final expiredSession = createExpiredSessionForUser1();
         await client.recoverSession(expiredSession);
 
-        // Capture the valid session after refresh
         final validSession = client.currentSession;
         expect(validSession, isNotNull);
         expect(validSession!.isExpired, isFalse);
 
-        // Listen for auth state changes AFTER first successful refresh
         final authEvents = <AuthChangeEvent>[];
         final subscription = client.onAuthStateChange.listen(
           (state) {
             authEvents.add(state.event);
           },
-          onError: (_) {}, // Ignore stream errors
+          onError: (_) {},
         );
 
-        // Second call with stale token (same user) - should return current
-        // session
         await client.recoverSession(expiredSession);
 
-        // Wait for any events
         await Future.delayed(Duration(milliseconds: 50));
 
-        // FIXED: signedOut should NOT be emitted since session is valid
         expect(
           authEvents,
           isNot(contains(AuthChangeEvent.signedOut)),
           reason: 'Should not sign out user when session is still valid',
         );
 
-        // Session should still be valid
         expect(client.currentSession?.accessToken, validSession.accessToken);
 
         await subscription.cancel();
@@ -421,32 +367,25 @@ void main() {
           autoRefreshToken: true,
         );
 
-        // Set up expired session for the test user
         final expiredSession = createExpiredSessionForUser1();
         client.signInWithSession(Session.fromJson(jsonDecode(expiredSession)));
 
-        // Start auto-refresh (triggers _autoRefreshTokenTick immediately)
         client.startAutoRefresh();
 
-        // Simultaneously call recoverSession
         final recoverFuture = client.recoverSession(expiredSession);
 
-        // Wait a bit for both to potentially start
         await Future.delayed(Duration(milliseconds: 10));
 
-        // FIXED: Both should succeed
         await recoverFuture;
 
         client.stopAutoRefresh();
 
-        // Should only make ONE or TWO HTTP requests (properly handled)
         expect(
           httpClient.requestCount,
           lessThanOrEqualTo(2),
           reason: 'Refresh attempts should be handled without errors',
         );
 
-        // Session should be valid
         expect(client.currentSession?.isExpired, isFalse);
       },
     );
@@ -462,15 +401,12 @@ void main() {
           httpClient: httpClient,
         );
 
-        // Set up and refresh session
         final expiredSession = createExpiredSessionForUser1();
         await client.recoverSession(expiredSession);
         expect(httpClient.requestCount, 1);
 
         final currentToken = client.currentSession?.refreshToken;
 
-        // Second call with stale session (same user)
-        // FIXED: Should return current session without new request
         final result2 = await client.recoverSession(expiredSession);
 
         expect(result2.refreshToken, currentToken);
@@ -573,8 +509,6 @@ void main() {
       'recoverSession stays in the stack trace when the refresh fails',
       () async {
         final httpClient = RefreshTokenTrackingHttpClient();
-        // Force the refresh to fail by pre-consuming the persisted refresh
-        // token.
         httpClient.markTokenAsUsed('-yeS4omysFs9tpUYBws9Rg');
         final client = AuthClient(
           url: authUrl,
@@ -593,9 +527,6 @@ void main() {
 
         expect(caught, isA<AuthException>());
         expect(trace, isNotNull);
-        // The refresh runs fire-and-forget internally, so `recoverSession` only
-        // appears in the asynchronous stack trace because it rethrows with the
-        // current stack.
         expect(trace!.toString(), contains('recoverSession'));
       },
     );
@@ -625,8 +556,6 @@ void main() {
         );
         await pumpEventQueue();
 
-        // The error must reach the stream exactly once, not be re-notified by
-        // the surrounding catch on top of the explicit notification.
         expect(errorCount, 1);
 
         await subscription.cancel();

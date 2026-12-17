@@ -129,7 +129,6 @@ void main() {
       'returns the still-valid session when a refresh fails but the access '
       'token has not actually expired',
       () async {
-        // Every refresh fails with a retryable server error.
         final httpClient = MockSupabaseHttpClient()
           ..stub({'msg': 'unavailable'}, statusCode: 500);
         final client = AuthClient(
@@ -144,8 +143,6 @@ void main() {
           onError: (_) {},
         );
 
-        // Expired by the margin, but the access token is still valid for
-        // another 20 seconds.
         final data = getSessionData(DateTime.now().add(Duration(seconds: 20)));
         client.signInWithSession(
           Session.fromJson(jsonDecode(data.sessionString)),

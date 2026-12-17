@@ -5,9 +5,6 @@ import 'package:supabase_storage/supabase_storage.dart';
 import 'package:supabase_common/testing.dart';
 import 'package:test/test.dart';
 
-// These tests exercise the Storage Vectors API against a live Supabase stack
-// with `[storage.vector] enabled = true`. Each test provisions and tears down
-// its own bucket/index, so they are self-contained and can run in any order.
 void main() {
   late SupabaseVectorsClient vectors;
   final runId = DateTime.now().millisecondsSinceEpoch;

@@ -4,10 +4,6 @@ import 'package:test/test.dart';
 
 void main() {
   group('JWK.publicKey', () {
-    // Regression test: previously the getter passed the JWK JSON to a DER
-    // parser, which threw UnsupportedASN1TagException, breaking getClaims for
-    // asymmetric (RS256) signing keys, the default for the local Supabase CLI
-    // stack.
     test('builds an RSA public key from an RSA JWK', () {
       final jwk = JWK.fromJson({
         'kty': 'RSA',

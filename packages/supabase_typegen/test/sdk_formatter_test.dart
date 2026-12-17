@@ -14,8 +14,6 @@ void main() {
     });
 
     test('formats for the given language version', () async {
-      // Before Dart 3.13 a representation field cannot end in a comma, so
-      // the formatter must not write one when the clause splits.
       final formatted = await formatWithSdk(
         'extension type const PrivateAchievementItemProgressTblInsert._('
         'Map<String, dynamic> _json) implements Object {}\n',

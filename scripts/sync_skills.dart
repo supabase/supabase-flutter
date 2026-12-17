@@ -1,9 +1,3 @@
-// Renders the package skills in skills_src/ into the skills/ folder of every
-// package that ships them, and links the repository files they reference.
-// `dart pub publish` packs a symlink as the file it points to. Run with
-// --check to fail when the committed output is out of date instead of writing
-// it.
-
 import 'dart:io';
 
 import 'src/markdown_anchors.dart';

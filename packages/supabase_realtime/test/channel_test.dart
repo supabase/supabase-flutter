@@ -795,7 +795,6 @@ void main() {
       () async {
         channel.subscribe();
         channel.trigger('phx_close');
-        // Wait for the deferred controller cleanup to run.
         await Future<void>.delayed(Duration.zero);
         expect(channel.isClosed, isTrue);
 
@@ -919,12 +918,6 @@ void main() {
 
     test('maintains type safety after off() - '
         'reproduces web hot restart issue', () {
-      // This test reproduces the issue where .where().toList() returns
-      // List<dynamic> on Flutter web during hot restart, causing a
-      // TypeError when the result is assigned back to
-      // Map<String, List<Binding>>
-
-      // Add multiple bindings
       channel.onEvents(
         'postgres_changes',
         ChannelFilter(),
@@ -941,24 +934,17 @@ void main() {
         (payload, ref) {},
       );
 
-      // Call off() which internally uses .where().toList()
-      // Without explicit type cast, this would fail on web with:
-      // TypeError: Instance of 'JSArray<dynamic>': type 'List<dynamic>' is
-      // not a subtype of type 'List<Binding>'
       expect(
         () => channel.off('postgres_changes', const ChannelFilter()),
         returnsNormally,
       );
 
-      // Verify the bindings map still has proper type after off()
-      // This would throw a type error if off() returned List<dynamic>
       channel.onEvents(
         'postgres_changes',
         ChannelFilter(),
         (payload, ref) {},
       );
 
-      // Verify functionality still works
       var broadcastCalled = 0;
       channel.onEvents(
         'broadcast',
@@ -1043,8 +1029,6 @@ void main() {
       );
       channel.subscribe();
 
-      // Accept the websocket the client opens on subscribe, then reply to the
-      // channel join so it transitions to subscribed.
       final serverSocket = await mockServer.first.then(
         WebSocketTransformer.upgrade,
       );
@@ -1068,8 +1052,6 @@ void main() {
       });
       await subscribed;
 
-      // Once subscribed, broadcasts are pushed over the websocket instead of
-      // falling back to the REST endpoint.
       final sendResult = await channel.send(
         type: RealtimeListenType.broadcast,
         payload: {'myKey': 'myValue'},
@@ -2036,7 +2018,6 @@ void main() {
       );
       channel = socket.channel('topic');
 
-      // Don't await the server - let it hang to trigger timeout
       unawaited(
         mockServer.first.then((request) async {
           await Future.delayed(const Duration(seconds: 1));

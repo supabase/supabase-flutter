@@ -333,7 +333,6 @@ void main() {
       );
       await supabase.auth.recoverSession(sessionString);
 
-      // Make some requests
       unawaited(supabase.from("test").select().then((value) => null));
       unawaited(supabase.rpc("test").select().then((value) => null));
       unawaited(supabase.functions.invoke("test").then((value) => null));
@@ -341,7 +340,6 @@ void main() {
 
       var count = 0;
 
-      // Check for every request if the Authorization header is set properly
       await for (final request in mockServer) {
         expect(
           request.headers.value('Authorization')?.split(" ").last,
@@ -381,7 +379,6 @@ void main() {
             "test",
             headers: {'Authorization': 'Bearer pinned'},
           ),
-          // then() subscribes, which is what starts a Postgrest builder.
           supabase
               .from("test")
               .select()
@@ -422,7 +419,6 @@ void main() {
         () => DateTime.now().add(const Duration(seconds: 11)),
       );
       await withClock(later, () async {
-        // Make some requests
         unawaited(supabase.from("test").select().then((value) => null));
         unawaited(supabase.rpc("test").select().then((value) => null));
         unawaited(supabase.functions.invoke("test").then((value) => null));
@@ -432,7 +428,6 @@ void main() {
         var gotTokenRefresh = false;
         var secondAccessToken = "to be set";
 
-        // Check for every request if the Authorization header is set properly
         await for (final request in mockServer) {
           if (request.uri.path == "/auth/v1/token") {
             if (gotTokenRefresh) {

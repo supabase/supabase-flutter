@@ -494,13 +494,9 @@ class RealtimeClient {
       try {
         await localConnection.ready;
       } catch (error) {
-        // Bail out if disconnect() ran or a new connect() started during await
         if (_connection != localConnection) {
           return;
         }
-        // Don't schedule a reconnect and emit error if connection has been
-        // closed by the user or [disconnect] waits for the connection to be
-        // ready before closing it.
         if (_connectionState != SocketState.disconnected &&
             _connectionState != SocketState.disconnecting) {
           _onConnectFailed(error);
@@ -508,7 +504,6 @@ class RealtimeClient {
         return;
       }
 
-      // Guard: bail out if disconnect() ran during the await
       if (_connection != localConnection ||
           _connectionState != SocketState.connecting) {
         return;
@@ -521,7 +516,6 @@ class RealtimeClient {
         (message) => onConnectionMessage(message),
         onError: _onConnectionError,
         onDone: () {
-          // communication has been closed
           if (_connectionState != SocketState.disconnected &&
               _connectionState != SocketState.disconnecting) {
             _connectionState = SocketState.closed;
@@ -586,9 +580,6 @@ class RealtimeClient {
     _cancelPendingDisconnect();
     _accessTokenResolution++;
     _disconnectCount++;
-    // An armed backoff timer would otherwise reopen the connection after the
-    // user disconnected, also when the socket already dropped or creating the
-    // transport threw.
     _reconnectTimer.cancel();
     _stopNetworkWakeSpacing();
     final localConnection = _connection;
@@ -598,8 +589,6 @@ class RealtimeClient {
       final shouldCloseSink =
           oldState == SocketState.open || oldState == SocketState.connecting;
       if (shouldCloseSink) {
-        // Don't set the state to `disconnecting` if the connection is already
-        // closed.
         _connectionState = SocketState.disconnecting;
         realtimeLogger.fine('Disconnecting (code: $code, reason: $reason)');
       }
@@ -607,18 +596,10 @@ class RealtimeClient {
       if (shouldCloseSink) {
         onTimeout() {
           realtimeLogger.fine('Timeout while closing connection');
-          // Handle as the connection would have been closed successfully, to
-          // avoid hanging the client. This is done by mimicking the onDone
-          // callback of the connection stream. By canceling the subscription,
-          // we avoid calling the onDone too.
           _connectionState = SocketState.disconnected;
           _onConnectionClose(null);
         }
 
-        // Add a timeout to close the sink to avoid hanging in case something
-        // is wrong with the connection. The Dart SDK has a timeout of 5
-        // seconds for closing the IO WebSocket connection, so we set a
-        // timeout of 6 seconds here to avoid hanging indefinitely.
         final closing = Future<void>.sync(
           () => code != null
               ? localConnection.sink.close(code, reason ?? '')
@@ -641,18 +622,12 @@ class RealtimeClient {
       final subscription = _connectionSubscription;
       _connectionSubscription = null;
 
-      // Drop the chain so a write or dispatch from the closed connection does
-      // not hold back the next session's; each is dropped on its own once it
-      // resolves, since it no longer matches the current connection.
       _pendingWrite = null;
       _pendingDispatch = null;
 
-      // remove open handles
       _heartbeatTimer?.cancel();
       _cancelLivenessProbe();
 
-      // Awaited last, since a connect() waiting for the close above opens the
-      // next socket during this await.
       await subscription?.cancel();
       if (closeError case (final error, final stackTrace)) {
         Error.throwWithStackTrace(error, stackTrace);
@@ -678,8 +653,6 @@ class RealtimeClient {
   Future<void> dispose() async {
     if (_isDisposed) return;
     _isDisposed = true;
-    // Cancelling a broadcast subscription takes effect immediately and returns
-    // a future of the root zone, which a fake async zone never completes.
     unawaited(_networkReachabilitySubscription?.cancel());
     _networkReachabilitySubscription = null;
     _stopNetworkWakeSpacing();
@@ -959,8 +932,6 @@ class RealtimeClient {
       realtimeLogger.warning('Failed to encode message', error);
     }
 
-    // Awaited even when the encode failed, otherwise the next write would
-    // chain onto this one alone and could overtake `previousWrite`.
     await previousWrite;
     if (frame == null) {
       return;
@@ -1048,8 +1019,6 @@ class RealtimeClient {
       realtimeLogger.warning('Failed to decode message', error);
     }
 
-    // Awaited even when the decode failed, otherwise the next message would
-    // chain onto this one alone and could overtake `previousDispatch`.
     await previousDispatch;
     if (message == null) {
       return;
@@ -1097,9 +1066,6 @@ class RealtimeClient {
           "${messageRef != null ? '($messageRef)' : ''}",
     );
 
-    // Snapshot the members before triggering: a close event removes the
-    // channel from [_channels] synchronously, which must not invalidate this
-    // iteration.
     final members = _channels
         .where((channel) => channel.isMember(topic))
         .toList();
@@ -1216,8 +1182,6 @@ class RealtimeClient {
     _accessToken = tokenToSend;
 
     final rejoining = <RealtimeChannel>[];
-    // Snapshot before pushing, in case a push synchronously removes a channel
-    // from [_channels].
     for (final channel in _channels.toList()) {
       if (tokenToSend != null) {
         channel.updateJoinAccessToken(
@@ -1303,8 +1267,6 @@ class RealtimeClient {
   }
 
   void _triggerChanError([dynamic error]) {
-    // Snapshot before triggering, in case a trigger removes its channel from
-    // [_channels] synchronously.
     for (final channel in _channels.toList()) {
       channel.trigger(ChannelEvent.error.eventName(), error);
     }
@@ -1405,8 +1367,6 @@ class RealtimeClient {
       }
       final resolvedToken = _accessToken;
       if (resolvedToken != null) {
-        // Snapshot before patching and rejoining, in case either removes a
-        // channel from [_channels] synchronously.
         final channelsSnapshot = _channels.toList();
         for (final channel in channelsSnapshot) {
           channel.updateJoinAccessToken(resolvedToken);
@@ -1530,7 +1490,6 @@ class RealtimeClient {
       return;
     }
 
-    // If the previous heartbeat hasn't received a reply, close the connection.
     if (_pendingHeartbeatRef != null) {
       _closeOnHeartbeatTimeout();
       return;

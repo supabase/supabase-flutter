@@ -52,7 +52,6 @@ void main() {
 
   group('Client with custom http client', () {
     setUp(() {
-      // init SupabaseClient with test url & test key
       client = SupabaseStorageClient(
         '$supabaseUrl/storage/v1',
         {
@@ -774,7 +773,6 @@ void main() {
     });
 
     test('surfaces the service error code from the response body', () async {
-      // Mirrors a real storage payload, which sends statusCode, error and code.
       customHttpClient.stub({
         'statusCode': '404',
         'error': 'not_found',
@@ -1650,7 +1648,6 @@ void main() {
         () => retryingClient.from('public').download('a.txt'),
       );
 
-      // 20% of 500 ms before the first retry and of 1 s before the second.
       expect(stopwatch.elapsedMilliseconds, greaterThanOrEqualTo(300));
       expect(httpClient.requests, hasLength(3));
     });
@@ -1744,7 +1741,6 @@ void main() {
 
   group('Client with custom http client', () {
     setUp(() {
-      // init SupabaseClient with test url & test key
       client = SupabaseStorageClient(
         '$supabaseUrl/storage/v1',
         {

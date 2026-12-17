@@ -15,7 +15,6 @@ void main() {
     SupabaseRetryOptions retryOptions, {
     Map<String, String> headers = const {},
   }) async {
-    // Every refresh is answered with a retryable server error.
     final httpClient = MockSupabaseHttpClient()
       ..stub({'msg': 'unavailable'}, statusCode: 503, headers: headers);
     final client = AuthClient(

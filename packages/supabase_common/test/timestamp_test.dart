@@ -64,7 +64,6 @@ void main() {
     });
 
     test('does not carry the payload into the exception', () {
-      // The payload can hold personal data, and these exceptions get logged.
       expect(
         () => parseIso8601({
           'email': 'jane.doe@example.com',
@@ -83,7 +82,6 @@ void main() {
     });
 
     test('throws instead of carrying an out-of-range day into a real one', () {
-      // DateTime.parse would return 2020-02-11 for this.
       expect(
         () => parseIso8601({'created_at': '2020-01-42'}, 'created_at'),
         throwsFormatException,
@@ -317,8 +315,6 @@ void main() {
     });
 
     test('unixSecondsFromDateTime floors before the epoch too', () {
-      // Truncating towards zero would give 0 and -1 here, seconds that do not
-      // contain these instants.
       expect(
         unixSecondsFromDateTime(DateTime.utc(1969, 12, 31, 23, 59, 59, 500)),
         -1,

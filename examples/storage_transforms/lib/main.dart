@@ -137,9 +137,6 @@ class _GalleryPageState extends State<GalleryPage> {
                 itemBuilder: (context, index) {
                   final image = _images[index];
                   return _GalleryTile(
-                    // A downscaled, cropped thumbnail keeps the grid light: the
-                    // resize happens server-side, so the app never downloads
-                    // the full-size image here.
                     url: _repository.imageUrl(
                       image.path,
                       transform: TransformPreset.thumbnail.options,

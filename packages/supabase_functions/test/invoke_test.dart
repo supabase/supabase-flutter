@@ -550,7 +550,6 @@ void main() {
     });
 
     test('fall back to the default with an empty reason phrase', () async {
-      // HTTP/2, which a browser uses, has an empty reason phrase
       httpClient.stubText(
         'Bad gateway',
         path: '/functions/v1/hello',

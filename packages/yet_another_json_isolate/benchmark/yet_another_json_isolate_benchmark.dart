@@ -186,9 +186,6 @@ Future<_ScenarioResult> _runScenario(_Scenario scenario) async {
     await scenario.body(isolate);
     stopwatch.stop();
     latencies.add(stopwatch.elapsedMicroseconds);
-    // Yields to the event queue so the stall monitor's timer gets a chance
-    // to fire between operations; awaiting only the operation would starve
-    // it and hide stalls caused by synchronous work.
     await Future<void>.delayed(Duration.zero);
   }
   final maxStall = stallMonitor.stop();

@@ -19,9 +19,7 @@ void main() {
 
     try {
       await Supabase.instance.dispose();
-    } catch (_) {
-      // Ignore dispose errors
-    }
+    } catch (_) {}
 
     fakeWebAuth = FakeFlutterWebAuth2(
       'io.supabase.flutter://callback/?code=my-code-verifier',
@@ -53,13 +51,10 @@ void main() {
         redirectTo: 'io.supabase.flutter://callback',
       );
 
-      // The authorize URL is opened in the web auth session, and the callback
-      // scheme is derived from redirectTo.
       expect(fakeWebAuth.authenticatedUrl, contains('/authorize'));
       expect(fakeWebAuth.authenticatedUrl, contains('provider=github'));
       expect(fakeWebAuth.capturedCallbackUrlScheme, 'io.supabase.flutter');
 
-      // The code from the callback URL is exchanged for a session.
       expect(
         pkceHttpClient.requests.last.jsonBody['auth_code'],
         'my-code-verifier',

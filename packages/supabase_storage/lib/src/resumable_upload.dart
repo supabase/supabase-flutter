@@ -439,8 +439,6 @@ class ResumableUploadRegistry {
     for (final upload in uploading) {
       upload.pause();
     }
-    // Awaiting a future resumes in the zone it was created in, so a completed
-    // one from the fake async zone of a widget test would never resume here.
     await Future.wait([for (final upload in uploading) upload._running]);
     if (_pendingOperations > 0) await _operations;
   }
@@ -1095,7 +1093,6 @@ class ResumableUpload {
       );
       _throwUnlessSuccessful(response);
     } on Object {
-      // The chunk is no longer in flight, so only the confirmed bytes count.
       _setBytesUploaded(start);
       rethrow;
     }

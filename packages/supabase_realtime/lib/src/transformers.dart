@@ -197,14 +197,12 @@ dynamic convertCell(String type, dynamic value) {
     return null;
   }
 
-  // if data type is an array
   if (type[0] == '_') {
     final dataType = type.substring(1);
     return toArray(value, dataType);
   }
 
   final typeEnum = PostgresType.values.firstWhereOrNull((e) => e.name == type);
-  // If not null, convert to correct type.
   switch (typeEnum) {
     case PostgresType.bool:
       return toBoolean(value);
@@ -223,19 +221,18 @@ dynamic convertCell(String type, dynamic value) {
     case PostgresType.timestamp:
       return toTimestampString(
         value?.toString(),
-      ); // Format to be consistent with PostgREST
-    case PostgresType.abstime: // To allow users to cast it based on Timezone
-    case PostgresType.date: // To allow users to cast it based on Timezone
+      );
+    case PostgresType.abstime:
+    case PostgresType.date:
     case PostgresType.daterange:
     case PostgresType.int4range:
     case PostgresType.int8range:
     case PostgresType.money:
-    case PostgresType.reltime: // To allow users to cast it based on Timezone
+    case PostgresType.reltime:
     case PostgresType.text:
-    case PostgresType.time: // To allow users to cast it based on Timezone
-    case PostgresType
-        .timestamptz: // To allow users to cast it based on Timezone
-    case PostgresType.timetz: // To allow users to cast it based on Timezone
+    case PostgresType.time:
+    case PostgresType.timestamptz:
+    case PostgresType.timetz:
     case PostgresType.tsrange:
     case PostgresType.tstzrange:
     case null:
@@ -276,9 +273,6 @@ double? toDouble(dynamic value) {
 
 @internal
 int? toInt(dynamic value) {
-  // On the web an integral number satisfies both `is int` and `is double`,
-  // so check `double` first to keep the whole-number and range validation
-  // in effect on every platform.
   if (value is double) {
     return _wholeDoubleToInt(value);
   }
@@ -347,11 +341,8 @@ dynamic toArray(dynamic value, String type) {
     return value;
   }
 
-  // Postgres prefixes the literal with explicit dimensions, for example
-  // `[0:1]={1,2}`, when a dimension's lower bound is not 1.
   final literal = value.trim().replaceFirst(_arrayDimensions, '');
 
-  // Confirm value is a Postgres array by checking curly brackets
   if (literal.length < 2 ||
       !literal.startsWith('{') ||
       !literal.endsWith('}')) {
@@ -363,8 +354,6 @@ dynamic toArray(dynamic value, String type) {
     _elementDelimiter(type),
   ).parse();
   if (elements == null) {
-    // Not a literal this parser understands, hand the raw value back rather
-    // than splitting it into something that looks like data but isn't.
     return value;
   }
 
@@ -463,16 +452,12 @@ class _ArrayLiteralParser {
     while (!_isAtEnd &&
         _literal[_position] != _delimiter &&
         _literal[_position] != '}') {
-      // Postgres quotes any element containing a backslash, so this is not a
-      // literal it produced.
       if (_literal[_position] == r'\') {
         throw const FormatException();
       }
       _position++;
     }
     final raw = _literal.substring(start, _position).trim();
-    // Postgres quotes the empty string, so a zero length unquoted element is
-    // not a valid literal.
     if (raw.isEmpty) {
       throw const FormatException();
     }

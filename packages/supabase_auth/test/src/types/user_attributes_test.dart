@@ -39,12 +39,10 @@ void main() {
     });
 
     test('Attributes are equals', () {
-      // assert
       expect(userAttributesOne, equals(userAttributesTwo));
     });
 
     test('Attributes are not equals', () {
-      // arrange
       final userAttributesThree = UserAttributes(
         email: 'email',
         phone: phone,
@@ -53,7 +51,6 @@ void main() {
         data: {'first_name': 'Jane', 'last_name': 'Doe'},
       );
 
-      // assert
       expect(userAttributesOne, isNot(equals(userAttributesThree)));
     });
 
@@ -157,12 +154,10 @@ void main() {
     });
 
     test('Attributes are equals', () {
-      // assert
       expect(adminUserAttributesOne, equals(adminUserAttributesTwo));
     });
 
     test('Attributes are not equals', () {
-      // arrange
       final adminUserAttributesThree = AdminUserAttributes(
         email: email,
         phone: phone,
@@ -175,7 +170,6 @@ void main() {
         banDuration: 'banDuration',
       );
 
-      // assert
       expect(adminUserAttributesOne, isNot(equals(adminUserAttributesThree)));
     });
 

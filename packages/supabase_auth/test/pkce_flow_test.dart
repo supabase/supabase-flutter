@@ -460,8 +460,6 @@ void main() {
         'flow-two',
       ]);
 
-      // An untracked slot is one removeAll cannot reach, so a verifier would
-      // outlive the sign out that was supposed to clear it.
       await slowStore.removeAll();
       expect(await slowStorage.getItem(slotKey('flow-one')), isNull);
       expect(await slowStorage.getItem(slotKey('flow-two')), isNull);

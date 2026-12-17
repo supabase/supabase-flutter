@@ -38,28 +38,22 @@ void main() {
   testWidgets('invokes the example functions through the repository', (
     tester,
   ) async {
-    // POST with a JSON body: the function greets and echoes how it was called.
     final posted = await repository.greet(name: 'Ada', excited: true);
     expect(posted.message, 'Hello, Ada!!!');
     expect(posted.method, 'POST');
     expect(posted.source, 'flutter-app');
 
-    // GET with a query parameter reaches the same function a different way.
     final fetched = await repository.greetViaQuery('Grace');
     expect(fetched.message, 'Hello, Grace.');
     expect(fetched.method, 'GET');
 
-    // A plain-text response comes back as a String.
     final shouted = await repository.shout('edge functions');
     expect(shouted, 'EDGE FUNCTIONS');
 
-    // A JSON response decodes into the model.
     final count = await repository.countWords('one two three');
     expect(count.words, 3);
     expect(count.characters, 13);
 
-    // An empty input makes the function respond with a 400, which surfaces as a
-    // FunctionsException carrying the JSON error body.
     await expectLater(
       repository.countWords(''),
       throwsA(
@@ -78,7 +72,6 @@ void main() {
     await tester.pumpWidget(const EdgeFunctionsExampleApp());
     await tester.pumpAndSettle();
 
-    // Tapping "Greet (POST)" invokes the function and shows its message.
     await tester.tap(find.widgetWithText(FilledButton, 'Greet (POST)'));
     await _pumpUntil(tester, find.textContaining('Hello, Ada'));
     expect(find.textContaining('via POST'), findsOneWidget);

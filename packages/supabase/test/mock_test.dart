@@ -1,4 +1,3 @@
-// The typed table access API under test is annotated @experimental.
 // ignore_for_file: experimental_member_use
 
 import 'dart:async';
@@ -64,7 +63,6 @@ void main() {
           expect(headers.value('customfield'), 'customvalue');
         }
 
-        // Check that rest api contains the correct filter in the URL
         if (expectedFilter != null) {
           expect(url, contains(expectedFilter));
         }
@@ -130,7 +128,6 @@ void main() {
           ..write(jsonString);
         await request.response.close();
       } else if (url.contains('rest')) {
-        // Just return an empty string as dummy data if any other rest request
         request.response
           ..statusCode = HttpStatus.ok
           ..headers.contentType = ContentType.json
@@ -145,9 +142,7 @@ void main() {
         void send(String frame) {
           try {
             webSocket!.add(frame);
-          } on StateError {
-            // The test ended and closed the socket.
-          }
+          } on StateError catch (_) {}
         }
 
         listener = webSocket!.listen((message) {
@@ -220,8 +215,6 @@ void main() {
               ]),
             );
 
-            // Changes that arrive while stream() fetches its rows are merged
-            // into the first snapshot, so wait for the fetch.
             for (
               var i = 0;
               i < 100 && restRequests == restRequestsBeforeJoin;
@@ -245,7 +238,6 @@ void main() {
             );
             send(insertString);
 
-            // Send an update event for id = 2
             await Future.delayed(Duration(milliseconds: 10));
             final updateString = postgresChangesFrame(
               topic,
@@ -264,7 +256,6 @@ void main() {
             );
             send(updateString);
 
-            // Send delete event for id=2
             await Future.delayed(Duration(milliseconds: 10));
             final deleteString = postgresChangesFrame(
               topic,
@@ -303,7 +294,6 @@ void main() {
             );
             send(updateId4);
 
-            // Send delete event for id=5
             /// Should be ignored by the SDK
             await Future.delayed(Duration(milliseconds: 10));
             final ignoredDeleteString = postgresChangesFrame(
@@ -352,12 +342,9 @@ void main() {
     await supabase.dispose();
     await customHeadersClient.dispose();
 
-    // Manually disconnect the socket channel to avoid automatic retrying to
-    // reconnect. This caused failing in later executed tests.
     await supabase.removeAllChannels();
     await customHeadersClient.removeAllChannels();
 
-    // Wait for the realtime updates to come through
     await Future.delayed(Duration(milliseconds: 100));
 
     listeners.clear();
@@ -417,9 +404,6 @@ void main() {
         final stream = supabase.from('todos').stream(primaryKey: ['id']);
         stream.listen(expectAsync1((event) {}, count: 5));
         stream.listen(expectAsync1((event) {}, count: 5));
-
-        // All realtime events are done emitting, so should receive the current
-        // data
       });
 
       test("Create two stream to same table", () async {
@@ -438,8 +422,6 @@ void main() {
 
           await Future.delayed(Duration(seconds: 3));
 
-          // All realtime events are done emitting, so should receive the
-          // current data
           stream.listen(expectAsync1((event) {}, count: 1));
         },
       );
@@ -522,8 +504,6 @@ void main() {
 
         await Future.delayed(Duration(seconds: 3));
 
-        // All realtime events are done emitting, so should receive the current
-        // data
         stream.listen(expectAsync1((event) {}, count: 1));
       });
 
@@ -813,7 +793,6 @@ void main() {
           0,
         );
 
-        // Setup server to return error for rest requests
         errorServer.listen((request) {
           if (request.uri.path.contains('/rest/')) {
             request.response
@@ -890,10 +869,8 @@ void main() {
           ),
         );
 
-        // First dispose should succeed
         await client.dispose();
 
-        // Operations after dispose should not throw
         expect(() => client.from('test'), returnsNormally);
       });
     });

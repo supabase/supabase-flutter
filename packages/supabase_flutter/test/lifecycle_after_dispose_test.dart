@@ -36,8 +36,6 @@ void main() {
           binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
           await pumpEventQueue();
 
-          // Direct call, in case something outside the lifecycle observer holds
-          // on to the auth client.
           auth.startAutoRefresh();
           await pumpEventQueue();
         },

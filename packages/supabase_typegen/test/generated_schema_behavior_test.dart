@@ -1,4 +1,3 @@
-// The typed table access API under test is annotated @experimental.
 // ignore_for_file: experimental_member_use
 
 import 'dart:typed_data';
@@ -352,7 +351,7 @@ void main() {
             BooksInsert(
               title: 'A typed row',
               authorId: 7,
-              createdAt: DateTime(2026, 7, 23, 10), // local wall time
+              createdAt: DateTime(2026, 7, 23, 10),
               publishedOn: PostgresDate(2026, 7, 23),
             ),
           );
@@ -381,7 +380,6 @@ void main() {
     expect(request.queryParameters['created_at'], 'lt.infinity');
   });
 
-  // Postgres sends a `NaN` or `Infinity` float or numeric as a JSON string
   test('non-finite floats and numerics read as doubles', () {
     final row = BooksRow({'rating': 'Infinity', 'price': 'NaN'});
     expect(row.rating, double.infinity);

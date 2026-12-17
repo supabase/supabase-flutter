@@ -53,8 +53,6 @@ class PostgrestClient {
          'Pass either an Authorization header or accessToken, not both: the '
          'header would win over the resolved token on every request.',
        ),
-       // The transport belongs to the caller, so the client never closes it,
-       // the same way it leaves a caller-provided JSON codec alone.
        // ignore: dispose-class-fields
        httpClient = accessToken == null
            ? httpClient
