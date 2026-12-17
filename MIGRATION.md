@@ -658,6 +658,13 @@ explicitly:
 
 ### Packages and setup
 
+#### v3 needs Dart 3.9 and Flutter 3.35
+
+Every v3 package needs Dart 3.9 or newer, and `supabase_flutter` also needs Flutter 3.35 or newer.
+On an older SDK, `flutter pub get` fails to resolve v3, so upgrade Flutter, or Dart without
+Flutter, before you bump the Supabase dependencies. The latest v2 releases already have the same
+requirement, so this only affects an app that is still on an early v2 release.
+
 #### The client packages are renamed
 
 Four packages are renamed. The old ones are discontinued on pub.dev when v3 ships.
