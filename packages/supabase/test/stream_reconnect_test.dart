@@ -369,6 +369,7 @@ void main() {
       reason:
           'Unauthorized: You do not have permissions to read from this '
           'Channel topic: public:todos:0',
+      retryable: false,
     );
     final stream = listenToTodos(private: true);
     await waitFor(() => stream.snapshots.isNotEmpty);
