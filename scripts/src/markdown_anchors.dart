@@ -13,9 +13,14 @@ Set<String> headingAnchors(String markdown) {
         .toLowerCase()
         .replaceAll(RegExp(r'[^\p{L}\p{N}\s_-]', unicode: true), '')
         .replaceAll(' ', '-');
-    final count = counts[slug] ?? 0;
-    counts[slug] = count + 1;
-    anchors.add(count == 0 ? slug : '$slug-$count');
+    var count = counts[slug] ?? 0;
+    var anchor = slug;
+    while (anchors.contains(anchor)) {
+      count++;
+      anchor = '$slug-$count';
+    }
+    counts[slug] = count;
+    anchors.add(anchor);
   }
 
   String? previous;
@@ -44,8 +49,9 @@ Iterable<String> inPageLinks(String markdown) => _proseLines(markdown)
     .expand((line) => RegExp(r'\]\(#([^)\s]+)\)').allMatches(line))
     .map((match) => match[1]!);
 
-/// The lines of [markdown] outside fenced code blocks. A fence closes only on
-/// a line of the same character, at least as long as the opening one.
+/// The lines of [markdown] outside fenced code blocks, with an empty line in
+/// place of each block. A fence closes only on a line of the same character,
+/// at least as long as the opening one.
 Iterable<String> _proseLines(String markdown) sync* {
   final fence = RegExp(r'^ {0,3}(`{3,}|~{3,})');
   String? opening;
@@ -55,6 +61,7 @@ Iterable<String> _proseLines(String markdown) sync* {
     if (open == null) {
       if (marker != null) {
         opening = marker;
+        yield '';
         continue;
       }
       yield line;

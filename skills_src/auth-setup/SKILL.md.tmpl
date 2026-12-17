@@ -92,7 +92,8 @@ app's own links carry a `code`, `error`, `message` or `access_token`
 parameter, pass a `detectSessionInUriPredicate` that matches only the
 callback, or they are treated as auth redirects. It receives the deep link on
 mobile and desktop, where `uri.host == 'login-callback'` matches, and the page
-URL on web, where it matches the path of the web callback URL.
+URL on web. There, pass a web callback URL with its own path as `redirectTo`
+instead of `null`, add it to the allow list, and match that path.
 
 Windows and Linux need the scheme registered with the system, as described in
 the [`app_links` documentation](https://pub.dev/packages/app_links). Web needs
@@ -191,11 +192,11 @@ instead, since only signing in again can revoke the other sessions.
 
 ## When the app does not open, or opens without a session
 
-| Symptom                                              | Cause and fix                                                                                                     |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| The browser lands on the Site URL                    | The redirect URL is missing from the allow list, or differs from `redirectTo` in scheme, host or path.            |
-| The browser shows the link but the app does not open | The scheme is not registered on that platform, or the intent filter is outside `.MainActivity`.                   |
-| The app opens but no `AuthSignedIn` arrives          | Flutter deep linking is still enabled and consumed the link, or the listener was attached after the link came in. |
-| The exchange fails with a missing code verifier      | The flow was started on another device or browser, more than an hour ago, or before a sign out. Start it again.   |
-| The exchange fails on a link with an `access_token`  | The link comes from the implicit flow, an invite or the admin API. Turn on `acceptImplicitTokens` to accept it.   |
-| A link from an email works once, then fails          | Email links are single use and expire. Request a new one.                                                         |
+| Symptom                                              | Cause and fix                                                                                                                                                                            |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The browser lands on the Site URL                    | The redirect URL is missing from the allow list, or differs from `redirectTo` in scheme, host or path.                                                                                   |
+| The browser shows the link but the app does not open | The scheme is not registered on that platform, or the intent filter is outside `.MainActivity`.                                                                                          |
+| The app opens but no `AuthSignedIn` arrives          | Flutter deep linking is still enabled and consumed the link, or the listener was attached after the link came in.                                                                        |
+| The exchange fails with a missing code verifier      | The flow was started on another device or browser, more than an hour ago, or before a sign out. Start it again.                                                                          |
+| The exchange fails on a link with an `access_token`  | The link comes from the implicit flow, an invite or the admin API. Ask the app owner before turning on `acceptImplicitTokens`: it lets a crafted link sign the app into another account. |
+| A link from an email works once, then fails          | Email links are single use and expire. Request a new one.                                                                                                                                |
