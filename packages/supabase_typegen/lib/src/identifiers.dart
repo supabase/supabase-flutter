@@ -1,6 +1,19 @@
-/// Reserved words, which no identifier can use, `await` and `yield`, which
-/// code in an async or generator function cannot use, and `dynamic`, which a
-/// member would shadow in the `Map<String, dynamic>` of the generated code.
+/// The names a generated member cannot use as they are.
+///
+/// Dart has three kinds of
+/// [keywords](https://dart.dev/language/keywords):
+///
+/// - Reserved words, such as `class`, which no identifier can use. All of
+///   them are here.
+/// - Built-in identifiers, such as `get` and `required`, which cannot name a
+///   type or an import prefix but can name a member or a parameter.
+/// - Contextual keywords, such as `type` and `on`, which are keywords only in
+///   certain places.
+///
+/// Of the other two kinds, only these are here: `await` and `yield`, which
+/// code in an async or generator function cannot use as a name, and
+/// `dynamic`, which a member would shadow in the `Map<String, dynamic>` of the
+/// generated code.
 const _reservedWords = {
   'assert',
   'await',
@@ -98,10 +111,11 @@ String camelCase(String name) {
 
 /// Converts [name] to a valid Dart member identifier in camelCase.
 ///
-/// Reserved words, `await`, `yield`, `dynamic`, and members that would
-/// collide with `Object` get a `$` suffix, for example `class` becomes
-/// `class$`. Other contextual keywords and built-in identifiers, such as
-/// `type`, are kept as they are.
+/// [Reserved words](https://dart.dev/language/keywords#reserved-words),
+/// `await`, `yield`, `dynamic`, and members that would collide with `Object`
+/// get a `$` suffix, for example `class` becomes `class$`. Built-in
+/// identifiers and the other contextual keywords, such as `get` and `type`,
+/// can name a member, so they are kept as they are.
 String memberIdentifier(String name) {
   final identifier = camelCase(name);
   if (_reservedWords.contains(identifier) ||
