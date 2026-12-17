@@ -1,30 +1,30 @@
 # Spec tests
 
-What the spec tests of this repository need: `specTest`, and the generator and the reader that
-the spec test sync runs. This package is in the workspace and is never published.
-
 A capability spec in [supabase/sdk](https://github.com/supabase/sdk) can end with a `## Tests`
-section: scenarios that every Supabase SDK tests. A spec test is the test of one of these
-scenarios. It holds the id of its scenario, so the same string finds the test in every SDK.
+section. This contains scenarios that every Supabase SDK tests.
 
-One tool does the work: the npm package `@supabase/sdk-spec-test-sync` from supabase/sdk. Every
-SDK runs the same one. It reads the specs it is told to read, decides which tests are missing,
-and creates and edits the test files. It knows no language, so this package tells it what a
-Dart test looks like:
+The `spec_test` package is the package controlling these tests in the Supabase Flutter SDK.
+It is never published, and only used locally.
 
-| File                                                           | What it is                                             |
-| -------------------------------------------------------------- | ------------------------------------------------------ |
-| [`lib/spec_test.dart`](lib/spec_test.dart)                     | `specTest` and `SpecSkip`, which the test files import |
-| [`spec_tests.yaml`](spec_tests.yaml)                           | The config of the tool                                 |
-| [`lib/src/generator.dart`](lib/src/generator.dart)             | The generator: what a test file and a stub look like   |
-| [`bin/generate_spec_tests.dart`](bin/generate_spec_tests.dart) | The generator as the program the tool runs             |
-| [`lib/src/reader.dart`](lib/src/reader.dart)                   | The reader: which spec tests a file holds, their state |
-| [`bin/read_spec_tests.dart`](bin/read_spec_tests.dart)         | The reader as the program the tool runs                |
+The npm package `@supabase/sdk-spec-test-sync` from `supabase/sdk` is an orchestrator tool
+responsible for reading spec files and determine the state of the tests. Reading and writing
+the Dart files themselves are delegated to this package.
 
-This repository holds no JavaScript for it. The tool comes from npm with `npx`, and runs the
-two Dart programs.
+Each spec test is a test of one scenario. It holds the id of its scenario, so the same test 
+can be identified in every SDK.
 
-> **Prototype.** The tool is a dev version on npm, `0.0.x`, and the specs with tests are on the
+The following components are used:
+
+| File                                                           | What it is                                                                                        |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| [`lib/spec_test.dart`](lib/spec_test.dart)                     | `specTest` and `SpecSkip` helper methods used by the test files                                   |
+| [`spec_tests.yaml`](spec_tests.yaml)                           | The config of the orchestrator                                                                    |
+| [`lib/src/generator.dart`](lib/src/generator.dart)             | The generator: generate test files and stubs                                                      |
+| [`bin/generate_spec_tests.dart`](bin/generate_spec_tests.dart) | The generator as a Dart program the orchestrator runs                                             |
+| [`lib/src/reader.dart`](lib/src/reader.dart)                   | The reader: convert existing test files into metadata that `@supabase/sdk-spec-test-sync` can use |
+| [`bin/read_spec_tests.dart`](bin/read_spec_tests.dart)         | The reader as the program the orchestrator runs                                                   |
+
+> **Prototype.** The orchestrator is a dev version on npm, `0.0.x`, and the specs with tests are on the
 > branch `feature/test-generator` of supabase/sdk until supabase/sdk#422 is merged. Then the
 > specs are on `main`, and the first release of the tool is `0.1.0`.
 
@@ -36,10 +36,6 @@ Needs git, Node 22.12 or later, and the Flutter SDK.
 flutter pub get
 ```
 
-The tool starts the two programs with `dart run`. So `dart` on your `PATH` has to be the one
-of your Flutter SDK, the one that resolved the workspace. With another Dart SDK, `dart run`
-resolves again and fails: a Dart SDK on its own cannot resolve the Flutter packages.
-
 ## Commands
 
 From the root of this repository:
@@ -47,23 +43,24 @@ From the root of this repository:
 ```bash
 # sync: bring the test files in line with the specs
 npx @supabase/sdk-spec-test-sync@0.0.2 sync \
-  --specs feature/test-generator --config packages/spec_test/spec_tests.yaml
+  --specs <sdk_repo_branch_or_commit> --config <path_from_root_to_spec_tests.yaml>
 # check: compare them with the specs, write nothing
 npx @supabase/sdk-spec-test-sync@0.0.2 check \
-  --specs feature/test-generator --config packages/spec_test/spec_tests.yaml
-# the tests of this package
-(cd packages/spec_test && dart test)
+  --specs <sdk_repo_branch_or_commit> --config <path_from_root_to_spec_tests.yaml>
 ```
 
-Name the version. It is the `spec-tests-version` in
-[`sync-compliance.yml`](../../.github/workflows/sync-compliance.yml), which CI runs. `check`
-also takes `--json`.
+Use the version defined in `spec-tests-version` in
+[`sync-compliance.yml`](../../.github/workflows/sync-compliance.yml), which is the version CI
+runs.
+
+`check` also takes an `--json` argument, which will output the result as a json object.
 
 For each capability that `sdk-compliance.yaml` lists as `implemented` or
-`partially_implemented`, whose spec has scenarios, and whose area is in `spec_tests.yaml`:
+`partially_implemented`, whose spec has scenarios, and whose area is in `spec_tests.yaml`,
+the following will happen:
 
-- **No test file yet:** the sync writes the file, with one stub for each scenario.
-- **A test file:** it changes only the lines it owns.
+- **No test file yet:** the sync writes the file, with one stub test for each scenario.
+- **A test file exists:** it changes only the lines it owns.
   - It adds a stub for each scenario the file does not have, above the line
     `// spec-tests-insert: new stubs go above this line`.
   - It moves the link of a test when the text of its scenario changed under the same id, and
@@ -72,7 +69,7 @@ For each capability that `sdk-compliance.yaml` lists as `implemented` or
   - It replaces the link of a test whose scenario was retired with a line that starts with
     `// spec-test-retired:`. Delete each such test.
 
-The tool holds no specs: `--specs` tells each run which to read.
+The orchestrator has no specs of its own: the `--specs` argument tells each run which to read.
 
 | `--specs`                                             | What a run reads                                |
 | ----------------------------------------------------- | ----------------------------------------------- |
@@ -89,8 +86,8 @@ The check fails on what is broken in the files: an id the spec does not know, an
 test without its link, a link without its test, a pending test without an issue. A file that
 is only behind the spec is reported and does not fail it.
 
-To try a change to the tool before it is on npm, build it in a checkout of supabase/sdk and run
-that build in place of `npx @supabase/sdk-spec-test-sync@<version>`:
+To try a change to the orchestrator before it is on npm, build it in a checkout of
+`supabase/sdk` and run that build in place of `npx @supabase/sdk-spec-test-sync@<version>`:
 
 ```bash
 node ../sdk/packages/spec-test-sync/dist/cli.js check \
@@ -100,12 +97,14 @@ node ../sdk/packages/spec-test-sync/dist/cli.js check \
 ## The test file
 
 One file for each capability, in the `test/spec/` folder of the package of its area.
-`auth.session.sign_out` is `packages/supabase_auth/test/spec/session/sign_out_test.dart`.
 
-```dart skip
+Example: `auth.session.sign_out` is `packages/supabase_auth/test/spec/session/sign_out_test.dart`.
+
+```dart
 // https://github.com/supabase/sdk/blob/<commit>/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L388
 specTest(
   'auth.session.sign_out.local_no_session',
+  mock: true,
   skip: SpecSkip.notImplemented,
   () async {
     specTestNotImplemented();
@@ -122,7 +121,7 @@ specTest(
 | The body           | Yours. So are the imports, the helpers, the groups and the order of the tests |
 | The insertion line | The sync's. New stubs go above it. Keep it as the last line of `main()`       |
 
-The file repeats nothing from the spec. To read the scenario, follow the link.
+The file should not repeat from the spec. To read the scenario, follow the link.
 
 ## Writing a body
 
@@ -144,7 +143,7 @@ A spec test is in one of four states. Its `skip` argument says which:
 
 - `SpecSkip` is a sealed class, and `skip` takes one value. So a test is in exactly one state.
 - Each `skip` skips the test. A skipped test is never a failure.
-- A stub fails when it runs. So a stub that loses its `skip` and gets no body is red.
+- A stub fails when it runs. So a stub that loses its `skip` and keeps the original body is red.
 - Write the reason and the issue as a string at the call. When a reason is too long for one
   line, split it into strings next to each other. The reader joins them.
 - A pending test means the SDK does not meet the spec. Set the capability to
@@ -167,9 +166,10 @@ stack. A scenario never gains or loses the tag under its id.
 
 ## A new area
 
-Only the areas in `output` of `spec_tests.yaml` get spec tests. For a new one:
+`output` in `spec_tests.yaml` lists every capability area with the folder of its test files.
+Only the areas that are not commented out get spec tests. For a new one:
 
-1. Add its folder to `output`, such as `storage: ../supabase_storage/test/spec`.
+1. Uncomment its line in `output`, such as `storage: ../supabase_storage/test/spec`.
 2. Add `spec_test` to the `dev_dependencies` of that package, as a path dependency:
    `path: ../spec_test`. With a version in its place, pana and pub.dev fail to resolve the
    package when they score it, and it loses points.
