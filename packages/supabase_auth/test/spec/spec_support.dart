@@ -471,15 +471,13 @@ Future<void> refreshTwiceOnSecondClient(SpecDevice device) async {
 /// "The server's error": an error with the status of the answer and, when the
 /// answer has one, its error code.
 Matcher serverError(int statusCode, [String? errorCode]) => isA<AuthException>()
-    .having(
-      (error) => switch (error) {
-        SupabaseApiException(:final statusCode) => statusCode,
-        _ => null,
-      },
-      'statusCode',
-      statusCode,
-    )
+    .having(_statusOf, 'statusCode', statusCode)
     .having((error) => error.errorCode, 'errorCode', errorCode);
+
+int? _statusOf(Object error) => switch (error) {
+  SupabaseApiException(statusCode: final status) => status,
+  _ => null,
+};
 
 /// Stands for the status of an answer in a step that fails with a network
 /// failure, where the server gives no answer.
