@@ -55,7 +55,7 @@ void main() {
   });
 
   test('a stub holds the link, the id and a body that fails', () {
-    final stubs = _file()['stubs']! as Map<String, String>;
+    final stubs = _file()['stubs']! as Map<String, Object?>;
 
     expect(stubs.keys, [
       'auth.session.sign_out.local_no_session',
@@ -88,7 +88,7 @@ void main() {
   test('a new file holds every stub, and the marker below the last one', () {
     final file = _file();
     final text = file['text']! as String;
-    final stubs = file['stubs']! as Map<String, String>;
+    final stubs = file['stubs']! as Map<String, Object?>;
 
     expect(
       text,
@@ -124,7 +124,7 @@ void main() {
   });
 
   test('a stub that is added to a file reads back as not implemented', () {
-    final stubs = _file()['stubs']! as Map<String, String>;
+    final stubs = _file()['stubs']! as Map<String, Object?>;
     final added = stubs['auth.session.sign_out.local_500']!;
     final text = 'void main() {\n$added\n  // $_marker\n}\n';
 
@@ -148,7 +148,7 @@ void main() {
   });
 
   group('a request that the contract does not allow is refused:', () {
-    Map<String, Object?> withCapability(Object? capability) => {
+    Map<String, Object?> withCapability(Map<String, Object?> capability) => {
       'insertMarker': _marker,
       'capabilities': [capability],
     };
