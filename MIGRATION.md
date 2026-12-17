@@ -1188,9 +1188,26 @@ await supabase
     .where(Books.id.eq(1));
 ```
 
-A call that passes a variable which can be `null` still compiles after regenerating, but now
-writes `NULL` where it used to keep the stored value, also on an upsert. Check such calls, and
-leave the argument out where the stored value should stay.
+A call that passes a variable which can be `null`, such as a `String?`, behaves in one of two
+ways after regenerating, also on an upsert:
+
+- For a `NOT NULL` column the parameter is not nullable, so the call no longer compiles.
+- For a nullable column the call still compiles, but now writes `NULL` where it used to keep the
+  stored value. Check every such call.
+
+In both cases, leave the argument out where the stored value should stay. When that depends on
+the variable, set the column with `copyWith()` behind a null check:
+
+```dart file
+import 'package:my_app/supabase_schema.g.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+Future<void> updateBook(SupabaseClient supabase, int id, String? title) async {
+  var update = BooksUpdate(inPrint: false);
+  if (title != null) update = update.copyWith(title: title);
+  await supabase.table(Books.table).update(update).where(Books.id.eq(id));
+}
+```
 
 #### Transforms that sent a different request now throw or narrow
 
