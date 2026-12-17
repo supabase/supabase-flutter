@@ -11,10 +11,10 @@ jobs:
       contents: write
       pull-requests: write
     # A commit of the branch `feature/test-generator`, which has the sync of the
-    # spec tests. The branch is behind capability-matrix v3.0.0, which this
-    # workflow has on `main`. Pin the release of supabase/sdk that has
-    # supabase/sdk#422 once there is one, as validate-capabilities.yml does.
-    uses: supabase/sdk/.github/workflows/sync-sdk-compliance.yml@21be7f348b85c9609a48625ebc1c04070c6d932b # feature/test-generator
+    # spec tests on top of capability-matrix v3.0.0. Pin the release of
+    # supabase/sdk that has supabase/sdk#422 once there is one, as
+    # validate-capabilities.yml does.
+    uses: supabase/sdk/.github/workflows/sync-sdk-compliance.yml@69d2d1724cdcee3afdc003255d2e3ca3ae7417c8 # feature/test-generator
     with:
       # The sync of the spec tests, see packages/spec_test/README.md: its config,
       # and the version of @supabase/sdk-spec-test-sync on npm that runs it. The
