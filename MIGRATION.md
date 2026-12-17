@@ -1165,52 +1165,6 @@ await supabase.table(Books.table).insertAll([
 `insert()` and `upsert()` on `from()` keep `defaultToNull`. `PostgrestTableRequest` has no
 `defaultToNull` either: an executor sends a list payload with `Prefer: missing=default`.
 
-#### Passing `null` to a generated `Insert` or `Update` type writes SQL `NULL`
-
-A parameter of a generated `Insert` or `Update` type that is passed `null` now writes SQL `NULL`.
-It used to leave the column out, and the `set…ToNull()` methods, which are removed, wrote `NULL`.
-Leaving the argument out still leaves the column out. `copyWith()` and the generated function calls
-with arguments that have a default follow the same rule.
-
-```dart skip
-// Before
-await supabase
-    .table(Books.table)
-    .update(BooksUpdate(inPrint: false).setPriceToNull())
-    .where(Books.id.eq(1));
-```
-
-```dart
-// After
-await supabase
-    .table(Books.table)
-    .update(BooksUpdate(inPrint: false, price: null))
-    .where(Books.id.eq(1));
-```
-
-A call that passes a variable which can be `null`, such as a `String?`, behaves in one of two
-ways after regenerating, also on an upsert:
-
-- For a `NOT NULL` column the parameter is not nullable, so the call no longer compiles.
-- For a nullable column the call still compiles, but now writes `NULL` where it used to keep the
-  stored value. Check every such call.
-
-Leave the argument out where the stored value or the database default should stay. A required
-parameter of an `Insert` type, such as a `NOT NULL` column without a default, takes a value that
-is not `null`. When leaving the argument out depends on the variable, set the column with
-`copyWith()` behind a null check:
-
-```dart file
-import 'package:my_app/supabase_schema.g.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-
-Future<void> updateBook(SupabaseClient supabase, int id, String? title) async {
-  var update = BooksUpdate(inPrint: false);
-  if (title != null) update = update.copyWith(title: title);
-  await supabase.table(Books.table).update(update).where(Books.id.eq(id));
-}
-```
-
 #### Transforms that sent a different request now throw or narrow
 
 These used to compile and send something other than what was asked for:
