@@ -1,3 +1,12 @@
+## 3.0.0-dev.15
+
+> Note: This release has breaking changes.
+
+ - **REFACTOR**: remove code comments ([#2386](https://github.com/supabase/supabase-flutter/issues/2386)). ([53dcfa63](https://github.com/supabase/supabase-flutter/commit/53dcfa63a403e7a53a89ba8406696586ecf21281))
+ - **FIX**: read and write BC timestamps ([#2375](https://github.com/supabase/supabase-flutter/issues/2375)). ([fe261df1](https://github.com/supabase/supabase-flutter/commit/fe261df19fa29132be2fb07c444ee612a7e4bdd3))
+ - **FEAT**(supabase): let a library add its own X-Client-Info parameters ([#2336](https://github.com/supabase/supabase-flutter/issues/2336)). ([7394f932](https://github.com/supabase/supabase-flutter/commit/7394f9325423c90fef608f8e0d3303f249192bee))
+ - **BREAKING** **FEAT**: align PostgREST and Storage automatic retry with the auto_retry specs ([#2379](https://github.com/supabase/supabase-flutter/issues/2379)). ([0d4ea14e](https://github.com/supabase/supabase-flutter/commit/0d4ea14eed98e256bee3e0b4ffff0b49c1d0038f))
+
 ## 3.0.0-dev.14
 
  - **FIX**: let a custom X-Client-Info in any casing replace the default ([#2337](https://github.com/supabase/supabase-flutter/issues/2337)). ([c1a5b413](https://github.com/supabase/supabase-flutter/commit/c1a5b413276cdd5684a3159776ff6aacf654b289))

@@ -1,3 +1,9 @@
+## 3.0.0-dev.20
+
+ - **REFACTOR**: remove code comments ([#2386](https://github.com/supabase/supabase-flutter/issues/2386)). ([53dcfa63](https://github.com/supabase/supabase-flutter/commit/53dcfa63a403e7a53a89ba8406696586ecf21281))
+ - **FIX**(realtime): end a subscription only on a join error marked not retryable ([#2378](https://github.com/supabase/supabase-flutter/issues/2378)). ([52d09867](https://github.com/supabase/supabase-flutter/commit/52d0986706c1a3663274312e25c7b084237dd856))
+ - **FEAT**(realtime): typed broadcasts with channel.broadcast(event) ([#2373](https://github.com/supabase/supabase-flutter/issues/2373)). ([ccec61c1](https://github.com/supabase/supabase-flutter/commit/ccec61c143b0a192731d02030b0e2676541d3f5f))
+
 ## 3.0.0-dev.19
 
  - **FIX**: let a custom X-Client-Info in any casing replace the default ([#2337](https://github.com/supabase/supabase-flutter/issues/2337)). ([c1a5b413](https://github.com/supabase/supabase-flutter/commit/c1a5b413276cdd5684a3159776ff6aacf654b289))
