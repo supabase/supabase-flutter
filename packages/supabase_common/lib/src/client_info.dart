@@ -123,6 +123,76 @@ String? _encodeParameterValue(String? value) {
 const _semicolon = 0x3B;
 const _percent = 0x25;
 
+final _parameterKey = RegExp(r'^[A-Za-z0-9_-]+$');
+
+const _reservedParameterKeys = {
+  'platform',
+  'platform-version',
+  'platform-architecture',
+  'runtime',
+  'runtime-version',
+  'framework',
+  'framework-version',
+  'features',
+};
+
+/// Appends [parameters], in their iteration order, to the `X-Client-Info`
+/// value [clientInfo], so a library built on the SDK can identify itself.
+///
+/// Values are trimmed and encoded as [buildClientInfoHeader] does, while
+/// [clientInfo] is kept as it is. Throws an [ArgumentError] for a key that
+/// holds anything but ASCII letters, digits, underscores or hyphens, a key
+/// the SDK reserves for its own parameters, a key [clientInfo] or another
+/// entry already has, compared case insensitively, or a value that is empty
+/// after trimming.
+String appendClientInfoParameters(
+  String clientInfo,
+  Map<String, String> parameters,
+) {
+  if (parameters.isEmpty) return clientInfo;
+  final keys = {
+    for (final segment in clientInfo.split(';').skip(1))
+      if (segment.indexOf('=') case final separator when separator != -1)
+        segment.substring(0, separator).trim().toLowerCase(),
+  };
+  final appended = [clientInfo];
+  for (final MapEntry(:key, :value) in parameters.entries) {
+    if (!_parameterKey.hasMatch(key)) {
+      throw ArgumentError.value(
+        key,
+        'clientInfoParameters',
+        'A key may only contain ASCII letters, digits, underscores and '
+            'hyphens',
+      );
+    }
+    final lowerCaseKey = key.toLowerCase();
+    if (_reservedParameterKeys.contains(lowerCaseKey)) {
+      throw ArgumentError.value(
+        key,
+        'clientInfoParameters',
+        'The key is reserved for a parameter of the SDK',
+      );
+    }
+    if (!keys.add(lowerCaseKey)) {
+      throw ArgumentError.value(
+        key,
+        'clientInfoParameters',
+        'The key is already in the X-Client-Info header',
+      );
+    }
+    final encoded = _encodeParameterValue(value);
+    if (encoded == null) {
+      throw ArgumentError.value(
+        value,
+        'clientInfoParameters',
+        'The value of $key must not be empty',
+      );
+    }
+    appended.add('$key=$encoded');
+  }
+  return appended.join('; ');
+}
+
 /// Returns a copy of [headers] whose `X-Client-Info` header also lists
 /// [features] in its `features` parameter.
 ///

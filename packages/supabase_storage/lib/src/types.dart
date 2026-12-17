@@ -661,8 +661,10 @@ class ListedFile {
   /// [ListFilesOptions.prefix].
   final String name;
 
-  /// The path of the file relative to the [ListFilesOptions.prefix]. Only set
-  /// when listing with [ListFilesOptions.withDelimiter].
+  /// The last path segment of [name], for example `image.png` for
+  /// `folder/image.png`. Only set on some listings with
+  /// [ListFilesOptions.withDelimiter], and never with
+  /// [ListFilesOptions.exactMatch].
   final String? key;
 
   /// The unique identifier of the file.
@@ -722,8 +724,8 @@ class ListedFolder {
   /// The path of the folder within the bucket, ending in `/`.
   final String name;
 
-  /// The path of the folder relative to the [ListFilesOptions.prefix], when the
-  /// server reports it.
+  /// The last path segment of [name], for example `sub` for `folder/sub/`,
+  /// when the server reports it.
   final String? key;
 }
 
@@ -894,8 +896,8 @@ class StorageException extends SupabaseException {
 /// Thrown when a request never received a response from storage, because the
 /// connection failed or the request timed out.
 ///
-/// An upload with retries enabled throws this only once every attempt has
-/// failed. A request aborted through its abort signal is not wrapped and
+/// A read that is retried throws this only once every attempt has failed. A
+/// request aborted through its abort signal is not wrapped and
 /// surfaces as a `RequestAbortedException`.
 class StorageTransportException extends StorageException
     with SupabaseTransportException {
@@ -1156,12 +1158,10 @@ class ByteRange {
 /// Once every byte is sent, the last report has [sentBytes] equal to
 /// [totalBytes], and an empty body gets one report of `0`. An upload that
 /// fails, is aborted, or is answered before its whole body is sent stops
-/// reporting where it is. A retried upload sends its body again, so it
-/// reports `0` before it starts over. Every byte being sent does not mean the
-/// upload succeeded; only the result of the upload says that.
+/// reporting where it is. Every byte being sent does not mean the upload
+/// succeeded; only the result of the upload says that.
 ///
-/// An exception the callback throws fails the upload with that exception,
-/// and the upload is not retried.
+/// An exception the callback throws fails the upload with that exception.
 ///
 /// On the web the browser takes the whole body before it sends any of it, so
 /// the count reaches the total right away.
@@ -1180,6 +1180,9 @@ typedef UploadProgressCallback = void Function(int sentBytes, int? totalBytes);
 /// response, or after the body ends or fails. [receivedBytes] never
 /// decreases, the last report has the whole body, and an empty body gets one
 /// report of `0`.
+///
+/// A download is not retried once a report was made, so a failure while the
+/// body arrives fails the download.
 ///
 /// An exception the callback throws fails the download with that exception.
 typedef DownloadProgressCallback =

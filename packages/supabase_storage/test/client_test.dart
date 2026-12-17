@@ -22,11 +22,6 @@ final newBucketName = '${_bucketNamespace}bucket-$timestamp';
 
 final uploadPath = 'testpath/file-${DateTime.now().toIso8601String()}.jpg';
 
-// These tests run against the buckets and objects seeded by supabase/seed.sql
-// and create additional buckets as they go, so they are order-dependent: later
-// tests reuse the buckets earlier ones created. The buckets they create are
-// removed before and after the suite, so a run can be repeated against the same
-// stack.
 void main() {
   late SupabaseStorageClient storage;
 
@@ -41,14 +36,11 @@ void main() {
     return name;
   }
 
-  // Buckets an interrupted run left behind would make creating them again fail
-  // and would show up in the bucket listing, so they are removed up front.
   setUpAll(_removeTemporaryBuckets);
 
   tearDownAll(_removeTemporaryBuckets);
 
   setUp(() async {
-    // init SupabaseClient with test url & test key
     storage = SupabaseStorageClient(localStackStorageUrl, {
       'Authorization': 'Bearer $localStackServiceRoleKey',
     });
@@ -893,7 +885,6 @@ void main() {
           customHttpClient.requests[0].headers['x-header'],
           'value1',
         );
-        // fileApi2 should not have the header set on fileApi1
         expect(
           customHttpClient.requests[1].headers['x-header'],
           isNull,
@@ -1030,12 +1021,6 @@ void main() {
   });
 
   group('object keys with reserved URL characters', () {
-    // The SDK percent-encodes each object key segment (see _getFinalPath).
-    // These tests confirm the round-trip against a real server: the storage
-    // server percent-decodes the path back to the literal key, so upload and
-    // download address the same object. Without encoding a `?` or `#` in the
-    // key would be parsed as the start of the query string or fragment and the
-    // SDK would silently address the wrong object.
     late String bucket;
 
     setUp(() async {
@@ -1044,8 +1029,6 @@ void main() {
       );
     });
 
-    // Valid storage keys that contain characters which are reserved in a URL
-    // and therefore must be percent-encoded to address the correct object.
     final keys = [
       'folder/report?v=2 final.pdf',
       'folder/a+b,c@d=e.txt',
@@ -1078,9 +1061,6 @@ void main() {
       });
     }
 
-    // `#` and `%` are rejected by the storage server's key validation
-    // regardless of encoding, so the SDK surfaces a StorageException rather
-    // than silently addressing the wrong object.
     for (final invalidKey in ['folder/a#b.txt', 'folder/100%done.txt']) {
       test('rejects "$invalidKey" with an InvalidKey error', () async {
         await expectLater(
@@ -1097,9 +1077,6 @@ void main() {
     }
   });
 
-  // Object versioning arrived in storage-api v1.76.0 and lifecycle policies
-  // are behind its STORAGE_LIFECYCLE_ENABLED flag, so these tests find out
-  // what the stack supports and skip themselves when it falls short.
   group('object versioning', () {
     final bucketName = '${_bucketNamespace}versioned-$timestamp';
     const path = 'versioned/file.txt';
@@ -1458,9 +1435,6 @@ Future<void> _removeTemporaryBuckets() async {
       await storage.emptyBucket(bucket.name);
       await storage.deleteBucket(bucket.name);
     } on StorageApiException catch (error) {
-      // A test of this suite may have removed it itself. Anything else, like a
-      // bucket that stays behind because it could not be emptied, has to
-      // surface instead of leaving the next run to fail on it.
       if (error.statusCode != 404) {
         rethrow;
       }

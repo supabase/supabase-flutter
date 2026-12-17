@@ -1,4 +1,3 @@
-// The Postgres value types of supabase_common are experimental with this API.
 // ignore_for_file: experimental_member_use
 
 /// PostgREST client for Dart. Provides an ORM interface to PostgREST.
@@ -31,7 +30,6 @@ export 'package:supabase_common/supabase_common.dart'
         SupabaseApiException,
         SupabaseException,
         SupabaseTransportException,
-        SupabaseRetryOptions,
         postgresBytea,
         postgresTimestamp,
         postgresVector;
@@ -46,6 +44,7 @@ export 'src/postgrest_typed_builder.dart'
         checkPostgrestHeadArguments,
         checkPostgrestRange,
         postgrestArgumentsFitQuery,
+        postgrestJsonToDouble,
         renderPostgrestIntegerVector,
         renderPostgrestQueryValue;
 export 'src/types.dart';

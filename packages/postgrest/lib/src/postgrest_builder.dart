@@ -12,6 +12,7 @@ import 'package:postgrest/src/postgrest_typed_builder.dart'
         checkPostgrestHeadArguments,
         checkPostgrestRange,
         postgrestArgumentsFitQuery,
+        postgrestJsonToDouble,
         renderPostgrestQueryValue;
 import 'package:meta/meta.dart';
 import 'package:postgrest/postgrest.dart';
@@ -44,7 +45,7 @@ class _RequestConfig {
     this.maybeSingle = false,
     this.stripNulls = false,
     this.functionCall = false,
-    required this.retry,
+    required this.autoRetry,
     this.requestTimeout,
     this.abortSignal,
   });
@@ -63,7 +64,7 @@ class _RequestConfig {
   /// Whether this request calls a database function, whose [body] holds the
   /// arguments.
   final bool functionCall;
-  final SupabaseRetryOptions retry;
+  final bool autoRetry;
   final Duration? requestTimeout;
   final Future<void>? abortSignal;
 
@@ -79,7 +80,7 @@ class _RequestConfig {
     bool? maybeSingle,
     bool? stripNulls,
     bool? functionCall,
-    SupabaseRetryOptions? retry,
+    bool? autoRetry,
     Duration? requestTimeout,
     Future<void>? abortSignal,
   }) {
@@ -95,7 +96,7 @@ class _RequestConfig {
       maybeSingle: maybeSingle ?? this.maybeSingle,
       stripNulls: stripNulls ?? this.stripNulls,
       functionCall: functionCall ?? this.functionCall,
-      retry: retry ?? this.retry,
+      autoRetry: autoRetry ?? this.autoRetry,
       requestTimeout: requestTimeout ?? this.requestTimeout,
       abortSignal: abortSignal ?? this.abortSignal,
     );
@@ -243,29 +244,46 @@ _ResultDecoder<T> _bodyDecoder<T>() =>
 /// Narrows a decoded JSON [body] to [T].
 ///
 /// The JSON decoders produce `List<dynamic>` and `Map<String, dynamic>`, so a
-/// request typed as [PostgrestList] or [PostgrestMap] needs its elements
-/// re-typed, which a plain cast cannot do.
+/// request typed as [PostgrestList], [PostgrestMap] or a list of scalars, such
+/// as the `List<int>` of a function that returns `setof int`, needs its
+/// elements re-typed, which a plain cast cannot do.
 T _bodyAs<T>(Object? body) {
-  if (T == PostgrestList) {
-    return PostgrestList.from(body as Iterable) as T;
-  }
-  if (T == PostgrestMap) {
-    return PostgrestMap.from(body as Map) as T;
-  }
-  if (T == _Nullable<PostgrestMap>) {
-    return (body == null ? null : PostgrestMap.from(body as Map)) as T;
-  }
-  // JSON decodes a whole number such as `4` (Postgres' `4::float8`) as an
-  // int, and Postgres sends `NaN` and `Infinity` as strings.
-  if (T == double || T == _Nullable<double>) {
-    return switch (body) {
-          null => null,
-          final num number => number.toDouble(),
-          _ => double.parse(body as String),
-        }
-        as T;
-  }
-  return body as T;
+  if (body == null) return body as T;
+  final decode = _bodyDecoders[T];
+  return (decode == null ? body : decode(body)) as T;
+}
+
+final Map<Type, Object Function(Object body)> _bodyDecoders = {
+  PostgrestList: (body) => PostgrestList.from(body as Iterable),
+  PostgrestMap: (body) => PostgrestMap.from(body as Map),
+  _Nullable<PostgrestMap>: (body) => PostgrestMap.from(body as Map),
+  ..._scalarDecoders(postgrestJsonToDouble),
+  ..._scalarDecoders(
+    (json) => json is num ? json : postgrestJsonToDouble(json),
+  ),
+  ..._scalarDecoders((json) => json as int),
+  ..._scalarDecoders((json) => json as String),
+  ..._scalarDecoders((json) => json as bool),
+};
+
+/// The decoders of [E], a list of it, and the nullable forms of both.
+Map<Type, Object Function(Object body)> _scalarDecoders<E extends Object>(
+  E Function(Object json) element,
+) {
+  List<E> list(Object body) => [
+    for (final json in body as Iterable) element(json as Object),
+  ];
+  List<E?> listOfNullable(Object body) => [
+    for (final json in body as Iterable) json == null ? null : element(json),
+  ];
+  return {
+    E: element,
+    _Nullable<E>: element,
+    List<E>: list,
+    _Nullable<List<E>>: list,
+    List<E?>: listOfNullable,
+    _Nullable<List<E?>>: listOfNullable,
+  };
 }
 
 /// The decoder of a `HEAD` request that only asks for the row count.
@@ -294,9 +312,6 @@ String _cleanFilterList(List<dynamic> filter) {
   if (filter.every((element) => element is num)) {
     return filter.map((s) => '$s').join(',');
   }
-  // Escape `\` and `"` inside each element before quoting, otherwise a value
-  // containing a double quote (e.g. `a"b`) produces a malformed PostgREST
-  // filter like `in.("a"b")`. This matches PostgREST/PostgreSQL array quoting.
   return filter
       .map((s) {
         final escaped = renderPostgrestQueryValue(
@@ -325,7 +340,7 @@ class PostgrestBuilder<T> implements Future<T> {
     Client? httpClient,
     AsyncJsonCodec? jsonCodec,
     bool maybeSingle = false,
-    SupabaseRetryOptions retryOptions = const SupabaseRetryOptions(),
+    bool autoRetry = true,
     Duration? requestTimeout,
     Future<void>? abortSignal,
   }) : _decode = _bodyDecoder<T>(),
@@ -338,7 +353,7 @@ class PostgrestBuilder<T> implements Future<T> {
          httpClient: httpClient,
          jsonCodec: jsonCodec,
          maybeSingle: maybeSingle,
-         retry: retryOptions,
+         autoRetry: autoRetry,
          requestTimeout: requestTimeout,
          abortSignal: abortSignal,
        );
@@ -371,7 +386,6 @@ class PostgrestBuilder<T> implements Future<T> {
   Client? get _httpClient => _config.httpClient;
   AsyncJsonCodec? get _jsonCodec => _config.jsonCodec;
   CountOption? get _count => _config.count;
-  SupabaseRetryOptions get _retry => _config.retry;
   Duration? get _requestTimeout => _config.requestTimeout;
   Future<void>? get _abortSignal => _config.abortSignal;
 
@@ -386,7 +400,7 @@ class PostgrestBuilder<T> implements Future<T> {
     CountOption? count,
     bool? maybeSingle,
     bool? stripNulls,
-    SupabaseRetryOptions? retry,
+    bool? autoRetry,
     Duration? requestTimeout,
     Future<void>? abortSignal,
   }) => PostgrestBuilder._(
@@ -401,7 +415,7 @@ class PostgrestBuilder<T> implements Future<T> {
       count: count,
       maybeSingle: maybeSingle,
       stripNulls: stripNulls,
-      retry: retry,
+      autoRetry: autoRetry,
       requestTimeout: requestTimeout,
       abortSignal: abortSignal,
     ),
@@ -467,17 +481,19 @@ class PostgrestBuilder<T> implements Future<T> {
     ),
   );
 
-  /// Overrides the retry behavior for this specific request.
+  /// Turns the automatic retry on or off for this request, overriding
+  /// [PostgrestClient.autoRetry].
   ///
-  /// When [enabled] is `false`, retries are disabled for this request even if
-  /// the [SupabaseRetryOptions] of the client enable them. When [enabled] is
-  /// `true`, retries are enabled for this request even if the client disables
-  /// them.
-  ///
-  /// [count] overrides the number of retry attempts for this request.
-  PostgrestBuilder<T> retry({bool enabled = true, int? count}) => _copyWith(
-    retry: _retry.copyWith(enabled: enabled, count: count),
-  );
+  /// {@template postgrest_auto_retry}
+  /// A GET or HEAD request that fails with a network error or answers with
+  /// one of [PostgrestClient.retryableStatusCodes] is sent up to 3 more times.
+  /// The n-th retry carries an `X-Retry-Count: n` header and waits a random
+  /// delay of up to 1, 2 and 4 seconds, or what a `Retry-After` header of up
+  /// to 30 seconds asks for. A longer `Retry-After` ends the retries. No other
+  /// request is retried, since a write could take effect twice.
+  /// {@endtemplate}
+  PostgrestBuilder<T> retry({bool enabled = true}) =>
+      _copyWith(autoRetry: enabled);
 
   /// Bounds how long a single attempt of this request may go without
   /// progress, overriding the timeout configured on [PostgrestClient].
@@ -562,9 +578,6 @@ class PostgrestBuilder<T> implements Future<T> {
 
   Future<T> _execute() async {
     final HttpMethod? method = _method;
-    // Work with a local copy so repeated awaits and shared-map siblings are
-    // not affected by per-execution header mutations (Prefer, schema headers,
-    // X-Retry-Count, etc.).
     final execHeaders = {..._headers};
 
     if (_stripNulls) _applyStripNulls(execHeaders);
@@ -584,7 +597,6 @@ class PostgrestBuilder<T> implements Future<T> {
 
     final schema = _schema;
     if (schema == null) {
-      // skip
     } else if (method == HttpMethod.get || method == HttpMethod.head) {
       execHeaders[HttpHeader.acceptProfile] = schema;
     } else {
@@ -593,8 +605,6 @@ class PostgrestBuilder<T> implements Future<T> {
     if (method != HttpMethod.get && method != HttpMethod.head) {
       execHeaders[HttpHeader.contentType] = HttpMediaType.json.value;
     }
-    // Only a write carries a body, so a read skips the encode entirely and a
-    // client with a codec does not pay for one on every select.
     final bodyBytes = switch (method) {
       HttpMethod.post ||
       HttpMethod.put ||
@@ -606,13 +616,6 @@ class PostgrestBuilder<T> implements Future<T> {
     final requestTimeout = _requestTimeout;
 
     Future<http.Response> send() async {
-      // The request timeout bounds how long each individual attempt may go
-      // without progress. It is implemented on top of the abort mechanism so
-      // it actually cancels a stalled attempt instead of leaving it running. A
-      // timed-out attempt surfaces as a [PostgrestTransportException] so the
-      // retry loop treats it as a retryable failure, whereas the
-      // caller-provided [_abortSignal] keeps its [RequestAbortedException] and
-      // stops retries outright.
       final idleTimeout = IdleTimeout(requestTimeout);
       final request = idleTimeout.request(
         method.value,
@@ -622,7 +625,6 @@ class PostgrestBuilder<T> implements Future<T> {
       request.headers.addAll(execHeaders);
       switch (method) {
         case HttpMethod.post || HttpMethod.put || HttpMethod.patch:
-          // Encoded above for exactly these methods.
           request.bodyBytes = bodyBytes!;
         case HttpMethod.get || HttpMethod.head || HttpMethod.delete:
           break;
@@ -634,11 +636,6 @@ class PostgrestBuilder<T> implements Future<T> {
         } on RequestAbortedException {
           rethrow;
         } on Exception catch (error) {
-          // A body that stops arriving on a success status leaves the caller
-          // with nothing usable, so it is a transport failure, and so is a
-          // timeout on any status. Otherwise, on an error status the status
-          // itself is the answer, so it is kept with the read error as the
-          // details.
           if (isSuccessStatusCode(streamResponse.statusCode) ||
               error is TimeoutException) {
             rethrow;
@@ -675,6 +672,12 @@ class PostgrestBuilder<T> implements Future<T> {
     return await _parseResponse(response, method);
   }
 
+  static const _retryPolicy = FullJitterRetryPolicy(
+    count: 3,
+    initialDelay: Duration(seconds: 1),
+    maxDelay: Duration(seconds: 30),
+  );
+
   Future<http.Response> _executeWithRetry(
     Future<http.Response> Function() send,
     HttpMethod method,
@@ -682,7 +685,7 @@ class PostgrestBuilder<T> implements Future<T> {
   ) {
     final isRetryableMethod =
         method == HttpMethod.get || method == HttpMethod.head;
-    if (!isRetryableMethod) {
+    if (!isRetryableMethod || !_config.autoRetry) {
       return send();
     }
 
@@ -690,14 +693,12 @@ class PostgrestBuilder<T> implements Future<T> {
     return common.retry(
       () {
         if (attempt > 0) {
-          execHeaders['X-Retry-Count'] = attempt.toString();
+          execHeaders[HttpHeader.retryCount] = attempt.toString();
         }
         attempt++;
         return send();
       },
-      options: _retry,
-      // A 503 or 520 whose body failed to arrive is retried like any other,
-      // since the body of a retried response is discarded anyway.
+      options: _retryPolicy,
       retryIf: (error) =>
           error is PostgrestTransportException ||
           (error is PostgrestApiException &&
@@ -750,11 +751,6 @@ class PostgrestBuilder<T> implements Future<T> {
               body = jsonDecode(utf8.decode(response.bodyBytes));
             }
           } on FormatException catch (_) {
-            // A 2xx status does not guarantee a JSON body. A proxy or gateway
-            // can return an HTML error page or a truncated response with a
-            // success status. Surface the raw body as a structured error
-            // instead of crashing with an opaque type error or silently
-            // returning null.
             throw PostgrestApiException(
               message: response.body,
               statusCode: response.statusCode,
@@ -770,9 +766,6 @@ class PostgrestBuilder<T> implements Future<T> {
 
       final contentRange = response.headers['content-range'];
 
-      // maybeSingle() on a read fetches the result unchanged and enforces the
-      // at-most-one-row constraint here, so that zero rows never produce a
-      // PostgREST 406. A write asks for one object instead.
       if (_maybeSingle && _countsMaybeSingleOnClient) {
         final rowCount = _rowCount(contentRange, body);
         if (rowCount > 1) {
@@ -819,8 +812,6 @@ class PostgrestBuilder<T> implements Future<T> {
     }
     PostgrestApiException error;
     if (response.request!.method != HttpMethod.head.value) {
-      // A proxy or gateway in front of PostgREST can answer with anything, so
-      // an error body that is not a JSON object is surfaced as-is.
       final errorJson = tryDecodeJsonObject(response.body);
       if (errorJson == null) {
         error = PostgrestApiException(
@@ -857,8 +848,6 @@ class PostgrestBuilder<T> implements Future<T> {
       );
     }
 
-    // A write sent with maybeSingle() asks PostgREST for one object, which it
-    // refuses when no row matched.
     if (_maybeSingle &&
         error.errorCode == 'PGRST116' &&
         _zeroRows.hasMatch('${error.details}')) {
@@ -904,8 +893,6 @@ class PostgrestBuilder<T> implements Future<T> {
       );
     }
 
-    // then() is called synchronously by Dart's async state machine, so user
-    // frames are still on the stack and appear in error traces.
     final callerTrace = StackTrace.current;
 
     StackTrace enrichStack(StackTrace stackTrace) =>

@@ -1,30 +1,28 @@
 import 'package:meta/meta.dart';
 import 'package:supabase_common/src/backoff.dart';
+import 'package:supabase_common/src/retry_policy.dart';
 
-/// Configures how a client retries a request that failed in a way that is
-/// worth repeating.
+/// Configures how the auth token refresh and the Iceberg catalog client
+/// retry a request that failed in a way that is worth repeating.
 ///
-/// Every Supabase client takes this type, while what counts as a retryable
-/// failure stays with the client: PostgREST repeats a read that hit a network
-/// error or answered with `503` or `520`, storage repeats an upload that hit a
-/// network error, and auth repeats a token refresh that hit a network error or
-/// answered with a `5xx` status.
+/// What counts as a retryable failure stays with the client: auth repeats a
+/// token refresh that hit a network error or answered with a `5xx` status.
 ///
 /// ```dart
 /// final supabase = SupabaseClient(
 ///   supabaseUrl,
 ///   supabaseKey,
-///   postgrestOptions: const PostgrestClientOptions(
+///   authOptions: const AuthClientOptions(
 ///     retryOptions: SupabaseRetryOptions(count: 5),
 ///   ),
 /// );
 /// ```
 ///
-/// The defaults are shared as well, with two exceptions: auth defaults to 8
-/// retries for a token refresh, and storage uploads are not retried unless a
-/// [count] above zero is configured.
+/// The database and storage clients follow a fixed rule instead, which
+/// `PostgrestClientOptions.autoRetry` and `StorageClientOptions.autoRetry`
+/// turn on or off.
 @immutable
-class SupabaseRetryOptions {
+class SupabaseRetryOptions implements RetryPolicy {
   const SupabaseRetryOptions({
     this.enabled = true,
     this.count = 3,
@@ -38,10 +36,12 @@ class SupabaseRetryOptions {
        );
 
   /// Whether failed requests are retried at all.
+  @override
   final bool enabled;
 
   /// The number of retries made before giving up, so `0` sends every request
   /// exactly once.
+  @override
   final int count;
 
   /// How long to wait before the first retry, doubled for every retry after
@@ -53,6 +53,7 @@ class SupabaseRetryOptions {
   ///
   /// A server that asks for a longer wait with a `Retry-After` header is not
   /// retried at all.
+  @override
   final Duration maxDelay;
 
   /// The fraction between 0 and 1 the delay is randomized by, which keeps many
@@ -61,6 +62,7 @@ class SupabaseRetryOptions {
 
   /// The delay before the retry that follows the zero based [attempt], so
   /// `delay(0)` is how long the client waits after the initial request.
+  @override
   Duration delay(int attempt) => exponentialBackoff(
     attempt,
     initialDelay: initialDelay,

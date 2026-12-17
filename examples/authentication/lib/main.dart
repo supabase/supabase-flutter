@@ -57,7 +57,6 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  // Created once, so a rebuild keeps the same subscription.
   final _authStateChanges = AuthRepository(supabase).onAuthStateChange;
 
   @override
@@ -71,10 +70,6 @@ class _HomePageState extends State<HomePage> {
           body: SafeArea(
             child: session == null
                 ? const _SignedOutView()
-                // Pass the user so the view rebuilds when it changes, for
-                // example when an anonymous account is upgraded. A const
-                // `_SignedInView()` would be a single canonical instance that
-                // the framework skips rebuilding on later auth events.
                 : _SignedInView(user: session.user),
           ),
         );
@@ -535,8 +530,6 @@ class _SignedInView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // A phone-only user comes back with an empty email rather than null, so
-    // fall back to the phone number when the email is blank.
     final email = user.email;
     final identity = (email != null && email.isNotEmpty) ? email : user.phone;
     return ListView(

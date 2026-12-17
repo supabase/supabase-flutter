@@ -106,7 +106,6 @@ final class PostgrestRequestOptions {
   PostgrestRequestOptions({
     Map<String, String> headers = const {},
     this.retryEnabled,
-    this.retryCount,
     this.requestTimeout,
     this.abortSignal,
   }) : headers = Map.unmodifiable(headers);
@@ -116,12 +115,8 @@ final class PostgrestRequestOptions {
   final Map<String, String> headers;
 
   /// Whether a failed attempt is retried, or `null` for the client's
-  /// [PostgrestClient.retryOptions], see [PostgrestBuilder.retry].
+  /// [PostgrestClient.autoRetry], see [PostgrestBuilder.retry].
   final bool? retryEnabled;
-
-  /// The number of retry attempts, or `null` for the client's
-  /// [PostgrestClient.retryOptions].
-  final int? retryCount;
 
   /// How long a single attempt may go without progress, or `null` for the
   /// client's [PostgrestClient.requestTimeout], see
@@ -138,13 +133,11 @@ final class PostgrestRequestOptions {
   PostgrestRequestOptions copyWith({
     Map<String, String>? headers,
     bool? retryEnabled,
-    int? retryCount,
     Duration? requestTimeout,
     Future<void>? abortSignal,
   }) => PostgrestRequestOptions(
     headers: headers ?? this.headers,
     retryEnabled: retryEnabled ?? this.retryEnabled,
-    retryCount: retryCount ?? this.retryCount,
     requestTimeout: requestTimeout ?? this.requestTimeout,
     abortSignal: abortSignal ?? this.abortSignal,
   );

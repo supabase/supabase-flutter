@@ -34,11 +34,10 @@ void main() {
 
     test('signInWithOtp() with phone number', () async {
       await client.signInWithOtp(phone: testPhone);
-      // This test passes if no exceptions are thrown
       expect(
         client.currentSession,
         isNull,
-      ); // No session should be set yet as OTP is not verified
+      );
     });
 
     test('signInWithOtp() returns the message id for a phone', () async {
@@ -55,11 +54,10 @@ void main() {
 
     test('signInWithOtp() with email', () async {
       await client.signInWithOtp(email: testEmail);
-      // This test passes if no exceptions are thrown
       expect(
         client.currentSession,
         isNull,
-      ); // No session should be set yet as OTP is not verified
+      );
     });
 
     test('signInWithOtp() with phone number and custom data', () async {
@@ -68,11 +66,10 @@ void main() {
         shouldCreateUser: true,
         data: {'name': 'Test User'},
       );
-      // This test passes if no exceptions are thrown
       expect(
         client.currentSession,
         isNull,
-      ); // No session should be set yet as OTP is not verified
+      );
     });
 
     test('signInWithOtp() without email or phone should throw', () async {
@@ -99,7 +96,6 @@ void main() {
       expect(response.user, isNotNull);
       expect(response.user?.phone, testPhone);
 
-      // Verify session was set
       expect(client.currentSession, isNotNull);
       expect(client.currentUser, isNotNull);
       expect(client.currentUser?.phone, testPhone);
@@ -116,7 +112,6 @@ void main() {
       expect(response.user, isNotNull);
       expect(response.user?.email, testEmail);
 
-      // Verify session was set
       expect(client.currentSession, isNotNull);
       expect(client.currentUser, isNotNull);
       expect(client.currentUser?.email, testEmail);
@@ -132,7 +127,6 @@ void main() {
       expect(response.session, isNotNull);
       expect(response.user, isNotNull);
 
-      // Verify session was set
       expect(client.currentSession, isNotNull);
       expect(client.currentUser, isNotNull);
     });
@@ -161,11 +155,6 @@ void main() {
       expect(await emittedEvent, AuthChangeEvent.passwordRecovery);
     });
 
-    // Regression test for
-    // https://github.com/supabase/supabase-flutter/issues/1398
-    //
-    // Confirming an email change is not a sign in, so it has to be
-    // distinguishable from one.
     test('verifyOTP() emits userUpdated for an email change', () async {
       final emittedEvent = _nextEvent(client);
 
@@ -200,13 +189,11 @@ void main() {
       expect(response.session, isNotNull);
       expect(response.user, isNotNull);
 
-      // Verify session was set
       expect(client.currentSession, isNotNull);
       expect(client.currentUser, isNotNull);
     });
 
     test('verifyOTP() with recovery type and tokenHash', () async {
-      // Recovery type with tokenHash should only include tokenHash and type
       final response = await client.verifyOTP(
         tokenHash: 'mock-token-hash',
         type: OtpType.recovery,
@@ -215,7 +202,6 @@ void main() {
       expect(response.session, isNotNull);
       expect(response.user, isNotNull);
 
-      // Verify session was set
       expect(client.currentSession, isNotNull);
       expect(client.currentUser, isNotNull);
     });
@@ -223,7 +209,6 @@ void main() {
     test(
       'verifyOTP() with recovery type and tokenHash should reject email/phone',
       () async {
-        // Recovery type with tokenHash should not accept email/phone
         await expectLater(
           client.verifyOTP(
             email: testEmail,
@@ -266,7 +251,6 @@ void main() {
       expect(response.user?.phone, testPhone);
       expect(response.user?.userMetadata['name'], 'Test User');
 
-      // Verify session was set
       expect(client.currentSession, isNotNull);
       expect(client.currentUser, isNotNull);
       expect(client.currentUser?.phone, testPhone);
@@ -291,7 +275,6 @@ void main() {
 
       expect(session.user.phone, testPhone);
 
-      // Verify session was set
       expect(client.currentSession, isNotNull);
       expect(client.currentUser, isNotNull);
       expect(client.currentUser?.phone, testPhone);
@@ -414,12 +397,6 @@ void main() {
       },
     );
 
-    // Regression test for
-    // https://github.com/supabase/supabase-flutter/issues/1398
-    //
-    // The purpose is persisted alongside the code verifier so that
-    // exchangeCodeForSession knows the code came from an email change and can
-    // emit userUpdated instead of signedIn.
     test(
       'updateUser() with email stores the emailChange purpose',
       () async {
@@ -488,7 +465,7 @@ void main() {
       await expectLater(
         client.resend(
           phone: testPhone,
-          type: OtpType.signup, // This should be sms or phoneChange for phone
+          type: OtpType.signup,
         ),
         throwsA(isA<AssertionError>()),
       );
@@ -498,7 +475,7 @@ void main() {
       await expectLater(
         client.resend(
           email: testEmail,
-          type: OtpType.sms, // This should be signup or emailChange for email
+          type: OtpType.sms,
         ),
         throwsA(isA<AssertionError>()),
       );
@@ -722,10 +699,6 @@ void main() {
           asyncStorage: TestAsyncStorage(),
         );
 
-        // Verifying the first OTP of a secure email change returns a `{msg,
-        // code}` payload with neither a user nor a session. This should not
-        // throw, the intermediate response is returned so the second OTP can
-        // subsequently be verified.
         final response = await client.verifyOTP(
           email: testEmail,
           token: '123456',
@@ -818,11 +791,9 @@ void main() {
     });
 
     test('OtpChannel enum converts to correct string values', () async {
-      // Test enum conversion to string
       expect(OtpChannel.sms.name, 'sms');
       expect(OtpChannel.whatsapp.name, 'whatsapp');
 
-      // Test that the enum is used correctly in the request
       await client.signInWithOtp(
         phone: testPhone,
         channel: OtpChannel.whatsapp,
@@ -837,7 +808,6 @@ void main() {
     });
 
     test('OtpType enum is used correctly in requests', () async {
-      // Test enum representation in API calls
       await client.verifyOTP(
         phone: testPhone,
         token: '123456',

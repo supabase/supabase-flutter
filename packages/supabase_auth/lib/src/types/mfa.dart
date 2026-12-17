@@ -88,9 +88,7 @@ class PhoneEnrollment {
   }
 
   factory PhoneEnrollment._fromJsonValue(dynamic value) => switch (value) {
-    // Server returns phone number as a string directly
     String() => PhoneEnrollment(phone: value),
-    // Server returns phone data as an object
     Map<String, dynamic>() => PhoneEnrollment.fromJson(value),
     _ => throw FormatException(
       'Expected "phone" to be String or Map<String, dynamic>, got '

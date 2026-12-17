@@ -192,6 +192,20 @@ void main() {
     expect(httpClient.requests.single.method, HttpMethod.head.value);
   });
 
+  test('maybeSingle() then explain() resolves to the text plan', () async {
+    const plan = 'Seq Scan on users  (cost=0.00..25.88 rows=6 width=36)';
+    httpClient.stubText(
+      plan,
+      path: '/users',
+      contentType: 'application/vnd.pgrst.plan+text',
+    );
+
+    expect(
+      await postgrest.from('users').select().maybeSingle().explain(),
+      plan,
+    );
+  });
+
   test('maybeSingle() rejects a function returning an array value', () async {
     httpClient.stub(
       [1, 2, 3],

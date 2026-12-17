@@ -32,15 +32,12 @@ class TasksRepository {
     String? search,
     bool onlyIncomplete = false,
   }) async {
-    // Filters are values, so the optional ones are collected and combined
-    // with `&` into a single `where`.
     final filters = [
       if (projectId != null) Tasks.projectId.eq(projectId),
       if (search != null && search.isNotEmpty) Tasks.title.ilike('%$search%'),
       if (onlyIncomplete) Tasks.isComplete.isFalse(),
     ];
 
-    // Embed the related project's name to demonstrate a join.
     var query = _client.table(Tasks.table).selectOnly(Task.columns);
     if (filters.isNotEmpty) {
       query = query.where(filters.reduce((all, filter) => all & filter));

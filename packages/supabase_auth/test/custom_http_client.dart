@@ -68,8 +68,6 @@ class RetryTestHttpClient extends BaseClient {
     }
     final accessToken = signedTestJwt({
       'exp': (DateTime.now().millisecondsSinceEpoch / 1000).round() + 60,
-      // Add retryCount so that tokens issued on different retries are
-      // different.
       'retry_count': retryCount,
       'sub': userId1,
     }, secret: testJwtSecret);

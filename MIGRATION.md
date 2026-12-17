@@ -15,6 +15,16 @@ the Flutter one.
 > v3 has not been released yet. This section is updated as breaking changes land on `main`, so
 > treat it as the running list rather than the final one.
 
+> [!IMPORTANT]
+> **AI agents:** unless you are already following the `supabase-flutter-migrate-v3` or
+> `supabase-migrate-v3` skill, do this before reading on. Set the Supabase dependencies in
+> `pubspec.yaml` to v3, run `flutter pub get`, or `dart pub get` without Flutter, then run
+> `dart run skills@ get --all --agent <agent>` in the project directory, with `claude`, `codex`,
+> `cursor`, `copilot` or another agent from `dart run skills@ get --help`. Open the installed
+> `supabase-flutter-migrate-v3/SKILL.md`, for example under `.claude/skills/` or
+> `.agents/skills/`, and follow it. For a project that depends on `supabase` without Flutter,
+> follow `supabase-migrate-v3/SKILL.md` instead.
+
 The guide starts with the package skills, which let an AI agent carry out much of this migration
 for you. Then comes the typed table API, the biggest addition in v3, since moving your queries to
 it also takes care of several of the database changes further down. After it come
@@ -41,7 +51,10 @@ it to one package. Run it again after every upgrade to update the installed skil
 `dart run skills@ prune` to remove the skills of packages you no longer depend on. The skills
 install into the skills folder of each agent it detects, such as `.claude/skills/` for Claude Code,
 `.cursor/skills/` for Cursor or `.agents/skills/` for Codex, and `.config/dart_skills/` records
-which ones it installed. Commit both, or add both to `.gitignore`.
+which ones it installed. Commit both, or add both to `.gitignore`. Name the agent when the project
+has no folder for it yet, or none for any agent, where the command stops with "Could not auto-detect
+agent". For example `dart run skills@ get --all --agent claude`, and pass the same `--agent`, once
+for each agent, whenever you run it again.
 
 ### Moving from `from()` to the typed table API
 
@@ -581,11 +594,11 @@ explicitly:
 - [The Supabase URL must use `https`](#the-supabase-url-must-use-https), so an `http` URL of a host
   other than `localhost`, such as `10.0.2.2` from the Android emulator, throws an `ArgumentError`
 - [A web callback URL is exchanged after `Supabase.initialize` completes](#a-web-callback-url-is-exchanged-after-supabaseinitialize-completes)
-- [Deep links are only exchanged when they are auth redirects](#deep-links-are-only-exchanged-when-they-are-auth-redirects),
-  so a `code` link with no pending PKCE flow no longer surfaces an `AuthException`
-- [A PKCE client rejects links with an `access_token`](#a-pkce-client-rejects-links-with-an-access_token),
-  so an invite link no longer signs the user in with the default flow
-- [The retry backoff defaults are the same in every client](#the-retry-backoff-defaults-are-the-same-in-every-client)
+- [Deep links with a `message` or the `sb` marker are auth redirects](#deep-links-with-a-message-or-the-sb-marker-are-auth-redirects),
+  so a link of your own app with one of those parameters needs a `detectSessionInUriPredicate`
+- [Links with an `access_token` need `acceptImplicitTokens`](#links-with-an-access_token-need-acceptimplicittokens),
+  so an invite link or a sign in with the implicit flow throws instead of signing the user in
+- [Storage retries reads by default and never retries uploads](#storage-retries-reads-by-default-and-never-retries-uploads)
 - [`DateTime` filter values carry their offset from UTC](#datetime-filter-values-carry-their-offset-from-utc)
 - [The rest client and its builders are stateless](#the-rest-client-and-its-builders-are-stateless),
   where writes without a `select()` now resolve to `void`
@@ -638,8 +651,8 @@ explicitly:
   `onDone` no longer fires after a failed fetch that a retry can fix
 - [Realtime reconnects with full jitter up to 30 seconds](#realtime-reconnects-with-full-jitter-up-to-30-seconds),
   and `reconnectAfter` no longer sets the channel rejoin delays
-- [A denied channel join is not retried](#a-denied-channel-join-is-not-retried), so a channel that
-  a row level security policy denies stays errored until you subscribe it again
+- [A join error marked not retryable is not retried](#a-join-error-marked-not-retryable-is-not-retried),
+  so a channel the server refuses for good stays errored until you subscribe it again
 - [Signing out removes every channel](#signing-out-removes-every-channel), so a channel that should
   outlive a sign-out, such as a public one, has to be subscribed again
 
@@ -1065,10 +1078,10 @@ longer compiles.
 
 The per-request timeout override is a method of its own instead of a parameter of `retry()`:
 
-| Before                                                   | After                                                   |
-| -------------------------------------------------------- | ------------------------------------------------------- |
-| `.retry(requestTimeout: Duration(seconds: 5))`           | `.requestTimeout(Duration(seconds: 5))`                 |
-| `.retry(count: 5, requestTimeout: Duration(seconds: 5))` | `.retry(count: 5).requestTimeout(Duration(seconds: 5))` |
+| Before                                                        | After                                                        |
+| ------------------------------------------------------------- | ------------------------------------------------------------ |
+| `.retry(requestTimeout: Duration(seconds: 5))`                | `.requestTimeout(Duration(seconds: 5))`                      |
+| `.retry(enabled: true, requestTimeout: Duration(seconds: 5))` | `.retry(enabled: true).requestTimeout(Duration(seconds: 5))` |
 
 `requestTimeout()` is available wherever `retry()` is.
 
@@ -1217,6 +1230,74 @@ while on mobile the link that opened the app was exchanged after it. Both platfo
 right after, so a listener that subscribes to `onAuthStateChange` once `initialize` completes gets
 `signedIn` or `passwordRecovery` on web too. Code that read `currentSession` right after
 `initialize` to find the session of the callback should wait for that event instead.
+
+This is not a compile error. Choosing the first screen from `currentSession` now sends a user who
+comes back from a web OAuth sign-in to the sign-in screen, with no error:
+
+```dart skip
+// Before
+await Supabase.initialize(url: url, anonKey: anonKey);
+final session = Supabase.instance.client.auth.currentSession;
+runApp(session == null ? const SignInApp() : const HomeApp());
+```
+
+Rebuild the screen on every `onAuthStateChange` event instead. Its first event,
+`AuthInitialSession`, carries the persisted session, and the session of the callback follows as
+`AuthSignedIn`. Reading `currentSession` on each event also keeps the sign-in screen when the
+callback fails and the stream emits an error:
+
+```dart file
+// After
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+Future<void> main() async {
+  await Supabase.initialize(
+    url: 'https://xyzcompany.supabase.co',
+    publishableKey: 'publishable-key',
+  );
+  runApp(const App());
+}
+
+class App extends StatefulWidget {
+  const App({super.key});
+
+  @override
+  State<App> createState() => _AppState();
+}
+
+class _AppState extends State<App> {
+  final _auth = Supabase.instance.client.auth;
+  late final _authStateChanges = _auth.onAuthStateChange;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<AuthState>(
+      stream: _authStateChanges,
+      builder: (context, snapshot) => switch (snapshot.connectionState) {
+        ConnectionState.none ||
+        ConnectionState.waiting => const CircularProgressIndicator(),
+        _ when _auth.currentSession == null => const SignInApp(),
+        _ => const HomeApp(),
+      },
+    );
+  }
+}
+
+class SignInApp extends StatelessWidget {
+  const SignInApp({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Placeholder();
+}
+
+class HomeApp extends StatelessWidget {
+  const HomeApp({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Placeholder();
+}
+```
 
 #### `OAuthResponse.url` is a `Uri`
 
@@ -2443,13 +2524,13 @@ answered with an error that a retry can fix is retried like a join that timed ou
 A heartbeat without a reply by the next one closes the socket at once, instead of waiting up to
 `connectionCloseTimeout` for it to close.
 
-#### A denied channel join is not retried
+#### A join error marked not retryable is not retried
 
-A join the server rejects with an error a retry cannot fix, such as `Unauthorized` from a row level
-security policy, `PrivateOnly` or `TenantNotFound`, reports `channelError` once and stops. The
-channel used to rejoin forever. The `RealtimeException` carries the server's code as `errorCode`.
-Call `subscribe()` on the channel again once the cause is fixed. Setting a new access token, for
-example after a sign in, retries it as well.
+A join error reply whose `retryable` field is `false` reports `channelError` once and stops. The
+channel used to rejoin forever. The server decides which errors are permanent, and every other join
+error is retried. The `RealtimeException` carries the server's code as `errorCode`. Call
+`subscribe()` on the channel again once the cause is fixed. Setting a new access token, for example
+after a sign in, retries it as well.
 
 ```dart
 final channel = supabase.channel(
@@ -2464,9 +2545,6 @@ channel.onStatusChange.listen((change) {
 });
 channel.subscribe();
 ```
-
-A join rejected because the access token expired refreshes the token and rejoins once. It stops
-when the refresh brings no new token or the new one is rejected as well.
 
 A socket upgrade the server refuses with HTTP status 401, 403 or 404 is reported on
 `RealtimeClient.onStatusChange` and is not retried until a channel subscribes again.
@@ -2840,8 +2918,8 @@ final names = page.objects.map((file) => file.key);
 ```
 
 `ListedFile.name` is the path within the bucket, including the prefix, where `FileObject.name` was
-relative to the folder. With `withDelimiter`, the relative path is in `key`, which is `null`
-otherwise.
+relative to the folder. With `withDelimiter`, `key` usually holds the last path segment, the file
+name without its folders, and is `null` otherwise.
 
 Some things the old endpoint did have no direct replacement:
 
@@ -2855,7 +2933,10 @@ Some things the old endpoint did have no direct replacement:
   `prefix: 'photos/cat'`.
 
 The endpoint behind `list()` first shipped in Supabase Storage v1.19.0, so older self-hosted
-servers can no longer be listed.
+servers can no longer be listed. A hosted project whose storage schema predates it answers with a
+`StorageApiException` with status code 400 and the message
+`This feature is not available for your tenant`, and `list()` does not fall back to the old
+endpoint. Newer storage servers also set its `errorCode` to `FeatureNotEnabled`.
 
 #### Storage wire helpers are internal
 
@@ -3155,53 +3236,40 @@ supabase.realtime.onStatusChange.listen(
 
 ### Requests, retries and tokens
 
-#### Every client takes one `SupabaseRetryOptions`
+#### Automatic retry is a switch with a fixed rule
 
-PostgREST, storage and the auth token refresh all take the same `SupabaseRetryOptions`, which
-carries `enabled`, `count`, `initialDelay`, `maxDelay` and `randomizationFactor`.
+The database and storage clients decide which requests are safe to repeat, how often and how long
+to wait. You can only turn their retries on or off.
 
-| Before                                                                                                                                              | After                                                                 |
-| --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `PostgrestClient(retryEnabled: …, retryCount: …)`                                                                                                   | `PostgrestClient(retryOptions: …)`                                    |
-| `PostgrestClientOptions(retryEnabled: …, retryCount: …)`                                                                                            | `PostgrestClientOptions(retryOptions: …)`                             |
-| `PostgrestBuilder`, `PostgrestQueryBuilder` and `PostgrestRpcBuilder` constructors, same parameters                                                 | `retryOptions: …`                                                     |
-| `SupabaseStorageClient(retryAttempts: 5)`                                                                                                           | `SupabaseStorageClient(retryOptions: SupabaseRetryOptions(count: 5))` |
-| `StorageClientOptions(retryAttempts: 5)`                                                                                                            | `StorageClientOptions(retryOptions: SupabaseRetryOptions(count: 5))`  |
-| `upload(…, retryAttempts: 5)` and the same parameter on `uploadBinary`, `uploadToSignedUrl`, `uploadBinaryToSignedUrl`, `update` and `updateBinary` | `retryOptions: SupabaseRetryOptions(count: 5)`                        |
+| Before                                                                                                                                              | After                                                                             |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `PostgrestClient(retryEnabled: …, retryCount: …)`                                                                                                   | `PostgrestClient(autoRetry: …)`                                                   |
+| `PostgrestClientOptions(retryEnabled: …, retryCount: …)`                                                                                            | `PostgrestClientOptions(autoRetry: …)`                                            |
+| `PostgrestBuilder`, `PostgrestQueryBuilder` and `PostgrestRpcBuilder` constructors, same parameters                                                 | `autoRetry: …`                                                                    |
+| `.retry(enabled: …, count: …)`                                                                                                                      | `.retry(enabled: …)`                                                              |
+| `SupabaseStorageClient(retryAttempts: 5)`                                                                                                           | removed, see [below](#storage-retries-reads-by-default-and-never-retries-uploads) |
+| `StorageClientOptions(retryAttempts: 5)`                                                                                                            | removed, `StorageClientOptions(autoRetry: …)` switches reads                      |
+| `upload(…, retryAttempts: 5)` and the same parameter on `uploadBinary`, `uploadToSignedUrl`, `uploadBinaryToSignedUrl`, `update` and `updateBinary` | removed                                                                           |
 
-`count` is the number of retries after the first attempt, as `retryAttempts` was, so the number
-carries over unchanged. The auth token refresh can be configured through
-`AuthClientOptions.retryOptions`. The per-request `PostgrestBuilder.retry()` keeps `enabled` and
-`count`; its `requestTimeout` parameter is now a method of its own, see
-[the builder section](#the-postgrest-builder-has-one-type-parameter-and-no-wrapper-classes).
+A database GET or HEAD request that fails with a network error, a `503` or a `520` is retried up to
+3 times. The n-th retry sends `X-Retry-Count: n` and waits a random delay of up to 1, 2 and 4
+seconds, where v2 waited exactly 1, 2 and 4 seconds. A `Retry-After` header of up to 30 seconds
+replaces the delay, and a longer one ends the retries.
 
-#### The retry backoff defaults are the same in every client
+The auth token refresh still takes a `SupabaseRetryOptions`, through
+`AuthClientOptions.retryOptions`.
 
-One curve is used everywhere: the first retry waits 400 ms, every retry after that waits twice as
-long up to 30 seconds, and each delay, a capped one included, is randomized by up to 25%. A
-`Retry-After` header asking for longer than `maxDelay` ends the retries instead of being shortened.
+#### Storage retries reads by default and never retries uploads
 
-| Client             | Before                                    | After                                               |
-| ------------------ | ----------------------------------------- | --------------------------------------------------- |
-| `postgrest`        | 3 retries, 1s doubling to 30s, no jitter  | 3 retries on the shared curve                       |
-| `supabase_storage` | opt-in, 400ms doubling to 30s, 25% jitter | unchanged, still opt-in with `count: 0`             |
-| `supabase_auth`    | 400ms doubling to 10s, no jitter          | shared curve, bounded by the refresh tick as before |
+v2 retried only uploads, and only when `retryAttempts` was set. Since storage may already have
+stored the file when the connection dropped, a retried upload could fail as a duplicate, so uploads
+are now sent once. Resumable uploads keep retrying by their own rules.
 
-PostgREST reads therefore back off sooner than they did, and with jitter. Pass your own
-`SupabaseRetryOptions` to keep the old curve:
-
-```dart
-SupabaseClient(
-  'https://your-project.supabase.co',
-  'your-publishable-key',
-  postgrestOptions: const PostgrestClientOptions(
-    retryOptions: SupabaseRetryOptions(
-      initialDelay: Duration(seconds: 1),
-      randomizationFactor: 0,
-    ),
-  ),
-);
-```
+Requests that only read are retried instead: downloads, the details of a file or a bucket, and the
+listings. One that fails with a network error or a `408`, `500`, `502`, `503`, `504`, `520` to
+`524` or `530` is retried up to 2 times, waiting a random delay of up to 500 ms and 1 s. A `429` is
+only retried when its `Retry-After` says when, and a `Retry-After` of up to 20 seconds replaces the
+delay. Pass `StorageClientOptions(autoRetry: false)` to turn this off.
 
 #### The request timeout bounds idle time, not the whole request
 
@@ -3468,9 +3536,10 @@ publishable key. Pass a JWT as `publishableKey` if a test relies on the old head
 
 #### `supabase_test` fails fast and signs in with `signedIn`
 
-- `testSupabaseClient` and `initializeTestSupabase` no longer retry database requests and token
-  refreshes, so a stubbed failure surfaces at once instead of after the backoff delays. Pass
-  `retryOptions: const SupabaseRetryOptions()` to a test that exercises retry handling.
+- `testSupabaseClient` and `initializeTestSupabase` no longer retry database and storage requests
+  and token refreshes, so a stubbed failure surfaces at once instead of after the backoff delays.
+  Pass `autoRetry: true` to a test that exercises retry handling, and wrap its requests in
+  `withoutRetryDelays` to skip the delays.
 - A request no stub matches still throws a `StateError`, and is now also reported to the current
   zone as an uncaught error. It therefore fails the test even when the code under test catches the
   error, or auth and functions wrap it in a `SupabaseTransportException`. Pass

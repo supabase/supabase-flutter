@@ -79,7 +79,6 @@ void main() {
       } else {
         expect(conditionalRuntimeVersion, isNotNull);
         expect(conditionalRuntimeVersion, isA<String>());
-        // Version should be a semver-like string (e.g. "3.7.2")
         expect(conditionalRuntimeVersion, matches(RegExp(r'^\d+\.\d+\.\d+')));
       }
     });

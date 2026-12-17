@@ -33,7 +33,9 @@ none of this.
   Flutter's own deep link handling there, so `app_links` receives the link.
 - React to the result in `onAuthStateChange`, not after the call that opened
   the browser: the call returns before the user finishes in the browser.
-- Keep the default pkce flow.
+- Keep the default pkce flow. A link that carries an `access_token` instead
+  of a `code`, from the implicit flow, an invite or the admin API, only signs
+  in with `acceptImplicitTokens: true` in `FlutterAuthClientOptions`.
 
 ## 1. Allow the redirect URL
 
@@ -85,7 +87,13 @@ in `macos/Runner/Info.plist` for macOS:
 ```
 
 If the app already uses Flutter deep linking for its router, keep it and let
-the router ignore the auth callback path instead of disabling it.
+the router ignore the auth callback path instead of disabling it. If the
+app's own links carry a `code`, `error`, `message` or `access_token`
+parameter, pass a `detectSessionInUriPredicate` that matches only the
+callback, or they are treated as auth redirects. It receives the deep link on
+mobile and desktop, where `uri.host == 'login-callback'` matches, and the page
+URL on web. There, pass a web callback URL with its own path as `redirectTo`
+instead of `null`, add it to the allow list, and match that path.
 
 Windows and Linux need the scheme registered with the system, as described in
 the [`app_links` documentation](https://pub.dev/packages/app_links). Web needs
@@ -117,7 +125,8 @@ Future<void> startAuthFlows(SupabaseClient supabase) async {
 }
 ```
 
-`signUp` takes `emailRedirectTo` for the confirmation email in the same way.
+`signUp` takes `emailRedirectTo` for the confirmation email in the same way,
+and so does `updateUser` for the links of an email change.
 On web, `null` returns to the current page, which `supabase_flutter` picks the
 session up from.
 
@@ -135,6 +144,9 @@ final subscription = supabase.auth.onAuthStateChange.listen(
       case AuthSignedIn():
         // OAuth, magic link and email confirmation end here.
         print('Show home');
+      case AuthUserUpdated():
+        // An email change link opened where that user is signed in.
+        print('Show the new email');
       case AuthPasswordRecovery():
         // A password reset link was opened: ask for the new password.
         print('Show new password form');
@@ -167,9 +179,10 @@ as soon as it is called, so it works offline and the app can navigate to the
 sign in screen without awaiting it. The returned future waits up to 10 seconds
 for the server to revoke the session, so await it before disposing the client.
 When the revoke fails it throws an `AuthException`, but the device stays signed
-out, so catch it where you call `signOut()` without awaiting it. Signing out
-also removes every realtime channel and cancels every resumable upload and its
-record, so the next user of the device gets none of them.
+out, so catch it where you call `signOut()` without awaiting it. Signing a
+user out discards the pending PKCE flows, so a link opened afterwards fails.
+It also removes every realtime channel and cancels every resumable upload and
+its record, so the next user of the device gets none of them.
 
 To sign out every device, use `signOut(scope: SignOutScope.global)`. It asks
 the server first and throws an `AuthException` when that fails, keeping the
@@ -179,10 +192,11 @@ instead, since only signing in again can revoke the other sessions.
 
 ## When the app does not open, or opens without a session
 
-| Symptom                                              | Cause and fix                                                                                                     |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| The browser lands on the Site URL                    | The redirect URL is missing from the allow list, or differs from `redirectTo` in scheme, host or path.            |
-| The browser shows the link but the app does not open | The scheme is not registered on that platform, or the intent filter is outside `.MainActivity`.                   |
-| The app opens but no `AuthSignedIn` arrives          | Flutter deep linking is still enabled and consumed the link, or the listener was attached after the link came in. |
-| The exchange fails with a missing code verifier      | The flow was started on another device or browser than it finished on. Start and finish on the same device.       |
-| A link from an email works once, then fails          | Email links are single use and expire. Request a new one.                                                         |
+| Symptom                                              | Cause and fix                                                                                                                                                                            |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The browser lands on the Site URL                    | The redirect URL is missing from the allow list, or differs from `redirectTo` in scheme, host or path.                                                                                   |
+| The browser shows the link but the app does not open | The scheme is not registered on that platform, or the intent filter is outside `.MainActivity`.                                                                                          |
+| The app opens but no `AuthSignedIn` arrives          | Flutter deep linking is still enabled and consumed the link, or the listener was attached after the link came in.                                                                        |
+| The exchange fails with a missing code verifier      | The flow was started on another device or browser, more than an hour ago, or before a sign out. Start it again.                                                                          |
+| The exchange fails on a link with an `access_token`  | The link comes from the implicit flow, an invite or the admin API. Ask the app owner before turning on `acceptImplicitTokens`: it lets a crafted link sign the app into another account. |
+| A link from an email works once, then fails          | Email links are single use and expire. Request a new one.                                                                                                                                |

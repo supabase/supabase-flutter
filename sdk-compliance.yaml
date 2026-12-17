@@ -269,6 +269,18 @@ features:
       - AuthClientOptions.autoRefreshToken
       - AuthClient.retryOptions
       - AuthClientOptions.retryOptions
+      - SupabaseRetryOptions
+      - SupabaseRetryOptions.SupabaseRetryOptions
+      - SupabaseRetryOptions.enabled
+      - SupabaseRetryOptions.count
+      - SupabaseRetryOptions.initialDelay
+      - SupabaseRetryOptions.maxDelay
+      - SupabaseRetryOptions.randomizationFactor
+      - SupabaseRetryOptions.copyWith
+      - SupabaseRetryOptions.delay
+      - SupabaseRetryOptions.==
+      - SupabaseRetryOptions.hashCode
+      - SupabaseRetryOptions.toString
   auth.session.subscribe_auth_events:
     status: implemented
     symbols:
@@ -966,7 +978,6 @@ features:
       - PostgrestRequestOptions.PostgrestRequestOptions
       - PostgrestRequestOptions.headers
       - PostgrestRequestOptions.retryEnabled
-      - PostgrestRequestOptions.retryCount
       - PostgrestRequestOptions.requestTimeout
       - PostgrestRequestOptions.abortSignal
       - PostgrestRequestOptions.copyWith
@@ -1726,16 +1737,10 @@ features:
   database.configuration.auto_retry:
     status: implemented
     symbols:
-      - PostgrestClient.retryOptions
-      - PostgrestClientOptions.retryOptions
+      - PostgrestClient.autoRetry
+      - PostgrestClientOptions.autoRetry
       - PostgrestClient.retryableStatusCodes
       - PostgrestBuilder.retry
-      - SupabaseRetryOptions
-      - SupabaseRetryOptions.enabled
-      - SupabaseRetryOptions.count
-      - SupabaseRetryOptions.initialDelay
-      - SupabaseRetryOptions.maxDelay
-      - SupabaseRetryOptions.randomizationFactor
     supporting_symbols:
       - PostgrestFilterBuilder.retry
       - PostgrestQueryBuilder.retry
@@ -1745,12 +1750,6 @@ features:
       - PostgrestTypedFilterBuilder.retry
       - PostgrestTypedQueryBuilder.retry
       - PostgrestTypedTransformBuilder.retry
-      - SupabaseRetryOptions.SupabaseRetryOptions
-      - SupabaseRetryOptions.copyWith
-      - SupabaseRetryOptions.delay
-      - SupabaseRetryOptions.==
-      - SupabaseRetryOptions.hashCode
-      - SupabaseRetryOptions.toString
   database.configuration.request_timeout:
     status: implemented
     symbols:
@@ -1822,6 +1821,9 @@ features:
       - PostgresTime.serverTime
     supporting_symbols:
       - PostgresTimestamp
+
+  database.observability.client_spans:
+    status: not_implemented
 
   # storage — file buckets
   storage.file_buckets.access_bucket:
@@ -2440,17 +2442,6 @@ features:
     status: implemented
     symbols:
       - IcebergRestCatalog.dropNamespace
-  storage.analytics.update_namespace_properties:
-    status: implemented
-    symbols:
-      - IcebergRestCatalog.updateNamespaceProperties
-    supporting_symbols:
-      - UpdateNamespacePropertiesResult
-      - UpdateNamespacePropertiesResult.UpdateNamespacePropertiesResult
-      - UpdateNamespacePropertiesResult.fromJson
-      - UpdateNamespacePropertiesResult.missing
-      - UpdateNamespacePropertiesResult.removed
-      - UpdateNamespacePropertiesResult.updated
   storage.analytics.create_table:
     status: implemented
     symbols:
@@ -2615,21 +2606,6 @@ features:
     status: implemented
     symbols:
       - IcebergRestCatalog.dropTable
-  storage.analytics.rename_table:
-    status: implemented
-    symbols:
-      - IcebergRestCatalog.renameTable
-  storage.analytics.register_table:
-    status: implemented
-    symbols:
-      - IcebergRestCatalog.registerTable
-    supporting_symbols:
-      - RegisterTableRequest
-      - RegisterTableRequest.RegisterTableRequest
-      - RegisterTableRequest.metadataLocation
-      - RegisterTableRequest.name
-      - RegisterTableRequest.overwrite
-      - RegisterTableRequest.toJson
   storage.analytics.load_namespace_metadata:
     status: implemented
     symbols:
@@ -2655,8 +2631,8 @@ features:
   storage.configuration.auto_retry:
     status: implemented
     symbols:
-      - StorageClientOptions.retryOptions
-      - SupabaseStorageClient.retryOptions
+      - StorageClientOptions.autoRetry
+      - SupabaseStorageClient.autoRetry
 
   # storage — errors
   storage.errors.error_codes:
@@ -2704,6 +2680,7 @@ features:
     symbols:
       - RealtimeChannel.sendBinaryBroadcastMessage
       - RealtimeChannel.sendBroadcastMessage
+      - TypedBroadcast.send
     supporting_symbols:
       - ChannelResponse
   realtime.channel.broadcast_http:
@@ -2711,6 +2688,7 @@ features:
     symbols:
       - RealtimeChannel.httpSend
       - RealtimeChannel.httpSendBinary
+      - TypedBroadcast.httpSend
   realtime.channel.broadcast_persist:
     status: implemented
     symbols:
@@ -2718,6 +2696,8 @@ features:
       - RealtimeChannel.httpSendBinary
       - RealtimeChannel.sendBinaryBroadcastMessage
       - RealtimeChannel.sendBroadcastMessage
+      - TypedBroadcast.httpSend
+      - TypedBroadcast.send
     supporting_symbols:
       - BroadcastPersistence
       - BroadcastPersistence.==
@@ -2798,12 +2778,19 @@ features:
     status: implemented
     symbols:
       - RealtimeChannel.onBroadcast
+      - RealtimeChannel.broadcast
+      - TypedBroadcast.stream
     supporting_symbols:
       - BinaryBroadcastPayload
       - BinaryBroadcastPayload.==
       - BinaryBroadcastPayload.BinaryBroadcastPayload
       - BinaryBroadcastPayload.bytes
       - BinaryBroadcastPayload.hashCode
+      - BroadcastEvent
+      - BroadcastEvent.BroadcastEvent
+      - BroadcastEvent.fromJson
+      - BroadcastEvent.name
+      - BroadcastEvent.toJson
       - BroadcastMessage
       - BroadcastMessage.==
       - BroadcastMessage.BroadcastMessage
@@ -2820,6 +2807,16 @@ features:
       - JsonBroadcastPayload.JsonBroadcastPayload
       - JsonBroadcastPayload.hashCode
       - JsonBroadcastPayload.value
+      - TypedBroadcast
+      - TypedBroadcastMessage
+      - TypedBroadcastMessage.==
+      - TypedBroadcastMessage.TypedBroadcastMessage
+      - TypedBroadcastMessage.event
+      - TypedBroadcastMessage.hashCode
+      - TypedBroadcastMessage.id
+      - TypedBroadcastMessage.isReplayed
+      - TypedBroadcastMessage.payload
+      - TypedBroadcastMessage.toString
   realtime.subscriptions.postgres_changes:
     status: implemented
     symbols:
@@ -3261,7 +3258,7 @@ features:
     no_public_symbols: true
   client.observability.client_info:
     status: implemented
-    note: "Every client sends the header on its own; no API configures it beyond overriding X-Client-Info through the global headers."
+    note: "Libraries supply their parameters through the clientInfoParameters argument of the SupabaseClient constructor and Supabase.initialize."
     no_public_symbols: true
   client.observability.trace_origination:
     status: implemented

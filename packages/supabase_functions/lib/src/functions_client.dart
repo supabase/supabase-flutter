@@ -245,8 +245,6 @@ class FunctionsClient {
     if (files != null) {
       final fields = _multipartFields(body);
 
-      // No content type is set here: a multipart request generates its own
-      // boundary while it is being finalized and sets the header itself.
       request =
           idleTimeout.multipartRequest(
               method.value,
@@ -264,9 +262,6 @@ class FunctionsClient {
       )..headers.addAll(finalHeaders);
 
       if (body != null) {
-        // The content type is set before the body, so that a body given as a
-        // string is encoded with the charset the caller asked for, and so that
-        // the charset `Request.body` fills in for itself is kept.
         bodyRequest.headers.putIfAbsent(
           HttpHeader.contentType,
           () => switch (body) {
@@ -282,9 +277,6 @@ class FunctionsClient {
           bodyRequest.bodyBytes = body;
         } else if (_isJson(bodyRequest.headers.mediaType ?? '') &&
             bodyRequest.encoding == utf8) {
-          // `Request.body` leaves a JSON content type as it is, so encoding
-          // straight to bytes sends the same request without the intermediate
-          // string.
           bodyRequest.bodyBytes = await _encodeJson(
             body,
             _jsonCodec.encodeBytes,
@@ -311,10 +303,6 @@ class FunctionsClient {
         isSuccessStatusCode(response.statusCode) && !isRelayError;
 
     if (responseType == 'text/event-stream' && isSuccessStatus) {
-      // Only a successful streaming response hands the live stream to the
-      // caller. On an error status there is nothing to stream, so the body is
-      // drained below to become the exception `details` and the connection
-      // isn't left open.
       return FunctionsResponse(
         data: response.stream,
         statusCode: response.statusCode,
@@ -327,10 +315,6 @@ class FunctionsClient {
     } on http.RequestAbortedException {
       rethrow;
     } catch (error) {
-      // A body that stops arriving on a success status leaves the caller with
-      // nothing usable, so it is a transport failure, and so is a timeout on
-      // any status. Otherwise, on an error status the status itself is the
-      // answer, so it is kept with the read error as the details.
       if (isSuccessStatus || error is TimeoutException) {
         throw _unreadableResponse(error, request);
       }
@@ -350,10 +334,6 @@ class FunctionsClient {
         try {
           decoded = await _jsonCodec.decodeBytes(bodyBytes);
         } on FormatException catch (error) {
-          // A body labeled JSON that doesn't parse is only tolerated on an
-          // error status, where the raw text still needs to reach the caller
-          // as the exception `details`. On a success status it's a real
-          // anomaly, so surface it instead of handing back a String.
           if (isSuccessStatus) throw _unreadableResponse(error, request);
           decoded = utf8.decode(bodyBytes, allowMalformed: true);
         }
@@ -515,7 +495,6 @@ class FunctionsClient {
     String? body,
   }) {
     final requestId = response.headers.requestId;
-    // HTTP/2, which a browser uses, has no reason phrase: it is then empty
     final reasonPhrase = response.reasonPhrase == ''
         ? null
         : response.reasonPhrase;

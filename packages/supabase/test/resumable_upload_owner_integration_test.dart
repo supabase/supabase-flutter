@@ -9,9 +9,6 @@ import 'package:test/test.dart';
 
 import 'utils.dart';
 
-// The bucket is covered by the policies of the storage_owner_folders
-// migration: a signed-in user may only write and read the objects under a
-// folder named after their user id.
 void main() {
   final runId = DateTime.now().millisecondsSinceEpoch;
   final bucketId = 'owner-folders-$runId';
@@ -85,7 +82,6 @@ void main() {
       final upload = owner.storage
           .from(bucketId)
           .resumableUploadBinary(path, data);
-      // The second chunk is only sent once the server holds the first.
       await upload.progress.firstWhere(
         (progress) =>
             progress.bytesUploaded > ResumableUploadOptions.defaultChunkSize,

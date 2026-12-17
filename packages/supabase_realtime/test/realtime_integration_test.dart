@@ -78,7 +78,7 @@ void main() {
       expect(channel.isJoined, isTrue);
     });
 
-    test('stops after a private channel join is denied', () async {
+    test('rejoins a denied private channel join that is retryable', () async {
       final channel = client.channel(
         'private-without-policy',
         const RealtimeChannelConfig(private: true),
@@ -93,24 +93,34 @@ void main() {
           )
           .listen(replies.add);
 
-      final denied = channel.onStatusChange.firstWhere(
-        (change) => change.status == RealtimeSubscribeStatus.channelError,
-      );
+      final deniedTwice = channel.onStatusChange
+          .where(
+            (change) => change.status == RealtimeSubscribeStatus.channelError,
+          )
+          .take(2)
+          .last;
       channel.subscribe();
-      await denied.timeout(const Duration(seconds: 15));
-      await Future<void>.delayed(const Duration(seconds: 4));
+      await deniedTwice.timeout(const Duration(seconds: 15));
 
-      expect(replies, hasLength(1));
-      expect(changes, hasLength(1));
+      await pumpEventQueue();
+      expect(replies, hasLength(2));
       expect(
-        changes.single.error,
+        replies.first.payload,
+        isA<Map<String, dynamic>>().having(
+          (payload) => payload['response'],
+          'response',
+          isNot(containsPair('retryable', false)),
+        ),
+      );
+      expect(
+        changes.first.error,
         isA<RealtimeException>().having(
           (error) => error.errorCode,
           'errorCode',
           'Unauthorized',
         ),
       );
-      expect(channel.isErrored, isTrue);
+      expect(channel.isJoinRejected, isFalse);
     });
 
     test('unsubscribes from a channel', () async {
@@ -501,8 +511,6 @@ void main() {
       return result.single.single! as int;
     }
 
-    // The server stores a message it does not acknowledge in the background,
-    // so it may not be there yet when the send completes.
     Future<int> eventuallyStoredCount(String topic) async {
       final deadline = DateTime.now().add(const Duration(seconds: 15));
       var count = await storedCount(topic);
@@ -550,8 +558,6 @@ void main() {
         await admin.close();
       }
 
-      // The server caches feature flags for up to 30 seconds, so wait until
-      // it stores a message.
       final probe = createRealtimeClient();
       try {
         final channel = probe.channel(

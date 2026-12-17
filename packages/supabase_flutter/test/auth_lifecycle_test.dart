@@ -49,7 +49,6 @@ void main() {
 
   setUp(() {
     periodicTimers = [];
-    // A previous test may have left the app paused.
     TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(
       AppLifecycleState.inactive,
     );

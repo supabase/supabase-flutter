@@ -16,9 +16,6 @@ class CustomHttpClient extends BaseClient {
     request.finalize();
 
     if (request.url.path.endsWith('slow')) {
-      // Hangs until the request is aborted, mirroring how a real client
-      // surfaces abortion. Without an abort trigger it responds immediately so
-      // non-abort tests don't stall.
       final abortTrigger = request is Abortable ? request.abortTrigger : null;
       if (abortTrigger != null) {
         return stallUntilAborted(request);
@@ -30,7 +27,6 @@ class CustomHttpClient extends BaseClient {
         headers: {"Content-Type": "application/json"},
       );
     } else if (request.url.path.endsWith('network-error')) {
-      // Simulate a transport failure before any response is received.
       throw ClientException('Connection failed', request.url);
     } else if (request.url.path.endsWith('relay-error')) {
       return StreamedResponse(
@@ -44,7 +40,6 @@ class CustomHttpClient extends BaseClient {
         reasonPhrase: "Internal Server Error",
       );
     } else if (request.url.path.endsWith("error-function")) {
-      //Return custom status code to check for usage of this client.
       return StreamedResponse(
         Stream.value(utf8.encode(jsonEncode({"key": "Hello World"}))),
         420,
@@ -55,7 +50,6 @@ class CustomHttpClient extends BaseClient {
         reasonPhrase: "Enhance Your Calm",
       );
     } else if (request.url.path.endsWith('error-sse')) {
-      // An error status that still carries a streaming content type.
       return StreamedResponse(
         Stream.value(utf8.encode('error: boom')),
         500,
@@ -166,11 +160,9 @@ class CustomHttpClient extends BaseClient {
       );
       headers = {"Content-Type": "application/json"};
     } else {
-      // Check if the request contains binary data (Uint8List)
       final isOctetStream =
           request.headers['Content-Type'] == 'application/octet-stream';
       if (isOctetStream) {
-        // Return the original binary data
         final bodyBytes = (request as Request).bodyBytes;
         stream = Stream.value(bodyBytes);
         headers = {"Content-Type": "application/octet-stream"};

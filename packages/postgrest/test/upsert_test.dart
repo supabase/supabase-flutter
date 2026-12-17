@@ -26,11 +26,8 @@ void main() {
     });
 
     test('upsert with List values and onConflict parameter', () async {
-      // Clean up the imported_data table before starting the test
       await postgrest.from('imported_data').delete().neq('id', 0);
 
-      // Test data - 3 rows with unique constraint on external_id +
-      // source_system
       final testData = [
         {
           'external_id': 'ext_001',
@@ -52,7 +49,6 @@ void main() {
         },
       ];
 
-      // Step 1: INSERT 3 rows (without onConflict)
       final insertResult = await postgrest
           .from('imported_data')
           .insert(testData)
@@ -63,8 +59,6 @@ void main() {
       expect(insertResult[1]['external_id'], 'ext_002');
       expect(insertResult[2]['external_id'], 'ext_003');
 
-      // Step 2: UPSERT with first row from test data (without onConflict) -
-      // should fail
       final duplicateData = [
         {
           'external_id': 'ext_001',
@@ -85,8 +79,6 @@ void main() {
         ),
       );
 
-      // Step 3: UPSERT with first row from test data (with onConflict) - should
-      // succeed
       final updatedData = [
         {
           'external_id': 'ext_001',
@@ -111,7 +103,6 @@ void main() {
       expect(upsertResult[0]['data']['name'], 'Successfully Updated Item 1');
       expect(upsertResult[0]['data']['value'], 175);
 
-      // Step 4: GET to confirm the UPSERT updated the row
       final verifyResult = await postgrest
           .from('imported_data')
           .select()
@@ -123,7 +114,6 @@ void main() {
       expect(verifyResult[0]['data']['name'], 'Successfully Updated Item 1');
       expect(verifyResult[0]['data']['value'], 175);
 
-      // Verify total count is still 3 (no new rows added, just updated)
       final allRows = await postgrest.from('imported_data').select();
       expect(allRows.length, 3);
     });
@@ -131,10 +121,8 @@ void main() {
     test(
       'upsert with List values and onConflict - multiple rows update',
       () async {
-        // Clean up the imported_data table before starting the test
         await postgrest.from('imported_data').delete().neq('id', 0);
 
-        // Test the fix with multiple rows in a single upsert operation
         final initialData = [
           {
             'external_id': 'batch_001',
@@ -150,10 +138,8 @@ void main() {
           },
         ];
 
-        // Insert initial data
         await postgrest.from('imported_data').insert(initialData).select();
 
-        // Update both rows in a single upsert operation
         final updateData = [
           {
             'external_id': 'batch_001',

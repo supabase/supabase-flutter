@@ -1,3 +1,12 @@
+## 0.11.0
+
+> Note: This release has breaking changes.
+
+ - **REFACTOR**: remove code comments ([#2386](https://github.com/supabase/supabase-flutter/issues/2386)). ([53dcfa63](https://github.com/supabase/supabase-flutter/commit/53dcfa63a403e7a53a89ba8406696586ecf21281))
+ - **DOCS**: bring the package skills up to date with main ([#2381](https://github.com/supabase/supabase-flutter/issues/2381)). ([f07bab53](https://github.com/supabase/supabase-flutter/commit/f07bab53eff5af2297c1880e3c825b4084089eb7))
+ - **BREAKING** **FIX**(supabase_typegen): keep contextual keywords such as type as member names ([#2384](https://github.com/supabase/supabase-flutter/issues/2384)). ([0e63cacf](https://github.com/supabase/supabase-flutter/commit/0e63cacf35d349b9814bd32b0544f07262116bef))
+ - **BREAKING** **FEAT**: align PostgREST and Storage automatic retry with the auto_retry specs ([#2379](https://github.com/supabase/supabase-flutter/issues/2379)). ([0d4ea14e](https://github.com/supabase/supabase-flutter/commit/0d4ea14eed98e256bee3e0b4ffff0b49c1d0038f))
+
 ## 0.10.1
 
  - Update a dependency to the latest release.

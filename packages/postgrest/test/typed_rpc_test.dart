@@ -1,4 +1,5 @@
 import 'package:postgrest/postgrest.dart';
+import 'package:supabase_common/supabase_common.dart' show runWithRetryJitter;
 import 'package:supabase_test/supabase_test.dart';
 import 'package:test/test.dart';
 
@@ -296,13 +297,16 @@ void main() {
       final retrying = PostgrestClient(
         'http://localhost/rest/v1',
         httpClient: httpClient,
-        retryOptions: const SupabaseRetryOptions(initialDelay: Duration.zero),
+        autoRetry: false,
       );
       addTearDown(retrying.dispose);
 
-      final books = await retrying.rpc
-          .rows('search_books', rowFromJson: Book.new, get: true)
-          .retry(count: 1);
+      final books = await runWithRetryJitter(
+        0,
+        () => retrying.rpc
+            .rows('search_books', rowFromJson: Book.new, get: true)
+            .retry(),
+      );
 
       expect(books, hasLength(2));
       expect(httpClient.requests, hasLength(2));
@@ -313,14 +317,11 @@ void main() {
       final retrying = PostgrestClient(
         'http://localhost/rest/v1',
         httpClient: httpClient,
-        retryOptions: const SupabaseRetryOptions(initialDelay: Duration.zero),
       );
       addTearDown(retrying.dispose);
 
       await expectLater(
-        () => retrying.rpc
-            .rows('search_books', rowFromJson: Book.new)
-            .retry(count: 1),
+        () => retrying.rpc.rows('search_books', rowFromJson: Book.new).retry(),
         throwsA(isA<PostgrestException>()),
       );
       expect(httpClient.requests, hasLength(1));

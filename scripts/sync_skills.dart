@@ -1,11 +1,6 @@
-// Renders the package skills in skills_src/ into the skills/ folder of every
-// package that ships them, and links the repository files they reference.
-// `dart pub publish` packs a symlink as the file it points to. Run with
-// --check to fail when the committed output is out of date instead of writing
-// it.
-
 import 'dart:io';
 
+import 'src/markdown_anchors.dart';
 import 'src/markdown_tables.dart';
 
 class _Target {
@@ -115,6 +110,7 @@ void main(List<String> arguments) {
       ..writeAll(relativeLinks.map((match) => '  ${match[0]}\n'));
     exitCode = 1;
   }
+  _checkMigrationGuideLinks();
   for (final MapEntry(key: path, value: target) in expectedLinks.entries) {
     final link = Link(path);
     if (link.existsSync() && link.targetSync() == target) continue;
@@ -215,4 +211,41 @@ void _delete(String path) {
       FileSystemEntityType.notFound) {
     File(path).deleteSync();
   }
+}
+
+/// Fails when a skill links to a section of MIGRATION.md that does not exist,
+/// or when the migrate-v3 skill leaves out a change that the guide lists as
+/// one the compiler will not catch.
+void _checkMigrationGuideLinks() {
+  final guide = File('MIGRATION.md').readAsStringSync();
+  final sections = headingAnchors(guide);
+  for (final source in Directory(
+    'skills_src',
+  ).listSync(recursive: true).whereType<File>()) {
+    final missing = RegExp(r'migration-v2-v3\.md#([^)\s]+)\)')
+        .allMatches(source.readAsStringSync())
+        .map((match) => match[1]!)
+        .where((anchor) => !sections.contains(anchor));
+    if (missing.isEmpty) continue;
+    stderr
+      ..writeln('${source.path} links to sections MIGRATION.md does not have:')
+      ..writeAll(missing.map((anchor) => '  #$anchor\n'));
+    exitCode = 1;
+  }
+
+  const heading = '### Changes the compiler will not catch';
+  final start = guide.indexOf(heading);
+  final end = guide.indexOf('\n### ', start + heading.length);
+  final migrateSkill = File(
+    'skills_src/migrate-v3/SKILL.md.tmpl',
+  ).readAsStringSync();
+  final uncovered = inPageLinks(
+    guide.substring(start, end),
+  ).where((anchor) => !migrateSkill.contains('migration-v2-v3.md#$anchor)'));
+  if (uncovered.isEmpty) return;
+  stderr
+    ..writeln('skills_src/migrate-v3 has no row in step 7 for these changes')
+    ..writeln('the compiler will not catch:')
+    ..writeAll(uncovered.map((anchor) => '  #$anchor\n'));
+  exitCode = 1;
 }

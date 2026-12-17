@@ -1,4 +1,3 @@
-// The typed table access API under test is annotated @experimental.
 // ignore_for_file: experimental_member_use
 
 import 'dart:async';
@@ -160,7 +159,6 @@ void main() {
         'X-Transform': 'transform',
       });
       expect(options.retryEnabled, isFalse);
-      expect(options.retryCount, isNull);
       expect(options.requestTimeout, const Duration(seconds: 3));
       expect(options.abortSignal, same(abortSignal));
     });
@@ -175,7 +173,6 @@ void main() {
       final options = executor.onlyRequest.options;
       expect(options.headers, isEmpty);
       expect(options.retryEnabled, isNull);
-      expect(options.retryCount, isNull);
       expect(options.requestTimeout, isNull);
       expect(options.abortSignal, isNull);
     });

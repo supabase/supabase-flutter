@@ -9,10 +9,7 @@ void main() {
   late MockSupabaseHttpClient httpClient;
   late SupabaseClient supabase;
 
-  void initializeWith({
-    SupabaseRetryOptions retryOptions = const SupabaseRetryOptions(),
-    Duration? requestTimeout,
-  }) {
+  void initializeWith({bool autoRetry = true, Duration? requestTimeout}) {
     supabase = SupabaseClient(
       'http://localhost:9999',
       supabaseKey,
@@ -21,38 +18,26 @@ void main() {
         asyncStorage: MemoryAuthAsyncStorage(),
       ),
       postgrestOptions: PostgrestClientOptions(
-        retryOptions: retryOptions,
+        autoRetry: autoRetry,
         requestTimeout: requestTimeout,
       ),
     );
   }
 
-  void initialize({
-    required List<int> statuses,
-    required SupabaseRetryOptions retryOptions,
-  }) {
-    httpClient.stubStatuses(statuses, body: []);
-    initializeWith(retryOptions: retryOptions);
+  /// A client whose retries are off, so a request that fails on the first
+  /// response proves that the options reached the PostgREST client.
+  void initializeWithoutRetries() {
+    httpClient.stubStatuses([503, 200], body: []);
+    initializeWith(autoRetry: false);
   }
 
   void initializeStalled() {
     httpClient.stubStall();
     initializeWith(
-      retryOptions: const SupabaseRetryOptions(count: 0),
+      autoRetry: false,
       requestTimeout: const Duration(milliseconds: 50),
     );
   }
-
-  /// The default of three retries gives up before the fifth response, so a
-  /// request that recovers on it proves that the configured options were used
-  /// and not the default ones.
-  void initializeWithCustomRetryCount() => initialize(
-    statuses: [503, 503, 503, 503, 200],
-    retryOptions: const SupabaseRetryOptions(
-      count: 5,
-      initialDelay: Duration.zero,
-    ),
-  );
 
   setUp(() {
     httpClient = MockSupabaseHttpClient();
@@ -62,43 +47,25 @@ void main() {
     await supabase.dispose();
   });
 
-  test('from() retries with the configured retry options', () async {
-    initializeWithCustomRetryCount();
+  final requests = <String, Future<Object?> Function(SupabaseClient)>{
+    'from()': (client) => client.from('todos').select(),
+    'schema().from()': (client) =>
+        client.schema('personal').from('todos').select(),
+    'rpc()': (client) => client.rpc('get_todos', params: {}, get: true),
+  };
 
-    await supabase.from('todos').select();
+  for (final MapEntry(key: name, value: send) in requests.entries) {
+    test('$name honors disabled retries', () async {
+      initializeWithoutRetries();
 
-    expect(httpClient.requests, hasLength(5));
-  });
+      await expectLater(
+        () => send(supabase),
+        throwsA(isA<PostgrestApiException>()),
+      );
 
-  test('from() honors disabled retries', () async {
-    initialize(
-      statuses: [503, 503, 200],
-      retryOptions: const SupabaseRetryOptions(enabled: false),
-    );
-
-    await expectLater(
-      () => supabase.from('todos').select(),
-      throwsA(isA<PostgrestApiException>()),
-    );
-
-    expect(httpClient.requests, hasLength(1));
-  });
-
-  test('schema().from() retries with the configured retry options', () async {
-    initializeWithCustomRetryCount();
-
-    await supabase.schema('personal').from('todos').select();
-
-    expect(httpClient.requests, hasLength(5));
-  });
-
-  test('rpc() retries with the configured retry options', () async {
-    initializeWithCustomRetryCount();
-
-    await supabase.rpc('get_todos', params: {}, get: true);
-
-    expect(httpClient.requests, hasLength(5));
-  });
+      expect(httpClient.requests, hasLength(1));
+    });
+  }
 
   test('from() times out with the configured request timeout', () async {
     initializeStalled();

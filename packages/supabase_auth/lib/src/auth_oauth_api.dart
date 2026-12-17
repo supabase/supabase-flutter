@@ -102,9 +102,6 @@ sealed class OAuthAuthorizationResponse {
   const OAuthAuthorizationResponse();
 
   factory OAuthAuthorizationResponse.fromJson(Map<String, dynamic> json) {
-    // When consent was already granted, the server short-circuits the flow and
-    // returns a redirect-only body ({"redirect_url": ...}) with no client or
-    // user information.
     return json.containsKey('redirect_url')
         ? OAuthAuthorizationRedirectResponse.fromJson(json)
         : OAuthAuthorizationDetailsResponse.fromJson(json);

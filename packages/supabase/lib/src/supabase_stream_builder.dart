@@ -329,7 +329,7 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
             unawaited(_fetchSnapshot());
           }
           // ignore: invalid_use_of_internal_member
-          if (channel.isErrored) {
+          if (channel.isErrored && !channel.isJoinRejected) {
             clientLogger.fine(
               'stream channel for table: $_table rejoins after '
               '${change.status.name}',
@@ -580,14 +580,12 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
   Stream<E> asyncMap<E>(
     FutureOr<E> Function(SupabaseStreamEvent event) convert,
   ) {
-    // Copied from [Stream.asyncMap]
-
     final controller = ReplaySubject<E>();
 
     controller.onListen = () {
       StreamSubscription<SupabaseStreamEvent> subscription = listen(
         null,
-        onError: controller.addError, // Avoid Zone error replacement.
+        onError: controller.addError,
         onDone: () => unawaited(controller.close()),
       );
       FutureOr<void> add(E value) {
@@ -625,12 +623,11 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
   Stream<E> asyncExpand<E>(
     Stream<E>? Function(SupabaseStreamEvent event) convert,
   ) {
-    //Copied from [Stream.asyncExpand]
     final controller = ReplaySubject<E>();
     controller.onListen = () {
       StreamSubscription<SupabaseStreamEvent> subscription = listen(
         null,
-        onError: controller.addError, // Avoid Zone error replacement.
+        onError: controller.addError,
         onDone: () => unawaited(controller.close()),
       );
       subscription.onData((SupabaseStreamEvent event) {

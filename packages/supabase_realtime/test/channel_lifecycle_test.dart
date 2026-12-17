@@ -119,8 +119,6 @@ void main() {
       expect(client.channels, [channel]);
     });
 
-    // A client whose first socket closes only once [closeHandshake]
-    // completes, and whose stream cancels only after [streamCancel].
     void useSlowClosingClient(
       Completer<void> closeHandshake,
       Completer<void> streamCancel,
@@ -176,7 +174,6 @@ void main() {
         expect(channel.isJoined, isTrue);
         expect(transport.joinedTopics, ['realtime:second']);
 
-        // The cleanup of the old socket leaves the new one's heartbeat on.
         streamCancel.complete();
         async.elapse(client.heartbeatInterval);
         expect(sentEvents('heartbeat'), hasLength(1));

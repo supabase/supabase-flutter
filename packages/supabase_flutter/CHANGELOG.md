@@ -1,3 +1,16 @@
+## 3.0.0-dev.22
+
+> Note: This release has breaking changes.
+
+ - **REFACTOR**: remove code comments ([#2386](https://github.com/supabase/supabase-flutter/issues/2386)). ([53dcfa63](https://github.com/supabase/supabase-flutter/commit/53dcfa63a403e7a53a89ba8406696586ecf21281))
+ - **FIX**(supabase_flutter): cancel the armed reconnect of a dropped socket on pause ([#2353](https://github.com/supabase/supabase-flutter/issues/2353)). ([387f99b8](https://github.com/supabase/supabase-flutter/commit/387f99b889268fd29ec74bcef2b2d2e390cdda16))
+ - **FEAT**(realtime): typed broadcasts with channel.broadcast(event) ([#2373](https://github.com/supabase/supabase-flutter/issues/2373)). ([ccec61c1](https://github.com/supabase/supabase-flutter/commit/ccec61c143b0a192731d02030b0e2676541d3f5f))
+ - **FEAT**(supabase): let a library add its own X-Client-Info parameters ([#2336](https://github.com/supabase/supabase-flutter/issues/2336)). ([7394f932](https://github.com/supabase/supabase-flutter/commit/7394f9325423c90fef608f8e0d3303f249192bee))
+ - **DOCS**: bring the package skills up to date with main ([#2381](https://github.com/supabase/supabase-flutter/issues/2381)). ([f07bab53](https://github.com/supabase/supabase-flutter/commit/f07bab53eff5af2297c1880e3c825b4084089eb7))
+ - **DOCS**: fix the first steps of the v3 migration for agents ([#2383](https://github.com/supabase/supabase-flutter/issues/2383)). ([72eb8ae5](https://github.com/supabase/supabase-flutter/commit/72eb8ae57185204a04243ac7dac2e215ffa70b0c))
+ - **DOCS**: point agents to the migration skill and keep the skills updated ([#2380](https://github.com/supabase/supabase-flutter/issues/2380)). ([96c5ef74](https://github.com/supabase/supabase-flutter/commit/96c5ef7432607b16560c96b92d7b68deb3495c9c))
+ - **BREAKING** **FEAT**: align PostgREST and Storage automatic retry with the auto_retry specs ([#2379](https://github.com/supabase/supabase-flutter/issues/2379)). ([0d4ea14e](https://github.com/supabase/supabase-flutter/commit/0d4ea14eed98e256bee3e0b4ffff0b49c1d0038f))
+
 ## 3.0.0-dev.21
 
  - **FIX**: let a custom X-Client-Info in any casing replace the default ([#2337](https://github.com/supabase/supabase-flutter/issues/2337)). ([c1a5b413](https://github.com/supabase/supabase-flutter/commit/c1a5b413276cdd5684a3159776ff6aacf654b289))

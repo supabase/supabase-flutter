@@ -49,7 +49,6 @@ class RealtimeChannel {
     _joinPush.receive(PushStatus.ok, (_) {
       _state = ChannelState.joined;
       _rejoinTimer.reset();
-      _refreshedTokenForRejoin = false;
       for (final pushEvent in _pushBuffer) {
         pushEvent.send();
       }
@@ -67,9 +66,6 @@ class RealtimeChannel {
         droppedPush.trigger(PushStatus.error, {});
       }
       _failPresencePushes();
-      // Deferred so that bindings registered after this one (such as the
-      // status forwarding set up in [subscribe]) still run for this close
-      // event before their controllers are closed.
       scheduleMicrotask(_closeStreamControllers);
     });
 
@@ -81,10 +77,6 @@ class RealtimeChannel {
       _state = ChannelState.errored;
       _failPresencePushes();
       if (socket.isConnected) {
-        // A phx_error from the server, which carries the join ref, fails a
-        // join in flight that the rejoin sends again, so its reply is not
-        // worth waiting for. An error the client raises itself has no ref and
-        // keeps the join timeout, which reports an outage.
         if (ref != null) {
           _joinPush.destroy();
         }
@@ -98,26 +90,15 @@ class RealtimeChannel {
       }
       _state = ChannelState.errored;
       final reason = _joinErrorReason(error);
-      final recovery = JoinRecovery.classify(reason);
-      final refreshedToken = _refreshedTokenForRejoin;
-      _refreshedTokenForRejoin = false;
-      if (recovery == JoinRecovery.fail ||
-          (recovery == JoinRecovery.refreshToken && refreshedToken)) {
+      if (endsSubscription(error)) {
         _rejectJoin(reason);
         return;
       }
       if (!socket.isConnected) {
         return;
       }
-      if (recovery == JoinRecovery.refreshToken) {
-        _refreshedTokenForRejoin = true;
-        unawaited(_refreshTokenAndRejoin(reason));
-        return;
-      }
       _rejoinTimer.scheduleTimeout(
-        delay: recovery == JoinRecovery.backOff
-            ? RetryTimer.rateLimitedRejoinDelay
-            : null,
+        delay: isRateLimited(reason) ? RetryTimer.rateLimitedRejoinDelay : null,
       );
     });
 
@@ -129,7 +110,6 @@ class RealtimeChannel {
         'Channel join timeout: $topic after ${_joinPush.timeout}',
       );
       _state = ChannelState.errored;
-      _refreshedTokenForRejoin = false;
       if (socket.isConnected) {
         _rejoinTimer.scheduleTimeout();
       }
@@ -214,14 +194,10 @@ class RealtimeChannel {
   /// repeated calls with the same event reuse one binding.
   final Map<String, Stream<BroadcastMessage>> _broadcastStreams = {};
 
-  /// Whether the server rejected the last join with an error that a retry
-  /// cannot fix, so the channel waits for [subscribe] or a new access token
-  /// instead of rejoining.
+  /// Whether the server marked the last join error as not retryable, so the
+  /// channel waits for [subscribe] or a new access token instead of
+  /// rejoining.
   bool _isJoinRejected = false;
-
-  /// Whether the access token was already refreshed for a join rejected with
-  /// an expired token, so a second expired token rejection is final.
-  bool _refreshedTokenForRejoin = false;
 
   /// Whether the joins of the current subscription ask the server for
   /// presence, fixed when [subscribe] runs so every rejoin asks the same.
@@ -237,8 +213,7 @@ class RealtimeChannel {
   /// The client version sent with the join.
   String? _joinVersion;
 
-  /// Whether the server rejected the last join with an error that a retry
-  /// cannot fix, such as a row level security policy denying the topic.
+  /// Whether the server marked the last join error as not retryable.
   @internal
   bool get isJoinRejected => _isJoinRejected;
 
@@ -253,23 +228,6 @@ class RealtimeChannel {
     realtimeLogger.warning('Channel join rejected: $topic ($reason)');
     _isJoinRejected = true;
     _rejoinTimer.reset();
-  }
-
-  /// Rejoins with a fresh access token after a join rejected for an expired
-  /// one, or gives up when the refresh did not produce a new token.
-  Future<void> _refreshTokenAndRejoin(String reason) async {
-    realtimeLogger.fine('Channel join token expired: $topic, refreshing it');
-    final expiredToken = socket.accessToken;
-    await socket.refreshAccessToken();
-    if (!isErrored || _isJoinRejected || !socket.isConnected) {
-      return;
-    }
-    if (socket.accessToken == expiredToken) {
-      _refreshedTokenForRejoin = false;
-      _rejectJoin(reason);
-      return;
-    }
-    rejoin();
   }
 
   /// Clears a rejected join so the channel rejoins like any errored channel,
@@ -337,9 +295,8 @@ class RealtimeChannel {
   /// channel returned by [RealtimeClient.channel] for a name already in use
   /// can be subscribed without checking its state first.
   ///
-  /// A join that fails or times out is retried with backoff. A join the
-  /// server rejects for good, for example because a row level security
-  /// policy denies the topic, reports
+  /// A join that fails or times out is retried with backoff. A join error
+  /// the server marks as not retryable reports
   /// [RealtimeSubscribeStatus.channelError] and stops. Call [subscribe] again
   /// to retry it once the cause is fixed; a new access token retries it as
   /// well.
@@ -372,17 +329,6 @@ class RealtimeChannel {
       _addStatus(RealtimeSubscribeStatus.closed);
     });
 
-    // A `postgres_changes` subscription's replication setup happens
-    // asynchronously on the server, AFTER the phoenix join succeeds. The join
-    // reply optimistically echoes the requested config (with server-assigned
-    // binding ids), so the join is reported as `subscribed` before the
-    // replication is actually live. If that setup then fails (e.g. RLS denies
-    // under a stale/expired token, or the server declines), the verdict
-    // arrives on a later `system` event with status `error` -- which is
-    // otherwise only exposed via `onSystemEvents` (for debugging) and never
-    // reaches the status stream. The result is a channel that reports
-    // `subscribed` yet delivers nothing. Forward it as `channelError` so
-    // consumers can detect and recover from the failed subscription.
     onEvents('system', const ChannelFilter(), (payload, _) {
       if (payload is! Map<String, dynamic>) {
         return;
@@ -416,11 +362,16 @@ class RealtimeChannel {
         .receive(PushStatus.error, (error) {
           _state = ChannelState.errored;
           final reply = jsonObject(error, description: 'the join error');
+          final reason = _joinErrorReason(error);
           _addStatus(
             RealtimeSubscribeStatus.channelError,
             RealtimeException(
-              reply.isNotEmpty ? reply.values.join(', ') : 'error',
-              errorCode: joinErrorCode(_joinErrorReason(error)),
+              reason.isNotEmpty
+                  ? reason
+                  : reply.isNotEmpty
+                  ? reply.values.join(', ')
+                  : 'error',
+              errorCode: joinErrorCode(reason),
             ),
           );
         })
@@ -485,10 +436,6 @@ class RealtimeChannel {
         ),
       };
 
-      // NOTE: `select` is intentionally not part of this equality check
-      // (mirroring supabase-js), so a server that echoes `select` back in a
-      // slightly different shape does not force a spurious unsubscribe. The
-      // client binding keeps its own `select` regardless.
       if (echo == null ||
           !_listensToSameRows(
             ChannelFilter.fromJson(echo),
@@ -728,6 +675,25 @@ class RealtimeChannel {
     );
   }
 
+  /// The broadcasts of [event] on this channel, with payloads of type [T].
+  ///
+  /// Listen with [TypedBroadcast.stream], and send with [TypedBroadcast.send]
+  /// or [TypedBroadcast.httpSend]. The event name and the payload type both
+  /// come from [event], so a payload of the wrong type does not compile.
+  ///
+  /// ```dart
+  /// final cursors = channel.broadcast(cursorEvent);
+  /// cursors.stream().listen(
+  ///   (message) => print('cursor moved to ${message.payload.x}'),
+  ///   onError: (Object error) => print('unreadable cursor: $error'),
+  /// );
+  /// channel.subscribe();
+  ///
+  /// await cursors.send(const Cursor(30));
+  /// ```
+  TypedBroadcast<T> broadcast<T>(BroadcastEvent<T> event) =>
+      TypedBroadcast._(this, event);
+
   static const _broadcastEnvelopeKeys = {'type', 'event', 'meta'};
   static const _v2ReservedBroadcastKeys = {
     ..._broadcastEnvelopeKeys,
@@ -905,9 +871,6 @@ class RealtimeChannel {
   ) {
     final controller = StreamController<T>.broadcast();
 
-    // Once a subscribed channel has closed it cannot be joined again, and the
-    // one-shot cleanup that completes the event streams has already run, so
-    // hand out an already-closed stream instead of one that never completes.
     if (_joinedOnce && isClosed) {
       unawaited(controller.close());
       return controller.stream;
@@ -989,7 +952,6 @@ class RealtimeChannel {
       pushEvent.send();
     } else {
       pushEvent.startTimeout();
-      // A push that timed out is never sent, so it does not wait for the join.
       pushEvent.receive(
         PushStatus.timeout,
         (_) => _pushBuffer.remove(pushEvent),
@@ -1334,8 +1296,6 @@ class RealtimeChannel {
     }
 
     if (isUnacknowledgedBroadcast) {
-      // No reply will arrive, so the reply binding and the timeout are only
-      // kept while the message waits in the buffer.
       void completeSent() {
         push.destroy();
         complete(ChannelResponse.ok);
@@ -1413,7 +1373,6 @@ class RealtimeChannel {
       trigger(ChannelEvent.close.eventName(), 'leave', joinRef);
     }
 
-    // Destroy joinPush to avoid connection timeouts during unsubscription phase
     _joinPush.destroy();
 
     final completer = Completer<ChannelResponse>();
@@ -1440,8 +1399,6 @@ class RealtimeChannel {
           }
         });
 
-    // Without a connection the server has already dropped the channel, and a
-    // buffered leave would reach it after a newer join on the same topic.
     if (socket.isConnected) {
       leavePush.send();
     } else {
@@ -1653,4 +1610,73 @@ class RealtimeChannel {
   /// Whether the channel is in the process of leaving.
   @internal
   bool get isLeaving => _state == ChannelState.leaving;
+}
+
+/// A [BroadcastEvent] bound to a [RealtimeChannel], returned by
+/// [RealtimeChannel.broadcast].
+final class TypedBroadcast<T> {
+  const TypedBroadcast._(this._channel, this._event);
+
+  final RealtimeChannel _channel;
+  final BroadcastEvent<T> _event;
+
+  /// The broadcasts of the event, like [RealtimeChannel.onBroadcast] with
+  /// each payload decoded through [BroadcastEvent.fromJson].
+  ///
+  /// A message whose payload is not a JSON object, or that `fromJson` throws
+  /// on, arrives as an error event and the stream keeps going, so one bad
+  /// message from another client does not stop the listener. Pass `onError`
+  /// to [Stream.listen] to handle it, since without one the error goes to the
+  /// uncaught error handler of the zone.
+  Stream<TypedBroadcastMessage<T>> stream() {
+    return _channel
+        .onBroadcast(event: _event.name)
+        .map(
+          (message) => TypedBroadcastMessage(
+            event: message.event,
+            payload: switch (message.payload) {
+              JsonBroadcastPayload(value: final Map<String, dynamic> json) =>
+                _event.fromJson(json),
+              final payload => throw FormatException(
+                'Expected the payload of the "${message.event}" broadcast to '
+                'be a JSON object, got $payload',
+              ),
+            },
+            id: message.id,
+            isReplayed: message.isReplayed,
+          ),
+        );
+  }
+
+  /// Sends [payload] over the WebSocket, encoded with
+  /// [BroadcastEvent.toJson].
+  ///
+  /// Works and fails as [RealtimeChannel.sendBroadcastMessage] does.
+  Future<ChannelResponse> send(
+    T payload, {
+    BroadcastPersistence? persist,
+  }) => Future.sync(
+    () => _channel.sendBroadcastMessage(
+      event: _event.name,
+      payload: _event.toJson(payload),
+      persist: persist,
+    ),
+  );
+
+  /// Sends [payload] over the REST API, encoded with [BroadcastEvent.toJson],
+  /// so the channel does not have to be subscribed.
+  ///
+  /// Works and fails as [RealtimeChannel.httpSend] does.
+  Future<void> httpSend(
+    T payload, {
+    Duration? timeout,
+    BroadcastPersistence? persist,
+  }) => Future.sync(
+    () => _channel.httpSend(
+      event: _event.name,
+      payload: _event.toJson(payload),
+      timeout: timeout,
+      persist: persist,
+    ),
+  );
 }

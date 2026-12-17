@@ -192,7 +192,6 @@ void main() {
       expect(socket.connectionState, SocketState.open);
 
       expect(connection, isA<IOWebSocketChannel>());
-      //! Not verifying connection url
     });
 
     test('emits connection state events on the streams', () async {
@@ -210,7 +209,6 @@ void main() {
       expect(statuses, [RealtimeConnectionStatus.open]);
 
       await socket.sendHeartbeat();
-      // need to wait for event to trigger
       await Future.delayed(const Duration(seconds: 1));
       expect(lastMessage.event, 'heartbeat');
 
@@ -374,8 +372,6 @@ void main() {
 
       final mockedSocket = RealtimeClient(
         socketEndpoint,
-        // Reconnect almost immediately so the test doesn't wait for the
-        // default backoff.
         reconnectAfter: (tries) => const Duration(milliseconds: 20),
         transport: (url, headers) {
           connectCount++;
@@ -386,17 +382,12 @@ void main() {
       await mockedSocket.connect();
       expect(connectCount, 1);
 
-      // Simulate the server dropping the connection: `onDone` fires, the socket
-      // is marked closed and a reconnect is scheduled.
       await streamController.close();
       await Future.delayed(const Duration(milliseconds: 5));
       expect(mockedSocket.connectionState, SocketState.closed);
 
-      // The user disconnects explicitly while the socket is already closed.
       await mockedSocket.disconnect();
 
-      // Wait past the reconnect delay; the scheduled reconnect must be
-      // canceled.
       await Future.delayed(const Duration(milliseconds: 60));
       expect(
         connectCount,
@@ -434,8 +425,6 @@ void main() {
       var connectCount = 0;
       final mockedSocket = RealtimeClient(
         socketEndpoint,
-        // Large delay so the automatic reconnect stays dormant during the
-        // test and the manual reconnect below is what reopens the socket.
         reconnectAfter: (tries) => const Duration(seconds: 100),
         transport: (url, headers) {
           connectCount++;
@@ -447,13 +436,10 @@ void main() {
       expect(connectCount, 1);
       expect(mockedSocket.connectionState, SocketState.open);
 
-      // Simulate the server dropping the connection.
       await firstController.close();
       await Future.delayed(const Duration(milliseconds: 5));
       expect(mockedSocket.connectionState, SocketState.closed);
 
-      // A manual reconnect must open a fresh connection instead of being a
-      // no-op because `connection` still references the dropped socket.
       await mockedSocket.connect();
       expect(
         connectCount,
@@ -502,19 +488,14 @@ void main() {
         },
         transport: (url, headers) {
           attempt++;
-          // Fail the first attempts so the client keeps retrying, then let it
-          // connect so the reconnect loop stops.
           return attempt <= 3 ? failingChannel : successChannel;
         },
       );
 
       await mockedSocket.connect();
 
-      // Wait for the failing attempts to cycle and the fourth to connect.
       await Future.delayed(const Duration(milliseconds: 100));
 
-      // The retry counter must grow (1, 2, 3, ...) across reconnect attempts
-      // instead of being reset to 1 on every `disconnect()` in `_reconnect`.
       expect(triesSeen.take(3), [1, 2, 3]);
       expect(mockedSocket.connectionState, SocketState.open);
 
@@ -527,7 +508,6 @@ void main() {
 
       final disconnectFuture = socket.disconnect();
 
-      // `connectionState` stays `closed` during disconnect
       expect(socket.connectionState, SocketState.disconnecting);
       await disconnectFuture;
       expect(socket.connectionState, SocketState.disconnected);
@@ -564,7 +544,6 @@ void main() {
       expect(mockedSocket.connectionState, SocketState.open);
 
       await mockedSocket.disconnect();
-      // Wait for the async stream delivery of the close event.
       await Future<void>.delayed(Duration.zero);
       expect(mockedSocket.connectionState, SocketState.disconnected);
       expect(mockedSocket.connection, isNull);
@@ -574,8 +553,6 @@ void main() {
       await streamController.close();
     });
   });
-
-  //! Note: not checking connection states since it is based on an enum.
 
   group('channel', () {
     const tTopic = 'topic';
@@ -722,8 +699,6 @@ void main() {
     });
 
     test('keeps the other channels when none of them have joined', () {
-      // Channels that have never subscribed all share the empty join ref, so
-      // matching on it removed every one of them at once.
       final socket = RealtimeClient(socketEndpoint);
       final channel1 = socket.channel('topic-1');
       socket.channel('topic-2');
@@ -752,8 +727,6 @@ void main() {
 
     test('a close message that removes its channels does not break the '
         'dispatch to the other members of the topic', () {
-      // A phx_close trigger removes its channel from the client synchronously,
-      // which must not invalidate the dispatch iteration over the members.
       final socket = RealtimeClient(socketEndpoint);
       final channel1 = RealtimeChannel('realtime:topic', socket);
       final channel2 = RealtimeChannel('realtime:topic', socket);
@@ -935,8 +908,6 @@ void main() {
     const event = ChannelEvent.leave;
     const payload = 'payload';
     const ref = 'ref';
-    // Protocol 2.0.0 text frames are positional arrays:
-    // [join_ref, ref, topic, event, payload].
     final jsonData = json.encode([
       null,
       ref,
@@ -1136,18 +1107,17 @@ void main() {
       final event = utf8.encode('cursor');
       final payload = utf8.encode(json.encode({'x': 1}));
       final frame = Uint8List.fromList([
-        4, // kind: userBroadcast
+        4,
         topic.length,
         event.length,
-        0, // metadata size
-        1, // payload encoding: json
+        0,
+        1,
         ...topic,
         ...event,
         ...payload,
       ]);
 
       socket.onConnectionMessage(frame);
-      // Wait for the async stream delivery of the broadcast event.
       await Future<void>.delayed(Duration.zero);
 
       expect(
@@ -1343,7 +1313,6 @@ void main() {
 
       verify(() => erroredChannel.rejoin()).called(1);
       verifyNever(() => healthyChannel.rejoin());
-      // Wait for the async stream delivery of the open event.
       await Future<void>.delayed(Duration.zero);
       expect(opens, 1);
       expect(socket.connectionState, SocketState.open);
@@ -1407,13 +1376,9 @@ void main() {
         });
         channel.subscribe();
 
-        // The join is buffered while the socket is still connecting and the
-        // token has not resolved yet, so it carries no access_token.
         expect(socket.sendBuffer, isNotEmpty);
         expect(capturedMessages, isEmpty);
 
-        // Once the connection is ready the token is resolved and the buffered
-        // join is re-sent with the token patched into its payload.
         readyCompleter.complete();
         final joinFrame = await joinSent.future.timeout(
           const Duration(seconds: 5),
@@ -1490,20 +1455,16 @@ void main() {
             });
         channel.subscribe();
 
-        // The join is buffered while the socket is still connecting.
         expect(socket.sendBuffer, isNotEmpty);
 
         readyCompleter.complete();
         final change = await channelError.future.timeout(
           const Duration(seconds: 5),
         );
-        // Let the socket status stream deliver the error as well.
         await Future<void>.delayed(Duration.zero);
 
         expect(change.error, providerError);
         expect(socketErrors, contains(providerError));
-        // The buffered join was never flushed with the wrong identity and the
-        // connection was closed so a reconnect retries the provider.
         expect(capturedMessages, isEmpty);
         expect(socket.sendBuffer, isNotEmpty);
         verify(
@@ -1579,8 +1540,6 @@ void main() {
         expect(socket.accessToken, token);
         expect(joinPayload['access_token'], token);
 
-        // No frame was ever written without the resolved token: the buffered
-        // join from the failed first connect was dropped, not flushed.
         for (final raw in capturedMessages) {
           final frame = json.decode(raw) as List;
           if (frame[3] == ChannelEvent.join.eventName()) {
@@ -1767,7 +1726,6 @@ void main() {
         final channel = socket.channel('realtime:test');
         channel.subscribe();
 
-        // Let the connection open and the token resolution start.
         await Future<void>.delayed(Duration.zero);
         expect(socket.connectionState, SocketState.open);
 
@@ -1775,8 +1733,6 @@ void main() {
         tokenCompleter.complete(generateJwt());
         await Future<void>.delayed(Duration.zero);
 
-        // The stale resolution did not overwrite the identity of the socket
-        // and nothing was rejoined or flushed with it.
         expect(socket.accessToken, isNull);
         expect(capturedMessages, isEmpty);
 
@@ -1825,7 +1781,6 @@ void main() {
             .listen(channelErrors.add);
         channel.subscribe();
 
-        // Let the connection open and the token resolution start.
         await Future<void>.delayed(Duration.zero);
         expect(socket.connectionState, SocketState.open);
 
@@ -1836,8 +1791,6 @@ void main() {
         );
         await Future<void>.delayed(Duration.zero);
 
-        // The stale error is not surfaced for a user-initiated disconnect and
-        // the failure close is never issued.
         expect(channelErrors, isEmpty);
         expect(socketErrors, isEmpty);
         expect(capturedMessages, isEmpty);
@@ -1909,21 +1862,16 @@ void main() {
         final channel = socket.channel('realtime:test');
         channel.subscribe();
 
-        // Let the first connection open; its token resolution stays pending.
         await Future<void>.delayed(Duration.zero);
         expect(socket.connectionState, SocketState.open);
         expect(tokenCallbackCalls, 1);
 
-        // Drop the first connection so the client reconnects and resolves the
-        // fresh token on the replacement connection.
         await controllers.first.close();
         final joinPayload = await joinSent.future.timeout(
           const Duration(seconds: 5),
         );
         expect(joinPayload['access_token'], freshToken);
 
-        // The stale resolution completing now must not overwrite the identity
-        // of the replacement connection.
         staleCompleter.complete(staleToken);
         await Future<void>.delayed(Duration.zero);
 
@@ -1978,8 +1926,6 @@ void main() {
 
         unawaited(socket.connect());
 
-        // Each socket opens before its resolution fails, and the attempt
-        // count resets on open, so every reconnect is attempt 1.
         final deadline = DateTime.now().add(const Duration(seconds: 5));
         while (triesSeen.length < 3 && DateTime.now().isBefore(deadline)) {
           await Future<void>.delayed(const Duration(milliseconds: 10));
@@ -2016,9 +1962,6 @@ void main() {
         () => mockedSocketChannel.stream,
       ).thenAnswer((_) => StreamController<dynamic>.broadcast().stream);
     });
-
-    //! Unimplemented Test: closes socket when heartbeat is not ack'd within
-    //! heartbeat window
 
     test('pushes heartbeat data when connected', () async {
       await mockedSocket.connect();
@@ -2058,20 +2001,14 @@ void main() {
           transport: (url, headers) => mockedSocketChannel,
         );
 
-        // Start connect — it will suspend at await ready
         final connectFuture = socket.connect();
 
-        // Start disconnect (also suspends on ready since state is connecting)
         final disconnectFuture = socket.disconnect();
 
-        // Now complete the ready future — both connect and disconnect can
-        // proceed
         readyCompleter.complete();
         await disconnectFuture;
         await connectFuture;
 
-        // Should NOT have transitioned to open because disconnect nullified
-        // connection
         expect(socket.connectionState, isNot(SocketState.open));
         expect(socket.connection, isNull);
       },
@@ -2098,13 +2035,10 @@ void main() {
           transport: (url, headers) => mockedSocketChannel,
         );
 
-        // Start connect
         final connectFuture = socket.connect();
 
-        // Start disconnect — also awaits ready
         final disconnectFuture = socket.disconnect();
 
-        // Complete ready — both proceed
         readyCompleter.complete();
         await disconnectFuture;
         await connectFuture;
@@ -2154,18 +2088,14 @@ void main() {
         },
       );
 
-      // First connect — suspends at await ready
       final connectFuture1 = socket.connect();
 
-      // Start disconnect (also suspends on ready)
       final disconnectFuture = socket.disconnect();
 
-      // Complete the first ready — both proceed, connect bails out
       readyCompleter1.complete();
       await disconnectFuture;
       await connectFuture1;
 
-      // Second connect with a fresh mock
       readyCompleter2.complete();
       await socket.connect();
 

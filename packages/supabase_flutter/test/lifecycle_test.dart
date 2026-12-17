@@ -74,6 +74,7 @@ void main() {
 
   const supabaseUrl = 'http://localhost:54321';
   const supabaseKey = '';
+  const reconnectDelay = Duration(minutes: 1);
 
   late List<Completer<void>> readyCompleters;
   late List<FakeWebSocketChannel> sockets;
@@ -115,7 +116,7 @@ void main() {
       publishableKey: supabaseKey,
       authOptions: FlutterAuthClientOptions(asyncStorage: MockAsyncStorage()),
       realtimeOptions: RealtimeClientOptions(
-        reconnectAfter: (_) => const Duration(minutes: 1),
+        reconnectAfter: (_) => reconnectDelay,
         transport: (url, headers) {
           final completer = Completer<void>();
           readyCompleters.add(completer);
@@ -139,7 +140,6 @@ void main() {
   Future<void> connectAndReady(RealtimeClient realtime) async {
     // ignore: invalid_use_of_internal_member
     final future = realtime.connect();
-    // The transport factory just added a completer
     readyCompleters.last.complete();
     await future;
   }
@@ -282,23 +282,18 @@ void main() {
       final realtime = Supabase.instance.client.realtime;
       final binding = TestWidgetsFlutterBinding.instance;
 
-      // Add a channel so onResumed() processes reconnection
       realtime.channel('test');
 
-      // Connect with ready completed immediately
       await connectAndReady(realtime);
       expect(realtime.connectionState, SocketState.open);
 
-      // paused → triggers disconnect
       binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
       binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
 
-      // resumed → waits for disconnect, then reconnects
       binding.handleAppLifecycleStateChanged(AppLifecycleState.detached);
       binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
 
-      // Complete any pending ready futures (reconnect)
       await settleLifecycle();
 
       expect(realtime.connectionState, SocketState.open);
@@ -315,25 +310,19 @@ void main() {
       await connectAndReady(realtime);
       expect(realtime.connectionState, SocketState.open);
 
-      // paused → starts disconnect
       binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
       binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
 
-      // first resumed → queues reconnect after disconnect
       binding.handleAppLifecycleStateChanged(AppLifecycleState.detached);
       binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
 
-      // inactive → does nothing (not a tracked lifecycle state)
       binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
 
-      // second resumed → queues another reconnect (idempotent)
       binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
 
-      // Complete all pending ready futures
       await settleLifecycle();
 
-      // Should have reconnected, not stuck disconnecting
       expect(realtime.connectionState, SocketState.open);
       expect(realtime.connection, isNotNull);
     });
@@ -348,7 +337,6 @@ void main() {
       await connectAndReady(realtime);
       expect(realtime.connectionState, SocketState.open);
 
-      // Rapid lifecycle flapping
       binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
       binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
@@ -363,7 +351,6 @@ void main() {
       binding.handleAppLifecycleStateChanged(AppLifecycleState.detached);
       binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
 
-      // Complete all pending ready futures as they appear
       await settleLifecycle();
 
       expect(realtime.connectionState, SocketState.open);
@@ -380,25 +367,19 @@ void main() {
       await connectAndReady(realtime);
       expect(realtime.connectionState, SocketState.open);
 
-      // paused → triggers disconnect
       binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
       binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
 
-      // resumed → queues reconnect
       binding.handleAppLifecycleStateChanged(AppLifecycleState.detached);
       binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
 
-      // paused again before connect completes → should cancel the
-      // reconnect (target state is now paused)
       binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
       binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
 
-      // Complete all pending ready futures
       await settleLifecycle();
 
-      // Should be disconnected since the last event was paused
       expect(realtime.connectionState, SocketState.disconnected);
       expect(realtime.connection, isNull);
     });
@@ -468,7 +449,45 @@ void main() {
       expect(realtime.connectionState, SocketState.open);
       expect(readyCompleters, hasLength(2));
     });
+
+    test(
+      'pausing cancels the reconnect of a socket the server closed',
+      () async {
+        final realtime = Supabase.instance.client.realtime;
+        realtime.channel('test');
+        final reconnectTimers = <Timer>[];
+        await runZoned(
+          () async {
+            await connectAndReady(realtime);
+            await sockets.single.closeFromServer();
+            await pumpEventQueue();
+          },
+          zoneSpecification: ZoneSpecification(
+            createTimer: (self, parent, zone, duration, callback) {
+              final timer = parent.createTimer(zone, duration, callback);
+              if (duration == reconnectDelay) reconnectTimers.add(timer);
+              return timer;
+            },
+          ),
+        );
+        expect(realtime.connectionState, SocketState.closed);
+        expect(reconnectTimers.where((timer) => timer.isActive), hasLength(1));
+
+        pause();
+        await pumpEventQueue();
+
+        expect(reconnectTimers.where((timer) => timer.isActive), isEmpty);
+        expect(realtime.connectionState, SocketState.disconnected);
+
+        resume();
+        await settleLifecycle();
+
+        expect(realtime.connectionState, SocketState.open);
+        expect(readyCompleters, hasLength(2));
+      },
+    );
   });
+
   group('RealtimeLifecycleOptions.disconnectAfterPause', () {
     const delay = Duration(milliseconds: 100);
 
@@ -524,10 +543,6 @@ void main() {
       pause();
       await pumpEventQueue();
 
-      // The operating system froze the app: wall-clock time moved on, but
-      // the pause timer never got to fire before the app was resumed.
-      // Blocking the event loop keeps the timer from running until the
-      // resume has been handled.
       final stopwatch = Stopwatch()..start();
       while (stopwatch.elapsed < delay * 2) {}
       resume();

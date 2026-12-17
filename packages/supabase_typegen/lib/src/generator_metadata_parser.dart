@@ -253,9 +253,6 @@ DatabaseDescription _parseGeneratorMetadata(
       if (documentSchemas.isEmpty || documentSchemas.contains(schema)) schema,
   };
 
-  // Document order is kept: `sortGeneratorMetadata` orders columns by name
-  // within a table, the canonical order every postgrest-typegen generator
-  // emits.
   final columnsByRelationId = <int, List<Map<String, dynamic>>>{};
   for (final column in document.records('columns')) {
     columnsByRelationId
@@ -263,8 +260,6 @@ DatabaseDescription _parseGeneratorMetadata(
         .add(column);
   }
 
-  // A foreign data wrapper that cannot write reports every column of its
-  // tables as not updatable.
   bool isWritableForeignTable(Map<String, dynamic> foreignTable) =>
       (columnsByRelationId[foreignTable.field<int>('id')] ??
               const <Map<String, dynamic>>[])
@@ -377,7 +372,6 @@ DatabaseDescription _parseGeneratorMetadata(
       final schema = check != null && typeKind == ColumnTypeKind.json
           ? checkConstraintJsonSchema(check, name)
           : null;
-      // A NOT NULL column whose schema allows JSON null keeps it opaque.
       final jsonSchema = schema != null && (isNullable || !schema.isNullable)
           ? schema
           : null;
@@ -400,13 +394,10 @@ DatabaseDescription _parseGeneratorMetadata(
           enumValues,
           enumTypes,
         );
-        // Every column of one enum shares the description registered first.
         enumDescription = enumsByType.putIfAbsent(
           _enumKey(described),
           () => described,
         );
-        // An array column keeps its array format; the enum of its elements
-        // is reached through enumType.
         if (!isArray) {
           postgresFormat = enumDescription.qualifiedName;
         }
@@ -431,8 +422,6 @@ DatabaseDescription _parseGeneratorMetadata(
           enumValues: checkedValues ?? (isEnum ? enumValues : null),
           enumType: enumDescription,
           jsonSchema: jsonSchema,
-          // A view column does not carry the default of the column it reads,
-          // so an insert through the view may still omit it.
           isRequired: !isView && !isNullable && !hasDefault,
           hasDefault: hasDefault,
           isNullable: isNullable,
@@ -454,8 +443,6 @@ DatabaseDescription _parseGeneratorMetadata(
         in functionsByRelationId[relation.field<int>('id')] ??
             const <Map<String, dynamic>>[]) {
       final name = function.field<String>('name');
-      // PostgREST resolves a name to the column first, and an overload of a
-      // computed field is addressed by the same name as the first.
       if (function['schema'] != relationSchema ||
           columnNames.contains(name) ||
           !memberNames.add(name)) {
@@ -476,7 +463,6 @@ DatabaseDescription _parseGeneratorMetadata(
         );
         continue;
       }
-      // A set of scalars has no PostgREST shape to select it by.
       if (function.field<bool>('is_set_returning_function')) continue;
       computedFields.add(
         _computedField(
@@ -521,7 +507,6 @@ DatabaseDescription _parseGeneratorMetadata(
         .compareBy((TableDescription table) => table.schema)
         .then(_compareText.compareBy((table) => table.name)),
   );
-  // A Postgres enum sorts before the check constraints named like it.
   final enums = enumsByType.values.sorted(
     _compareText
         .compareBy((EnumDescription type) => type.schema)
@@ -797,8 +782,6 @@ ValueTypeDescription _valueType(
   final typeSchema = type.field<String>('schema');
   final isArray = type.field<String>('format').endsWith('[]');
   final elementFormat = isArray ? format.substring(1) : format;
-  // The array type of an enum carries no values itself; its element type
-  // does.
   final enumValues = isArray
       ? (enumTypes[(typeSchema, elementFormat)] ?? const <String>[])
       : type.optionalListOf<String>('enums');
@@ -890,8 +873,6 @@ List<FunctionDescription> _functions(
       );
     }
     if (returns['format'] == 'void') return const FunctionNoResult();
-    // Rows of a relation that is not generated, a composite type or a
-    // record read as JSON.
     final type = returns['relation_id'] != null || returns['format'] == 'record'
         ? const ValueTypeDescription(
             postgresFormat: 'json',

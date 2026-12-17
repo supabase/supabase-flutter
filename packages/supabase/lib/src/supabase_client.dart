@@ -1,4 +1,3 @@
-// The interceptors and the typed table executor they wrap are @experimental.
 // ignore_for_file: experimental_member_use
 
 import 'dart:async';
@@ -39,6 +38,15 @@ import 'trace_http_client.dart';
 ///
 /// Default headers can be overridden by specifying [headers].
 ///
+/// [clientInfoParameters] lets a library built on this SDK identify itself in
+/// the `X-Client-Info` header without replacing the value of the SDK, for
+/// example `{'via': 'example-lib/1.2.0'}`. Each entry is appended as
+/// `; key=value` in the order given, also to an `X-Client-Info` header set in
+/// [headers]. The constructor throws an [ArgumentError] for a key that holds
+/// anything but ASCII letters, digits, underscores or hyphens, a key the SDK
+/// uses itself, such as `platform` or `features`, a key the header already
+/// has, or an empty value.
+///
 /// Custom http client can be used by passing [httpClient] parameter. Without
 /// one the client creates its own transport, which on `dart:io` platforms
 /// keeps idle connections open for 60 seconds so that a request after a pause
@@ -54,9 +62,6 @@ import 'trace_http_client.dart';
 /// client follows no redirect and a redirected request fails like a request
 /// that could not reach the server. There, an [httpClient] must honor
 /// [BaseRequest.followRedirects] for the client to refuse a redirect.
-///
-/// Set the `retryOptions` field of [storageOptions] to configure how an upload
-/// to Supabase storage that failed due to a network interruption is retried.
 ///
 /// [requestTimeout] bounds how long a request to the database, auth, storage or
 /// functions service may go without progress. The timer restarts whenever a
@@ -119,6 +124,7 @@ class SupabaseClient {
         const TracePropagationOptions(),
     this.accessToken,
     Map<String, String>? headers,
+    Map<String, String> clientInfoParameters = const {},
     Client? httpClient,
     AsyncJsonCodec? jsonCodec,
     Duration? requestTimeout,
@@ -129,20 +135,23 @@ class SupabaseClient {
          allowInsecureHttp: allowInsecureHttp,
        ),
        _supabaseKey = supabaseKey,
-       // Disposed one by one from dispose, which the rule cannot see.
        // ignore: dispose-class-fields
        interceptors = List.unmodifiable(interceptors),
        _functionsOptions = functionsOptions,
        _postgrestOptions = postgrestOptions,
        _requestTimeout = requestTimeout,
+       _clientInfoParameters = Map.unmodifiable(clientInfoParameters),
        _headers = CaseInsensitiveMap.from(SupabaseConstants.defaultHeaders)
          ..addAll({...?headers}),
-       _clientInfo =
-           headers?.header(HttpHeader.clientInfo) ??
-           SupabaseConstants.defaultHeaders[HttpHeader.clientInfo]!,
        _httpClient = httpClient,
        _jsonCodec = jsonCodec ?? YAJsonIsolate(),
        _ownsJsonCodec = jsonCodec == null {
+    final clientInfo = _headers[HttpHeader.clientInfo]!;
+    _clientInfo = appendClientInfoParameters(clientInfo, clientInfoParameters);
+    _clientInfoParametersSuffix = _clientInfo.substring(clientInfo.length);
+    if (clientInfoParameters.isNotEmpty) {
+      _headers[HttpHeader.clientInfo] = _clientInfo;
+    }
     if (accessToken == null &&
         authOptions.asyncStorage == null &&
         authOptions.persistSession) {
@@ -202,8 +211,6 @@ class SupabaseClient {
         attached.add(interceptor);
       }
     } catch (_) {
-      // The caller never receives the client, so nothing else can free what
-      // the constructor and the attached interceptors already opened.
       unawaited(
         _disposeInterceptors(attached).then((_) => _disposeOwnResources()),
       );
@@ -230,7 +237,12 @@ class SupabaseClient {
   /// The `X-Client-Info` the client was created with, such as the one of
   /// `supabase_flutter`, which assigning [headers] keeps unless the new
   /// headers carry their own.
-  final String _clientInfo;
+  late final String _clientInfo;
+  final Map<String, String> _clientInfoParameters;
+
+  /// The encoded `clientInfoParameters` the client appends to an
+  /// `X-Client-Info` header, starting with `; `, or empty without any.
+  late final String _clientInfoParametersSuffix;
   final Client? _httpClient;
   late final Client _authHttpClient;
   late final Client _functionsHttpClient;
@@ -285,19 +297,27 @@ class SupabaseClient {
   PostgrestClient get rest => _rest;
 
   /// The `X-Client-Info` header the client was created with is kept unless
-  /// [newHeaders] carries one.
+  /// [newHeaders] carries one, which then gets the `clientInfoParameters` the
+  /// client was created with appended, unless it already ends with them.
+  /// Throws an [ArgumentError] when it already has one of their keys
+  /// otherwise.
   ///
   /// To apply the new headers in existing realtime channels, manually
   /// unsubscribe and resubscribe these channels.
   set headers(Map<String, String> newHeaders) => _replaceHeaders(newHeaders);
 
   void _replaceHeaders(Map<String, String> newHeaders) {
-    _headers.clear();
-    _headers.addAll({
-      if (newHeaders.header(HttpHeader.clientInfo) == null)
-        HttpHeader.clientInfo: _clientInfo,
-      ...newHeaders,
-    });
+    final replaced = CaseInsensitiveMap.from(newHeaders);
+    final clientInfo = replaced[HttpHeader.clientInfo];
+    if (clientInfo == null ||
+        !clientInfo.endsWith(_clientInfoParametersSuffix)) {
+      replaced[HttpHeader.clientInfo] = clientInfo == null
+          ? _clientInfo
+          : appendClientInfoParameters(clientInfo, _clientInfoParameters);
+    }
+    _headers
+      ..clear()
+      ..addAll(replaced);
 
     _rest = _initRestClient();
 
@@ -312,8 +332,6 @@ class SupabaseClient {
       auth.replaceHeaders(_authClientHeaders());
     }
 
-    // To apply the new headers in the realtime client,
-    // manually unsubscribe and resubscribe to all channels.
     // ignore: invalid_use_of_internal_member
     realtime.replaceHeaders({
       HttpHeader.apiKey: _supabaseKey,
@@ -434,7 +452,6 @@ class SupabaseClient {
       final session = await _authInstance!.getSession();
       return session?.accessToken;
     } on AuthException catch (error, stackTrace) {
-      // Throw the error instead of making an API request with an expired token.
       clientLogger.fine(
         'Access token is expired and refreshing failed, aborting the request',
         error,
@@ -472,9 +489,6 @@ class SupabaseClient {
   }
 
   Future<void> _disposeOwnResources() async {
-    // Cancelling a broadcast subscription takes effect immediately and returns
-    // a future of the root zone. Awaiting it would resume this method outside
-    // the fake async zone of a widget test, which then never completes.
     unawaited(_authStateSubscription?.cancel());
     try {
       await realtime.dispose();
@@ -487,8 +501,6 @@ class SupabaseClient {
     }
     await functions.dispose();
     await _rest.dispose();
-    // Disposed before storage, so an upload waiting for a token refresh is
-    // not held up by it.
     await _authInstance?.dispose();
     try {
       await storage.dispose();
@@ -531,7 +543,7 @@ class SupabaseClient {
       schema: _postgrestOptions.schema,
       httpClient: _authHttpClient,
       jsonCodec: _jsonCodec,
-      retryOptions: _postgrestOptions.retryOptions,
+      autoRetry: _postgrestOptions.autoRetry,
       requestTimeout: _postgrestOptions.requestTimeout ?? _requestTimeout,
     );
   }
@@ -554,7 +566,7 @@ class SupabaseClient {
       _storageUrl,
       {...headers},
       httpClient: _authHttpClient,
-      retryOptions: storageOptions.retryOptions,
+      autoRetry: storageOptions.autoRetry,
       useNewHostname: storageOptions.useNewHostname,
       requestTimeout: storageOptions.requestTimeout ?? _requestTimeout,
       resumableUploadOptions: storageOptions.resumableUploadOptions,
@@ -581,8 +593,7 @@ class SupabaseClient {
           RealtimeConstants.defaultHeartbeatInterval,
       reconnectAfter: options.reconnectAfter,
       customAccessToken: () async =>
-          await _getAccessToken() ??
-          _headers.header(HttpHeader.authorization)?.split(' ').last,
+          await _getAccessToken() ?? _authorizationHeaderToken,
       transport: options.transport,
       disconnectOnEmptyChannelsAfter: options.disconnectOnEmptyChannelsAfter,
       encode: options.encode,
@@ -651,9 +662,16 @@ class SupabaseClient {
     );
   }
 
+  /// The bearer token of an `Authorization` header the app set, which realtime
+  /// uses instead of the API key while there is no session.
+  String? get _authorizationHeaderToken =>
+      _headers.header(HttpHeader.authorization)?.split(' ').last;
+
   Future<void> _handleTokenChanged(AuthChangeEvent event, String? token) {
     return realtime.setAccessToken(
-      event == AuthChangeEvent.signedOut ? _supabaseKey : token,
+      event == AuthChangeEvent.signedOut
+          ? (_authorizationHeaderToken ?? _supabaseKey)
+          : token,
     );
   }
 }

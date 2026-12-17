@@ -14,7 +14,6 @@ void main() {
   group("Initialize", () {
     setUp(() async {
       mockAppLink();
-      // Initialize the Supabase singleton
       await Supabase.initialize(
         url: supabaseUrl,
         publishableKey: supabaseKey,

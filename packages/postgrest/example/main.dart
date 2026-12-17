@@ -1,4 +1,3 @@
-// The typed table API is still experimental.
 // ignore_for_file: experimental_member_use
 
 import 'package:postgrest/postgrest.dart';
@@ -15,8 +14,6 @@ dynamic main() async {
     schema: 'public',
   );
   try {
-    // `Countries` is generated from the database schema with
-    // `supabase gen types --lang dart`, so the rows are typed.
     final countries = await client
         .table(Countries.table)
         .select()
@@ -26,7 +23,6 @@ dynamic main() async {
       print('${country.id}: ${country.name}');
     }
   } on PostgrestApiException catch (error) {
-    // handle PostgrestError
     print(error.errorCode);
     print(error.message);
   }

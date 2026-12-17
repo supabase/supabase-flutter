@@ -11,13 +11,11 @@ Future<void> main() async {
     warehouse: 'my-analytics-bucket',
   );
 
-  // Create a namespace to hold the tables
   await catalog.createNamespaceIfNotExists(['analytics']);
 
   final namespaces = await catalog.listNamespaces();
   print('namespaces : ${namespaces.namespaces}');
 
-  // Create a table in that namespace
   final metadata = await catalog.createTable(
     ['analytics'],
     const CreateTableRequest(
@@ -47,7 +45,6 @@ Future<void> main() async {
     name: 'events',
   );
 
-  // Load the table back
   try {
     final loaded = await catalog.loadTableResult(identifier);
     print('metadata location : ${loaded?.metadataLocation}');

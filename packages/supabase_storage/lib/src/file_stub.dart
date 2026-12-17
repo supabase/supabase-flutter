@@ -13,8 +13,6 @@ Future<void> writeStreamAtomically(
 ) {
   try {
     bytes.listen(null).cancel().ignore();
-  } on StateError {
-    // The stream already has a listener, which owns its cancellation.
-  }
+  } on StateError catch (_) {}
   throw UnsupportedError('Writing a download to a file needs dart:io.');
 }

@@ -1,4 +1,3 @@
-// The interceptor seam is @experimental.
 // ignore_for_file: experimental_member_use
 
 import 'dart:async';
@@ -94,6 +93,10 @@ class Supabase {
   ///
   /// Default headers can be overridden by specifying [headers].
   ///
+  /// [clientInfoParameters] lets a library built on this SDK identify itself
+  /// in the `X-Client-Info` header without replacing the value of the SDK.
+  /// See [SupabaseClient] for details.
+  ///
   /// Custom http client can be used by passing [httpClient] parameter. Without
   /// one the client creates its own transport, which on `dart:io` platforms
   /// keeps idle connections open for 60 seconds, and closes it when the client
@@ -112,8 +115,8 @@ class Supabase {
   ///
   /// [realtimeOptions], [postgrestOptions], and [storageOptions]
   /// configure their respective underlying clients, for example
-  /// `storageOptions.retryOptions` configures how an upload to Supabase
-  /// storage that failed due to a network interruption is retried. The
+  /// `storageOptions.autoRetry` turns off the retry of storage downloads and
+  /// listings that failed due to a network interruption. The
   /// records that let a resumable upload continue after a restart are kept
   /// in the storage of the session unless
   /// `storageOptions.resumableUploadOptions.storage` names another.
@@ -153,6 +156,7 @@ class Supabase {
     required String url,
     required String publishableKey,
     Map<String, String>? headers,
+    Map<String, String> clientInfoParameters = const {},
     Client? httpClient,
     RealtimeClientOptions realtimeOptions = const RealtimeClientOptions(),
     RealtimeLifecycleOptions realtimeLifecycleOptions =
@@ -198,6 +202,7 @@ class Supabase {
       url: url,
       publishableKey: publishableKey,
       headers: headers,
+      clientInfoParameters: clientInfoParameters,
       httpClient: httpClient,
       realtimeOptions: realtimeOptions,
       realtimeLifecycleOptions: realtimeLifecycleOptions,
@@ -216,8 +221,6 @@ class Supabase {
       url: url,
       publishableKey: publishableKey,
     );
-    // A failure before the client exists leaves nothing for dispose to clean
-    // up, so the next call may try again.
     unawaited(
       future.then<void>(
         (_) {},
@@ -236,6 +239,7 @@ class Supabase {
     required String url,
     required String publishableKey,
     required Map<String, String>? headers,
+    required Map<String, String> clientInfoParameters,
     required Client? httpClient,
     required RealtimeClientOptions realtimeOptions,
     required RealtimeLifecycleOptions realtimeLifecycleOptions,
@@ -271,6 +275,7 @@ class Supabase {
       publishableKey,
       httpClient: httpClient,
       customHeaders: headers,
+      clientInfoParameters: clientInfoParameters,
       realtimeOptions: realtimeOptions,
       realtimeLifecycleOptions: realtimeLifecycleOptions,
       authOptions: authOptions,
@@ -356,7 +361,6 @@ class Supabase {
 
   SupabaseAuth? _supabaseAuth;
 
-  // Listener for app lifecycle events to handle Realtime reconnection.
   AppLifecycleListener? _lifecycleListener;
 
   RealtimeLifecycleOptions _realtimeLifecycleOptions =
@@ -423,8 +427,6 @@ class Supabase {
     _cancelPendingPause();
     lifecycleListener?.dispose();
 
-    // The lifecycle observer is removed before the client is disposed, so a
-    // lifecycle event cannot reach a client that is already torn down.
     await _disposeAll([
       () => supabaseAuth?.dispose(),
       if (pendingLifecycleOperation != null) () => pendingLifecycleOperation,
@@ -462,6 +464,7 @@ class Supabase {
     String supabaseKey, {
     Client? httpClient,
     Map<String, String>? customHeaders,
+    required Map<String, String> clientInfoParameters,
     required RealtimeClientOptions realtimeOptions,
     required RealtimeLifecycleOptions realtimeLifecycleOptions,
     required PostgrestClientOptions postgrestOptions,
@@ -478,8 +481,6 @@ class Supabase {
     final headers = CaseInsensitiveMap.from(
       SupabaseFlutterConstants.defaultHeaders,
     )..addAll({...?customHeaders});
-    // Close any previous realtime client that may still be connected due to
-    // flutter web hot-restart, even when the new configuration is rejected.
     if (kDebugMode) {
       disposePreviousClient();
     }
@@ -488,6 +489,7 @@ class Supabase {
       supabaseKey,
       httpClient: httpClient,
       headers: headers,
+      clientInfoParameters: clientInfoParameters,
       realtimeOptions: realtimeOptions,
       postgrestOptions: postgrestOptions,
       storageOptions: storageOptions,
@@ -642,7 +644,6 @@ class Supabase {
         return;
       }
 
-      // No channels subscribed — nothing to reconnect.
       if (realtime.channels.isEmpty) return;
 
       if (replaceConnection && realtime.isConnected) {
@@ -650,13 +651,8 @@ class Supabase {
         if (_targetLifecycleState != AppLifecycleState.resumed) return;
       }
 
-      // Already connected (e.g. coming from [AppLifecycleState.inactive]
-      // where no disconnect happened).
       if (realtime.isConnected) return;
 
-      // A socket the app closed with [RealtimeClient.disconnect] stays
-      // closed. One that dropped is reconnected right away instead of
-      // waiting for the backoff of the client.
       final closedByApp = switch (realtime.connectionState) {
         SocketState.disconnecting || SocketState.disconnected =>
           // ignore: invalid_use_of_internal_member
@@ -668,17 +664,15 @@ class Supabase {
       };
       if (closedByApp) return;
 
-      // The client rejoins the channels the disconnect left behind once the
-      // connection opens.
       // ignore: invalid_use_of_internal_member
       await realtime.connect();
     } else {
       if (!_realtimeLifecycleOptions.managed) return;
 
-      // paused or detached — disconnect the WebSocket if it is active.
-      // These states are not triggered on web
-      if (realtime.isConnected ||
-          realtime.connectionState == SocketState.connecting) {
+      if (realtime.connectionState
+          case SocketState.open ||
+              SocketState.connecting ||
+              SocketState.closed) {
         await _disconnectRealtime(realtime);
       }
     }

@@ -157,13 +157,13 @@ sealed class PostgrestColumnExpression<Row, Value extends Object>
   /// {@macro postgrest_derived_response_key}
   /// {@endtemplate}
   PostgrestDerivedExpression<Row, double> sum() =>
-      _derive(_AggregateFunction.sum.suffix, fromJson: _toDouble);
+      _derive(_AggregateFunction.sum.suffix, fromJson: postgrestJsonToDouble);
 
   /// The mean of this expression across the group.
   ///
   /// {@macro postgrest_aggregate}
   PostgrestDerivedExpression<Row, double> avg() =>
-      _derive(_AggregateFunction.avg.suffix, fromJson: _toDouble);
+      _derive(_AggregateFunction.avg.suffix, fromJson: postgrestJsonToDouble);
 
   /// The smallest value of this expression in the group, keeping the
   /// expression's own type.
@@ -190,7 +190,8 @@ sealed class PostgrestColumnExpression<Row, Value extends Object>
 
 /// Reads a number PostgREST may have sent as a JSON integer, or as a string
 /// for `NaN` and `Infinity`, as a [double].
-double _toDouble(Object json) => switch (json) {
+@internal
+double postgrestJsonToDouble(Object json) => switch (json) {
   final num number => number.toDouble(),
   _ => double.parse(json as String),
 };

@@ -89,8 +89,6 @@ final class IdleTimeout {
     } catch (_) {
       _stop();
       if (!expired) rethrow;
-      // A client that does not honor the abort trigger still answers at some
-      // point, and that response must not keep its connection open.
       unawaited(
         sending.then(
           (abandoned) => abandoned.stream.listen(null).cancel(),
@@ -119,7 +117,6 @@ final class IdleTimeout {
 
     void fail() {
       if (controller.isClosed) return;
-      // A body nobody listened to yet still holds the connection.
       if (subscription == null) unawaited(body.listen(null).cancel());
       controller.addError(_exception());
       unawaited(controller.close());

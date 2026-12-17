@@ -58,7 +58,6 @@ void main() {
       await storage.getItem(sessionKey);
       await storage.removeItem(sessionKey);
 
-      // A restart of the app, which reads the storage again.
       final newStorage = SharedPreferencesAuthAsyncStorage();
 
       expect(await newStorage.getItem(sessionKey), isNull);
@@ -75,7 +74,6 @@ void main() {
         await storage.getItem(sessionKey);
         await storage.removeItem(sessionKey);
 
-        // A restart of the app, which reads the storage again.
         final newStorage = SharedPreferencesAuthAsyncStorage();
 
         expect(await newStorage.getItem(sessionKey), isNull);
@@ -90,8 +88,6 @@ void main() {
       await storage.getItem(sessionKey);
       await storage.removeItem(sessionKey);
 
-      // Stands in for the platforms where a write through either API can bring
-      // a deleted entry of the other one back.
       final legacyPreferences = await SharedPreferences.getInstance();
       await legacyPreferences.setString(sessionKey, testSessionValue);
 
@@ -107,8 +103,6 @@ void main() {
       });
       final storage = SharedPreferencesAuthAsyncStorage();
 
-      // The new store is written before the legacy entry is deleted, so a
-      // failure to delete costs a leftover entry rather than the session.
       expect(await storage.getItem(sessionKey), testSessionValue);
       expect(
         await SharedPreferencesAsync().getString(sessionKey),
@@ -137,7 +131,6 @@ void main() {
         await storage.setItem(sessionKey, testSessionValue);
         await storage.removeItem(sessionKey);
 
-        // The legacy store is readable again and still holds a v2 session.
         SharedPreferences.setMockInitialValues({sessionKey: testSessionValue});
         final newStorage = SharedPreferencesAuthAsyncStorage();
 

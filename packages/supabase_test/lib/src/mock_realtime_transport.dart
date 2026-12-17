@@ -1,5 +1,3 @@
-// The composed helpers of this package legitimately build on its own
-// test-only primitives outside of a test directory.
 // ignore_for_file: invalid_use_of_visible_for_testing_member
 
 import 'dart:async';
@@ -66,9 +64,9 @@ class MockRealtimeTransport {
 
   final _joinedTopics = <String>{};
 
-  /// The reasons the next joins of each topic are rejected with, oldest
-  /// first.
-  final _joinRejections = <String, List<String>>{};
+  /// The error replies the next joins of each topic are rejected with,
+  /// oldest first.
+  final _joinRejections = <String, List<Map<String, dynamic>>>{};
 
   /// The error codes the next acknowledged broadcasts of each topic are
   /// rejected with, oldest first.
@@ -110,11 +108,16 @@ class MockRealtimeTransport {
   /// `realtime:` prefix, with an error carrying [reason], the way the server
   /// rejects a join, for example
   /// `Unauthorized: You do not have permissions to read from this Channel`.
+  /// [retryable] is sent as the reply's `retryable` field when given, and
+  /// `false` ends the subscription instead of rejoining it.
   ///
   /// Each call rejects one more join, so a channel that rejoins after the
   /// rejections is joined again.
-  void rejectNextJoin(String topic, {required String reason}) {
-    _joinRejections.putIfAbsent(_prefixed(topic), () => []).add(reason);
+  void rejectNextJoin(String topic, {required String reason, bool? retryable}) {
+    _joinRejections.putIfAbsent(_prefixed(topic), () => []).add({
+      'reason': reason,
+      'retryable': ?retryable,
+    });
   }
 
   /// Answers the next broadcast sent on the channel [topic], given with or
@@ -355,9 +358,7 @@ class MockRealtimeTransport {
         rejections.isNotEmpty) {
       _postgresBindings.remove(message.topic);
       _joinedTopics.remove(message.topic);
-      _replyTo(connection, message, 'error', {
-        'reason': rejections.removeAt(0),
-      });
+      _replyTo(connection, message, 'error', rejections.removeAt(0));
       return;
     }
     switch (message.event) {

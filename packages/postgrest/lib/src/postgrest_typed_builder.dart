@@ -1,4 +1,3 @@
-// The Postgres value types of supabase_common are experimental with this API.
 // ignore_for_file: experimental_member_use
 
 import 'dart:async';
@@ -183,8 +182,8 @@ void checkPostgrestRange(int from, int to) {
 /// The per-request options the typed builders set, see
 /// [PostgrestRequestOptions].
 extension on PostgrestRequestOptions {
-  PostgrestRequestOptions _retry(bool enabled, int? count) =>
-      copyWith(retryEnabled: enabled, retryCount: count);
+  PostgrestRequestOptions _retry(bool enabled) =>
+      copyWith(retryEnabled: enabled);
 
   PostgrestRequestOptions _requestTimeout(Duration timeout) =>
       copyWith(requestTimeout: timeout);
@@ -197,8 +196,8 @@ extension on PostgrestRequestOptions {
 }
 
 extension on PostgrestTableRequest {
-  PostgrestTableRequest _retry(bool enabled, int? count) =>
-      copyWith(options: options._retry(enabled, count));
+  PostgrestTableRequest _retry(bool enabled) =>
+      copyWith(options: options._retry(enabled));
 
   PostgrestTableRequest _requestTimeout(Duration timeout) =>
       copyWith(options: options._requestTimeout(timeout));
@@ -299,9 +298,9 @@ class PostgrestTypedBuilder<T> implements Future<T> {
 
   /// Overrides the retry behavior for this request.
   ///
-  /// See [PostgrestBuilder.retry] for [enabled] and [count].
-  PostgrestTypedBuilder<T> retry({bool enabled = true, int? count}) =>
-      _with(request._retry(enabled, count));
+  /// See [PostgrestBuilder.retry].
+  PostgrestTypedBuilder<T> retry({bool enabled = true}) =>
+      _with(request._retry(enabled));
 
   /// Bounds how long a single attempt of this request may go without
   /// progress, overriding the timeout configured on [PostgrestClient].

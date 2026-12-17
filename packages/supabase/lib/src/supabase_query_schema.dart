@@ -1,4 +1,3 @@
-// The typed table executor is @experimental.
 // ignore_for_file: experimental_member_use
 
 import 'package:http/http.dart';
@@ -58,7 +57,7 @@ class SupabaseQuerySchema {
       httpClient: _authHttpClient,
       counter: _counter,
       jsonCodec: _jsonCodec,
-      retryOptions: _rest.retryOptions,
+      autoRetry: _rest.autoRetry,
       requestTimeout: _rest.requestTimeout,
     );
   }
