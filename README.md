@@ -197,7 +197,9 @@ run against a local Supabase stack. To run these tests locally you need `docker`
 [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started) installed.
 
 The single configuration for the stack lives in the `supabase` directory at the repository root.
-Start it with:
+Its sessions time out after 2 seconds without a token refresh, which some tests rely on. 
+
+Start the stack with:
 
 ```bash
 supabase start
