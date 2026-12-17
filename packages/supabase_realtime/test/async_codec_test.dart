@@ -257,12 +257,9 @@ void main() {
         client.push(messageWithRef('1'));
         await pumpEventQueue();
 
-        // Reconnect to a new connection while the encode above is pending.
         await client.disconnect();
         await client.connect();
 
-        // The new connection keeps working while the stale encode is
-        // pending, so it is not the encode itself stalling forever.
         client.push(messageWithRef('2'));
         await pumpEventQueue();
 
@@ -490,12 +487,9 @@ void main() {
         client.onConnectionMessage('raw-1');
         await pumpEventQueue();
 
-        // Reconnect to a new connection while the decode above is pending.
         await client.disconnect();
         await client.connect();
 
-        // The new connection keeps dispatching while the stale decode is
-        // pending, so it is not the decode itself stalling forever.
         client.onConnectionMessage('2');
         await pumpEventQueue();
 

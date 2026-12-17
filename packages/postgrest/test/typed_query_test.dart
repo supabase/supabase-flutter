@@ -1,4 +1,3 @@
-// The Postgres value types under test are annotated @experimental.
 // ignore_for_file: experimental_member_use
 
 import 'dart:async';
@@ -261,7 +260,6 @@ void main() {
     });
 
     test('projections of one relation are sent as a single embed', () async {
-      // `author(id),author(name)` is a 42803 from Postgres.
       httpClient.stub([]);
 
       await client.table(Books.table).selectOnly([
@@ -587,8 +585,6 @@ void main() {
     });
 
     test('a filter carries the row type of its table', () {
-      // Book and Author are extension types and erased at runtime, so the
-      // check uses class row types.
       const id = PostgrestColumn<BookClass, int>('id');
       final Object filter = id.eq(1);
 
@@ -671,7 +667,6 @@ void main() {
     });
 
     test('repeated order calls merge into one parameter', () async {
-      // PostgREST honours only the first `order` parameter it sees.
       await client
           .table(Books.table)
           .select()
@@ -1768,8 +1763,6 @@ void main() {
     });
 
     test('an Update of Never makes delete uncallable', () {
-      // The tear-off types are checked statically, so picking the wrong
-      // extension fails the analysis; the runtime checks pin them down too.
       final PostgrestTypedUnscopedBuilder<Book> Function() deletable = client
           .table(Books.table)
           .delete;

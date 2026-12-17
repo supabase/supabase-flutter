@@ -28,13 +28,11 @@ void main() {
       });
 
       test('decodes base64url alphabet (- and _)', () {
-        // "--8" in base64url decodes to [251, 239]
         final result = Base64Url.decodeToBytes('--8');
         expect(result, equals(Uint8List.fromList([251, 239])));
       });
 
       test('decodes with loose mode ignores padding errors', () {
-        // Invalid padding but should work in loose mode
         final result = Base64Url.decodeToBytes('YQ');
         expect(utf8.decode(result), 'a');
       });
@@ -49,7 +47,6 @@ void main() {
 
     group('JWT compatibility', () {
       test('decodes JWT header', () {
-        // Standard JWT header: {"alg":"HS256","typ":"JWT"}
         const jwtHeader = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9';
         final decoded = Base64Url.decodeToString(jwtHeader);
         final json = jsonDecode(decoded);
@@ -58,7 +55,6 @@ void main() {
       });
 
       test('decodes JWT payload', () {
-        // Standard JWT payload with sub, name, iat
         const jwtPayload =
             'eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2Mj'
             'M5MDIyfQ';
@@ -70,7 +66,6 @@ void main() {
       });
 
       test('handles JWT signature bytes', () {
-        // JWT signature is binary data
         const jwtSignature = 'SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c';
         final decoded = Base64Url.decodeToBytes(jwtSignature);
         expect(decoded, isA<List<int>>());

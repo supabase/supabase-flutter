@@ -1,4 +1,3 @@
-// The Postgres value types of supabase_common are experimental with this API.
 // ignore_for_file: experimental_member_use
 
 import 'dart:async';

@@ -54,8 +54,6 @@ void main() {
       'Having `code` as the query parameter triggers `getSessionFromUrl` call '
       'on initialize',
       () async {
-        // Wait for the initial app link to be handled, as this is an async
-        // process when mocking the event channel.
         await Future.delayed(const Duration(milliseconds: 500));
         expect(pkceHttpClient.requests.length, 1);
         expect(
@@ -92,8 +90,6 @@ void main() {
         ),
       );
 
-      // The link confirms an email change, but the app held no session, so
-      // it signs the user in rather than updating a held user.
       signedInState = Supabase.instance.client.auth.onAuthStateChange
           .firstWhere((state) => state.event == AuthChangeEvent.signedIn)
           .timeout(const Duration(seconds: 5));

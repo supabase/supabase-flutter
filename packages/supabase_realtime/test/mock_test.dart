@@ -15,7 +15,6 @@ void main() {
   bool hasSentData = false;
   StreamSubscription<dynamic>? listener;
 
-  // Version of realtime after adding broadcast and presence
   Future<void> handleMultitenantRealtimeRequests(HttpServer server) async {
     await for (final HttpRequest request in server) {
       final url = request.uri.toString();
@@ -45,7 +44,6 @@ void main() {
 
             final topic = requestJson[2];
 
-            // Send an insert event
             if (postgresFilter == null) {
               await Future.delayed(Duration(milliseconds: 300));
               final insertString = postgresChangesFrame(
@@ -64,7 +62,6 @@ void main() {
               webSocket!.add(insertString);
             }
 
-            // Send an update event for id = 2
             await Future.delayed(Duration(milliseconds: 10));
             final updateString = postgresChangesFrame(
               topic,
@@ -83,7 +80,6 @@ void main() {
             );
             webSocket!.add(updateString);
 
-            // Send delete event for id=2
             await Future.delayed(Duration(milliseconds: 10));
             final deleteString = postgresChangesFrame(
               topic,
@@ -114,7 +110,6 @@ void main() {
 
     await listener?.cancel();
 
-    // Wait for the realtime updates to come through
     await Future.delayed(Duration(milliseconds: 100));
 
     await webSocket?.close();
@@ -239,7 +234,6 @@ void main() {
         "heartbeat timeout",
       );
 
-      // Long enough for the rejoin timer to tick while the rejoin is pending.
       await Future.delayed(Duration(seconds: 4));
       expect(changes.map((change) => change.status), [
         RealtimeSubscribeStatus.channelError,
@@ -251,8 +245,6 @@ void main() {
     });
   });
 
-  // Version of realtime prior to adding broadcast and presence.
-  // Will be deprecated at some point.
   Future<void> handleSingleTenantRealtimeRequests(HttpServer server) async {
     await for (final HttpRequest request in server) {
       final url = request.uri.toString();
@@ -292,7 +284,6 @@ void main() {
             ]);
             webSocket!.add(replyString);
 
-            // Send an insert event
             if (postgresFilter == null) {
               await Future.delayed(Duration(milliseconds: 300));
               final insertString = jsonEncode([
@@ -317,7 +308,6 @@ void main() {
               webSocket!.add(insertString);
             }
 
-            // Send an update event for id = 2
             await Future.delayed(Duration(milliseconds: 10));
             final updateString = jsonEncode([
               null,
@@ -341,7 +331,6 @@ void main() {
             ]);
             webSocket!.add(updateString);
 
-            // Send delete event for id=2
             await Future.delayed(Duration(milliseconds: 10));
             final deleteString = jsonEncode([
               null,

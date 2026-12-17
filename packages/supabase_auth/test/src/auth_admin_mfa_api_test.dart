@@ -11,7 +11,7 @@ import '../utils.dart';
 void main() {
   final env = DotEnv();
 
-  env.load(); // Load env variables from .env file
+  env.load();
 
   final authUrl = getAuthUrl(env);
   final serviceRoleToken = getServiceRoleToken(env);

@@ -61,7 +61,6 @@ void main() {
   });
 
   setUp(() async {
-    // Start every test signed out, even if a previous run left a session.
     await Supabase.instance.client.auth.signOut();
   });
 
@@ -74,7 +73,6 @@ void main() {
     await tester.pumpWidget(const AuthExampleApp());
     await tester.pumpAndSettle();
 
-    // The password method is selected by default.
     await tester.enterText(find.widgetWithText(TextField, 'Email'), email);
     await tester.enterText(
       find.widgetWithText(TextField, 'Password'),
@@ -82,16 +80,12 @@ void main() {
     );
     await tester.tap(find.widgetWithText(OutlinedButton, 'Create an account'));
 
-    // Signing up lands on the account screen (Sign out only exists there); it
-    // shows the email as the title.
     await _pumpUntil(tester, find.widgetWithText(OutlinedButton, 'Sign out'));
     expect(find.text(email), findsOneWidget);
 
-    // Sign out returns to the method picker.
     await tester.tap(find.widgetWithText(OutlinedButton, 'Sign out'));
     await _pumpUntil(tester, find.widgetWithText(FilledButton, 'Sign in'));
 
-    // A wrong password surfaces an error rather than signing in.
     await tester.enterText(find.widgetWithText(TextField, 'Email'), email);
     await tester.enterText(
       find.widgetWithText(TextField, 'Password'),
@@ -101,7 +95,6 @@ void main() {
     await _pumpUntil(tester, find.byType(SnackBar));
     expect(find.widgetWithText(OutlinedButton, 'Sign out'), findsNothing);
 
-    // The correct password signs in again.
     await tester.enterText(find.widgetWithText(TextField, 'Email'), email);
     await tester.enterText(
       find.widgetWithText(TextField, 'Password'),
@@ -119,7 +112,6 @@ void main() {
     await tester.pumpWidget(const AuthExampleApp());
     await tester.pumpAndSettle();
 
-    // Create the account, then sign out to reach the signed-out form.
     await tester.enterText(find.widgetWithText(TextField, 'Email'), email);
     await tester.enterText(
       find.widgetWithText(TextField, 'Password'),
@@ -130,12 +122,10 @@ void main() {
     await tester.tap(find.widgetWithText(OutlinedButton, 'Sign out'));
     await _pumpUntil(tester, find.widgetWithText(FilledButton, 'Sign in'));
 
-    // Request a reset; the recovery fields appear once the email is sent.
     await tester.enterText(find.widgetWithText(TextField, 'Email'), email);
     await tester.tap(find.widgetWithText(TextButton, 'Forgot password?'));
     await _pumpUntil(tester, find.widgetWithText(TextField, 'Recovery code'));
 
-    // Finish the reset with the code from the email and a new password.
     final code = await _fetchEmailOtp(email);
     await tester.enterText(
       find.widgetWithText(TextField, 'Recovery code'),
@@ -147,10 +137,8 @@ void main() {
     );
     await tester.tap(find.widgetWithText(FilledButton, 'Set new password'));
 
-    // Setting the password signs the user in with the recovery session.
     await _pumpUntil(tester, find.widgetWithText(OutlinedButton, 'Sign out'));
 
-    // The new password now signs in from a fresh session.
     await tester.tap(find.widgetWithText(OutlinedButton, 'Sign out'));
     await _pumpUntil(tester, find.widgetWithText(FilledButton, 'Sign in'));
     await tester.enterText(find.widgetWithText(TextField, 'Email'), email);
@@ -176,10 +164,8 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, 'Email'), email);
     await tester.tap(find.widgetWithText(FilledButton, 'Send code'));
 
-    // The code field appears once the email has been sent.
     await _pumpUntil(tester, find.widgetWithText(TextField, 'Email code'));
 
-    // Read the code back from the local mail server and enter it.
     final code = await _fetchEmailOtp(email);
     await tester.enterText(find.widgetWithText(TextField, 'Email code'), code);
     await tester.tap(find.widgetWithText(FilledButton, 'Verify'));
@@ -208,7 +194,6 @@ void main() {
     );
     await tester.tap(find.widgetWithText(FilledButton, 'Verify'));
 
-    // The account screen shows the phone number (stored without the `+`).
     await _pumpUntil(tester, find.widgetWithText(OutlinedButton, 'Sign out'));
     expect(find.text('15555550100'), findsOneWidget);
   });
@@ -229,11 +214,9 @@ void main() {
 
     await tester.tap(find.widgetWithText(FilledButton, 'Continue as guest'));
 
-    // The account screen shows the anonymous state and the upgrade form.
     await _pumpUntil(tester, find.text('Anonymous user'));
     expect(find.text('Keep this account'), findsOneWidget);
 
-    // Adding an email and password upgrades the same user to a permanent one.
     await tester.enterText(find.widgetWithText(TextField, 'Email'), email);
     await tester.enterText(
       find.widgetWithText(TextField, 'Password'),
@@ -241,9 +224,6 @@ void main() {
     );
     await tester.tap(find.widgetWithText(FilledButton, 'Save account'));
 
-    // Once the upgrade lands, the anonymous label is replaced by the email and
-    // the upgrade form (with its email field) is gone, so the email now only
-    // appears as the account title.
     await _pumpUntilGone(tester, find.text('Anonymous user'));
     expect(find.text(email), findsOneWidget);
   });
@@ -263,7 +243,6 @@ void main() {
     await tester.tap(find.widgetWithText(OutlinedButton, 'Create an account'));
     await _pumpUntil(tester, find.text('No authenticator apps yet.'));
 
-    // Start enrolling a factor; the dialog shows the shared secret.
     await tester.tap(find.widgetWithText(FilledButton, 'Add app'));
     await _pumpUntil(tester, find.byType(AlertDialog));
 
@@ -276,17 +255,14 @@ void main() {
         )
         .data!;
 
-    // Compute the code an authenticator app would show for that secret.
     await tester.enterText(
       find.widgetWithText(TextField, 'Six-digit code'),
       _totp(secret),
     );
     await tester.tap(find.widgetWithText(FilledButton, 'Verify'));
 
-    // The verified factor now shows in the list.
     await _pumpUntil(tester, find.text('verified'));
 
-    // Removing it empties the list again.
     await tester.tap(find.byIcon(Icons.delete));
     await _pumpUntil(tester, find.text('No authenticator apps yet.'));
   });
@@ -298,8 +274,6 @@ void main() {
     await tester.tap(find.widgetWithText(ChoiceChip, AuthMethod.oauth.label));
     await tester.pumpAndSettle();
 
-    // The redirect itself opens an external browser and can't be automated, so
-    // only assert the buttons are offered for each provider.
     expect(
       find.widgetWithText(OutlinedButton, 'Continue with Google'),
       findsOneWidget,

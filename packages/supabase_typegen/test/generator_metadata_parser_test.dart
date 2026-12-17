@@ -1386,8 +1386,6 @@ void main() {
       ],
     });
 
-    // Both enums share the qualified string `tenant.v1.status`, so identity
-    // has to be the (schema, name) pair.
     expect(parsed.enums, hasLength(2));
     final [dotted, nested] = parsed.enums;
     expect((dotted.schema, dotted.name), ('tenant', 'v1.status'));
@@ -1740,7 +1738,6 @@ void main() {
       expect(fields['mood']!.postgresFormat, 'public.mood');
       expect(fields['mystery']!.typeKind, ColumnTypeKind.unknown);
       expect(fields['mystery']!.postgresFormat, 'unknown');
-      // An enum only a computed field returns is still described.
       expect(parsed.enums.map((enumType) => enumType.qualifiedName), [
         'public.mood',
       ]);

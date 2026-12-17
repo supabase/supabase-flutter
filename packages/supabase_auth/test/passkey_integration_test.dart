@@ -155,10 +155,10 @@ class _SoftwareAuthenticator {
 
     final clientData = _clientData('webauthn.create', options['challenge']);
     final coseKey = _Cbor.encode({
-      1: 1, // kty: OKP
-      3: _coseAlgorithmEdDsa, // alg
-      -1: 6, // crv: Ed25519
-      -2: _publicKey, // x
+      1: 1,
+      3: _coseAlgorithmEdDsa,
+      -1: 6,
+      -2: _publicKey,
     });
     final aaguid = Uint8List(16);
     final authenticatorData = _authenticatorData(

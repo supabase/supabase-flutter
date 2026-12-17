@@ -25,30 +25,18 @@ class RoomChannel {
   }) : _client = client,
        _channel = client.channel(
          roomName,
-         // `self: true` echoes our own broadcast and presence events back to
-         // us, so this client also shows up in its own roster.
-         //
-         // `replicationReady: true` asks the server to emit a system event once
-         // the replication backing Postgres Changes is live. Without it, a row
-         // inserted right after joining can be missed, because replication is
-         // set up asynchronously after the join is confirmed.
          options: const RealtimeChannelConfig(
            self: true,
            replicationReady: true,
          ),
        ) {
-    // Postgres Changes: inserts and deletes on the `messages` table, decoded
-    // into the generated row type.
     onMessageChanges = _channel.onTableChanges(Messages.table);
 
-    // Broadcast: transient "typing" pings. Our own pings are filtered out.
     onTyping = _channel
         .onBroadcast(event: _typingEvent)
         .expand((message) => [?_typingUsername(message)])
         .where((name) => name != username);
 
-    // Presence: fires whenever the roster changes. Read the full state back
-    // and map it to the connected users.
     onlineUsers = _channel.onPresenceSync.map((_) => _currentUsers());
 
     onReplicationReady = _channel.onSystemEvents.where(
@@ -94,9 +82,6 @@ class RoomChannel {
   Future<void> subscribe() {
     final ready = Completer<void>();
 
-    // The replication-ready signal requested with `replicationReady: true`.
-    // It arrives after the join, once Postgres Changes is actually streaming,
-    // so this is what completes [subscribe].
     _channel.onSystemEvents.listen((system) {
       if (system.extension != 'system' || ready.isCompleted) return;
       if (system.status == 'ok') {
@@ -108,8 +93,6 @@ class RoomChannel {
 
     _channel.onStatusChange.listen((change) {
       if (change.status == RealtimeSubscribeStatus.subscribed) {
-        // Announce ourselves to the room now that we're connected. The
-        // payload is arbitrary JSON the other clients read back as presence.
         unawaited(
           _channel.track({
             'username': username,

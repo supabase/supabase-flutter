@@ -145,8 +145,6 @@ class SupabaseStorageClient extends StorageBucketApi {
     if (_isLegacySupabaseHost(hostname) &&
         uri.path.startsWith(legacyStoragePrefix)) {
       final newPath = uri.path.substring(legacyStoragePrefix.length);
-      // Replace .supabase. with .storage.supabase. in hostname, on the same
-      // label boundary the check above used.
       final newHostname = hostname.replaceAll(
         '.supabase.',
         '.storage.supabase.',

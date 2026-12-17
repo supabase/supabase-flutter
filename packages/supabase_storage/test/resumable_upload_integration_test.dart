@@ -7,8 +7,6 @@ import 'package:supabase_common/testing.dart';
 import 'package:supabase_storage/supabase_storage.dart';
 import 'package:test/test.dart';
 
-// These tests send resumable uploads to the tus endpoint of a live Supabase
-// stack. Each test uploads into a bucket of its own, removed afterwards.
 void main() {
   final runId = DateTime.now().millisecondsSinceEpoch;
   var counter = 0;

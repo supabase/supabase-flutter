@@ -161,7 +161,6 @@ class _RoomPageState extends State<RoomPage> {
   /// messages are loaded once replication is live, so a message sent while
   /// they load still streams in.
   Future<void> _init() async {
-    // Start listening before subscribing so no early event is missed.
     _subscriptions.addAll([
       _channel.onMessageChanges.listen(_applyChange, onError: _showError),
       _channel.onReplicationReady.listen((_) => unawaited(_loadMessages())),
@@ -172,12 +171,9 @@ class _RoomPageState extends State<RoomPage> {
     ]);
 
     try {
-      // Bound the join so a dropped connection surfaces as an error instead of
-      // leaving the spinner up forever waiting for the replication-ready event.
       await _channel.subscribe().timeout(const Duration(seconds: 30));
     } catch (error) {
       _showError(error);
-      // Without realtime the history can still be read, it just won't update.
       if (mounted) await _loadMessages();
     }
   }
@@ -222,11 +218,8 @@ class _RoomPageState extends State<RoomPage> {
       case TypedPostgresInsert(:final newRow):
         _addMessage(newRow);
       case TypedPostgresDelete(:final oldRow):
-        // On a table with row level security, realtime sends only the
-        // primary key of a deleted row, which is all that is needed here.
         _removeMessage(oldRow.read(Messages.id));
       case TypedPostgresUpdate():
-        // Messages are never edited, so there are no updates to apply.
         break;
     }
   }
@@ -270,8 +263,6 @@ class _RoomPageState extends State<RoomPage> {
         username: widget.username,
         content: content,
       );
-      // The inserted row comes back through the Postgres Changes stream, which
-      // is what adds it to the list, so there's nothing to add here.
       _input.clear();
     } catch (error) {
       _showError(error);

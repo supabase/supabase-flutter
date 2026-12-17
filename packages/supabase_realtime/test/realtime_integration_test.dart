@@ -511,8 +511,6 @@ void main() {
       return result.single.single! as int;
     }
 
-    // The server stores a message it does not acknowledge in the background,
-    // so it may not be there yet when the send completes.
     Future<int> eventuallyStoredCount(String topic) async {
       final deadline = DateTime.now().add(const Duration(seconds: 15));
       var count = await storedCount(topic);
@@ -560,8 +558,6 @@ void main() {
         await admin.close();
       }
 
-      // The server caches feature flags for up to 30 seconds, so wait until
-      // it stores a message.
       final probe = createRealtimeClient();
       try {
         final channel = probe.channel(

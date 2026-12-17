@@ -66,9 +66,6 @@ class RealtimeChannel {
         droppedPush.trigger(PushStatus.error, {});
       }
       _failPresencePushes();
-      // Deferred so that bindings registered after this one (such as the
-      // status forwarding set up in [subscribe]) still run for this close
-      // event before their controllers are closed.
       scheduleMicrotask(_closeStreamControllers);
     });
 
@@ -80,10 +77,6 @@ class RealtimeChannel {
       _state = ChannelState.errored;
       _failPresencePushes();
       if (socket.isConnected) {
-        // A phx_error from the server, which carries the join ref, fails a
-        // join in flight that the rejoin sends again, so its reply is not
-        // worth waiting for. An error the client raises itself has no ref and
-        // keeps the join timeout, which reports an outage.
         if (ref != null) {
           _joinPush.destroy();
         }
@@ -336,17 +329,6 @@ class RealtimeChannel {
       _addStatus(RealtimeSubscribeStatus.closed);
     });
 
-    // A `postgres_changes` subscription's replication setup happens
-    // asynchronously on the server, AFTER the phoenix join succeeds. The join
-    // reply optimistically echoes the requested config (with server-assigned
-    // binding ids), so the join is reported as `subscribed` before the
-    // replication is actually live. If that setup then fails (e.g. RLS denies
-    // under a stale/expired token, or the server declines), the verdict
-    // arrives on a later `system` event with status `error` -- which is
-    // otherwise only exposed via `onSystemEvents` (for debugging) and never
-    // reaches the status stream. The result is a channel that reports
-    // `subscribed` yet delivers nothing. Forward it as `channelError` so
-    // consumers can detect and recover from the failed subscription.
     onEvents('system', const ChannelFilter(), (payload, _) {
       if (payload is! Map<String, dynamic>) {
         return;
@@ -454,10 +436,6 @@ class RealtimeChannel {
         ),
       };
 
-      // NOTE: `select` is intentionally not part of this equality check
-      // (mirroring supabase-js), so a server that echoes `select` back in a
-      // slightly different shape does not force a spurious unsubscribe. The
-      // client binding keeps its own `select` regardless.
       if (echo == null ||
           !_listensToSameRows(
             ChannelFilter.fromJson(echo),
@@ -893,9 +871,6 @@ class RealtimeChannel {
   ) {
     final controller = StreamController<T>.broadcast();
 
-    // Once a subscribed channel has closed it cannot be joined again, and the
-    // one-shot cleanup that completes the event streams has already run, so
-    // hand out an already-closed stream instead of one that never completes.
     if (_joinedOnce && isClosed) {
       unawaited(controller.close());
       return controller.stream;
@@ -977,7 +952,6 @@ class RealtimeChannel {
       pushEvent.send();
     } else {
       pushEvent.startTimeout();
-      // A push that timed out is never sent, so it does not wait for the join.
       pushEvent.receive(
         PushStatus.timeout,
         (_) => _pushBuffer.remove(pushEvent),
@@ -1322,8 +1296,6 @@ class RealtimeChannel {
     }
 
     if (isUnacknowledgedBroadcast) {
-      // No reply will arrive, so the reply binding and the timeout are only
-      // kept while the message waits in the buffer.
       void completeSent() {
         push.destroy();
         complete(ChannelResponse.ok);
@@ -1401,7 +1373,6 @@ class RealtimeChannel {
       trigger(ChannelEvent.close.eventName(), 'leave', joinRef);
     }
 
-    // Destroy joinPush to avoid connection timeouts during unsubscription phase
     _joinPush.destroy();
 
     final completer = Completer<ChannelResponse>();
@@ -1428,8 +1399,6 @@ class RealtimeChannel {
           }
         });
 
-    // Without a connection the server has already dropped the channel, and a
-    // buffered leave would reach it after a newer join on the same topic.
     if (socket.isConnected) {
       leavePush.send();
     } else {

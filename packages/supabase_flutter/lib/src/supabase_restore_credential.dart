@@ -1,4 +1,3 @@
-// This file intentionally builds on supabase_auth's experimental passkey API.
 // ignore_for_file: experimental_member_use
 
 import 'package:meta/meta.dart';

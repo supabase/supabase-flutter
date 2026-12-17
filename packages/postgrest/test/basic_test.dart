@@ -257,7 +257,6 @@ void main() {
           .head();
       expect(httpClient.lastRequest!.headers, containsPair("myKey", "myValue"));
 
-      // Other following requests should not have the header
       await client.rpc('empty-succ').select().head();
       expect(
         httpClient.lastRequest!.headers,
@@ -276,7 +275,6 @@ void main() {
           .head();
       expect(httpClient.lastRequest!.headers, containsPair("myKey", "myValue"));
 
-      // Other following requests should not have the header
       await client.from('empty-succ').select().head();
       expect(
         httpClient.lastRequest!.headers,
@@ -302,7 +300,6 @@ void main() {
           .select();
       expect(personalData.length, 5);
 
-      // confirm that the client defaults to its initialized schema by default.
       final publicData = await client.from('users').select();
       expect(publicData.length, 4);
     });
@@ -753,7 +750,6 @@ void main() {
       final startTime = DateTime.now();
 
       final completer = Completer<void>();
-      // Abort after 1 second (before the 10-second function completes)
       Timer(Duration(seconds: 1), () => completer.complete());
 
       await expectLater(

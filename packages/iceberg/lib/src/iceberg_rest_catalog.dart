@@ -353,10 +353,6 @@ class IcebergRestCatalog {
     } on http.RequestAbortedException {
       rethrow;
     } catch (error) {
-      // A body that stops arriving on a success status leaves the caller with
-      // nothing usable, so it is a network failure, and so is a timeout on any
-      // status. Otherwise, on an error status the status itself is the answer,
-      // so it is kept with the read error as the details.
       if (isSuccessStatusCode(streamedResponse.statusCode) ||
           error is TimeoutException) {
         throw IcebergNetworkException(

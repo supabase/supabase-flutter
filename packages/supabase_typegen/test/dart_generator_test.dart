@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-// The package version is internal; the tests read it to check the header.
 // ignore: invalid_use_of_internal_member
 import 'package:supabase_typegen/src/version.dart';
 import 'package:supabase_typegen/supabase_typegen.dart';
@@ -90,9 +89,7 @@ void main() {
   test('split representation clauses carry no trailing comma', () {
     final code = generateDartCode(hostileSchema);
 
-    // The name is long enough that the formatter has to split the clause.
     expect(code, contains('PrivateAchievementItemProgressTblInsert._(\n'));
-    // Language versions before 3.13 reject a trailing comma there.
     expect(code, isNot(matches(RegExp(r'_json,\s*\)'))));
   });
 
@@ -198,8 +195,6 @@ void main() {
   test('keys into another schema produce no relation member', () {
     final compact = _normalize(generateDartCode(schema)).replaceAll(' ', '');
 
-    // inventory.stock references inventory.books and public.books; only the
-    // key within the schema is embeddable through PostgREST.
     expect(
       compact,
       contains(
@@ -244,7 +239,6 @@ void main() {
         "finalvalue=>postgresBytea.encode(value),},",
       ),
     );
-    // A column named like the codec cannot shadow it in the conversions.
     expect(
       compact,
       contains(
@@ -339,7 +333,6 @@ void main() {
         "PostgrestNullableColumn<BooksRow,num>('price',fromJson:_numFromJson",
       ),
     );
-    // Types the decoded JSON already is need no decoder.
     expect(compact, contains("PostgrestColumn<BooksRow,int>('id');"));
     expect(compact, contains("PostgrestColumn<BooksRow,String>('title');"));
     expect(
@@ -386,7 +379,6 @@ void main() {
         ".map((element)=>_doubleFromJson(element)).toList();",
       ),
     );
-    // A `List<String$>` enum array cannot take the `List<String>` helper.
     expect(compact, contains("List<String>_stringListFromJson(Objectjson)"));
     expect(
       compact,
@@ -431,7 +423,6 @@ void main() {
         "finalvalue=>postgresVector.encode(value.cast()),},",
       ),
     );
-    // A column named like the codec cannot shadow it in the conversions.
     expect(
       compact,
       contains(
@@ -445,7 +436,6 @@ void main() {
         "'postgres_vector':postgresVector.encode(postgresVector\$),",
       ),
     );
-    // Array elements stay in their wire representation.
     expect(compact, contains('List<String>?getembeddings=>'));
   });
 
@@ -747,7 +737,6 @@ void main() {
       generateDartCode(hostileSchema),
     ).replaceAll(' ', '');
 
-    // Two keys from postgrest_table to map: both carry the constraint hint.
     expect(
       compact,
       contains(
@@ -771,7 +760,6 @@ void main() {
       generateDartCode(hostileSchema),
     ).replaceAll(' ', '');
 
-    // Both embeds would come back under `map` otherwise.
     expect(
       compact,
       contains(
@@ -905,8 +893,6 @@ void main() {
   });
 
   test('aliases of relations that share a member name stay distinct', () {
-    // Two constraints over the same columns claim `mapByMood` and
-    // `mapByMood$`, which snake case alone would both turn into `map_by_mood`.
     final duplicated = DatabaseDescription(
       schemaNames: hostileSchema.schemaNames,
       tables: hostileSchema.tables,
@@ -941,8 +927,6 @@ void main() {
   });
 
   test('a self-referential key produces no relation member', () {
-    // PostgREST needs a computed relationship to embed a table into itself,
-    // which the fixture declares as `parent` and `children`.
     final compact = _normalize(
       generateDartCode(hostileSchema),
     ).replaceAll(' ', '');
@@ -1114,8 +1098,6 @@ void main() {
     expect(code, contains('/// Postgres enum `tenant.v1.status`.'));
     expect(code, contains('enum TenantV1Status implements PostgresValue {'));
     expect(code, contains('enum TenantV1Status\$ implements PostgresValue {'));
-    // Each column resolves to the Dart enum of its own Postgres enum even
-    // though both share the qualified string.
     expect(code, contains('TenantV1Status get mood'));
     expect(code, contains('TenantV1Status\$ get status'));
   });
@@ -1491,7 +1473,6 @@ void main() {
         "('spans'",
       ),
     );
-    // Elements without a conversion keep the lazy cast.
     expect(
       compact,
       contains(
@@ -1843,8 +1824,6 @@ void main() {
           schema: 'public',
           name: 'authors',
           columns: [id],
-          // PostgREST resolves `authors(*)` on books to this function, so the
-          // detected foreign key embed is unreachable by its plain name.
           computedRelationships: [
             ComputedRelationshipDescription(
               name: 'books',

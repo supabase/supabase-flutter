@@ -204,14 +204,13 @@ void main() {
       final bytes = result as Uint8List;
 
       expect(bytes[0], Serializer.kindUserBroadcastPush);
-      expect(bytes[1], '7'.length); // joinRef length
-      expect(bytes[2], '8'.length); // ref length
-      expect(bytes[3], 'realtime:room'.length); // topic length
-      expect(bytes[4], 'file'.length); // userEvent length
-      expect(bytes[5], 0); // metadata length (no allowed keys)
-      expect(bytes[6], Serializer.binaryEncoding); // encoding
+      expect(bytes[1], '7'.length);
+      expect(bytes[2], '8'.length);
+      expect(bytes[3], 'realtime:room'.length);
+      expect(bytes[4], 'file'.length);
+      expect(bytes[5], 0);
+      expect(bytes[6], Serializer.binaryEncoding);
 
-      // The user payload is appended verbatim at the end of the frame.
       expect(bytes.sublist(bytes.length - payload.length), payload);
     });
 
@@ -235,12 +234,11 @@ void main() {
       final metadataLength = bytes[5];
       expect(metadataLength, greaterThan(0));
 
-      // metadata sits after the header and the joinRef/ref/topic/event strings.
       final metadataStart =
           Serializer.headerLength +
           Serializer.userBroadcastPushMetaLength +
-          0 + // joinRef
-          0 + // ref
+          0 +
+          0 +
           'realtime:room'.length +
           'file'.length;
       final metadata = utf8.decode(
@@ -314,8 +312,6 @@ void main() {
       final userEventBytes = utf8.encode(userEvent);
       final metadataBytes = utf8.encode(jsonEncode({'label': 'naïve'}));
 
-      // Length prefixes must be UTF-8 byte lengths, not UTF-16 code-unit
-      // counts.
       expect(bytes[1], joinRefBytes.length);
       expect(bytes[2], refBytes.length);
       expect(bytes[3], topicBytes.length);
@@ -323,7 +319,6 @@ void main() {
       expect(bytes[5], metadataBytes.length);
       expect(bytes[4], greaterThan(userEvent.length));
 
-      // The written bytes must round-trip through utf8.decode, as decode does.
       var offset =
           Serializer.headerLength + Serializer.userBroadcastPushMetaLength;
       offset += joinRefBytes.length + refBytes.length;

@@ -452,9 +452,6 @@ class AuthClient {
         held.clear();
       }
 
-      // A completed future runs its callbacks in the zone it was created in,
-      // which is not the subscriber's zone under a fake async clock, so the
-      // initial event is scheduled directly once the restore is done.
       if (!_initialized.isCompleted) {
         unawaited(_initialized.future.then((_) => sendInitial()));
       } else if (sync) {
@@ -558,9 +555,6 @@ class AuthClient {
     }
 
     try {
-      // Concurrent callers share a single refresh through the same
-      // de-duplication used by [refreshSession], so an expired session's
-      // refresh token is only spent once.
       return await _callRefreshToken(refreshToken);
     } on AuthException {
       final current = _currentSession;
@@ -857,9 +851,6 @@ class AuthClient {
 
     final requestedFlowId = PKCEVerifierStore.validateFlowId(flowId);
     if (flowId != null && requestedFlowId == null) {
-      // Told apart from a missing verifier so the message points at the
-      // callback URL rather than at storage. Bounded because the id comes
-      // from that URL.
       throw AuthException(
         'PKCE flow id is not a valid flow id: ${_bounded(flowId)}',
       );
@@ -926,8 +917,6 @@ class AuthClient {
     late AuthApiException rejection;
     late StackTrace rejectionStackTrace;
     for (final flow in flows) {
-      // A sign out during the search removed every pending flow, so the
-      // verifiers read before it must not complete one of them.
       if (_pkceVerifierRemovals != removalsBefore) {
         break;
       }
@@ -1355,7 +1344,6 @@ class AuthClient {
     String? captchaToken,
     String? tokenHash,
   }) async {
-    // For recovery type with tokenHash, only tokenHash and type are required
     final isRecoveryWithTokenHash =
         type == OtpType.recovery && tokenHash != null;
 
@@ -1371,7 +1359,6 @@ class AuthClient {
         '`token` or `tokenHash` needs to be specified.',
       );
     } else {
-      // For recovery with tokenHash, email/phone should not be provided
       assert(
         email == null && phone == null,
         'For recovery type with tokenHash, only tokenHash and type should be '
@@ -1380,7 +1367,6 @@ class AuthClient {
     }
 
     final body = {
-      // For recovery type with tokenHash, exclude email/phone
       if (!isRecoveryWithTokenHash && email != null) 'email': email,
       if (!isRecoveryWithTokenHash && phone != null) 'phone': phone,
       'token': ?token,
@@ -1399,10 +1385,6 @@ class AuthClient {
 
     final authResponse = AuthResponse.fromJson(response, receivedAt: sentAt);
 
-    // A secure email or phone change verifies in two steps: the server accepts
-    // the first OTP without returning a session and only issues one once the
-    // second OTP is verified. In that case there is nothing to persist yet, so
-    // return the intermediate response instead of treating it as an error.
     final session = authResponse.session;
     if (session != null) {
       _saveSession(session);
@@ -1666,7 +1648,6 @@ class AuthClient {
 
     final timeNow = clock.now().millisecondsSinceEpoch ~/ 1000;
 
-    // Throws AuthInvalidJwtException if the token is malformed.
     final decoded = decodeJwt(accessToken);
     final expiresAt = decoded.payload.expiresAt;
     final hasExpired =
@@ -1921,9 +1902,6 @@ class AuthClient {
       return;
     }
     await _revokeSessions(session, scope);
-    // A sign-in or sign-out that happened while the session was refreshed or
-    // the request was in flight is newer than this sign-out, while a refresh
-    // of the revoked session is not.
     if (scope == SignOutScope.global &&
         _isSameServerSession(session, _currentSession)) {
       await _signOutLocally(SignOutReason.userInitiated);
@@ -1954,8 +1932,6 @@ class AuthClient {
       refreshed = await _refreshAccessToken(refreshToken);
     } on AuthException catch (error) {
       if (_isTransientSignOutRefreshFailure(error)) {
-        // The server rejects an expired access token, so the sessions could
-        // not be revoked with it.
         if (session.isExpiredWithoutMargin) rethrow;
         return session;
       }
@@ -1968,8 +1944,6 @@ class AuthClient {
       );
       throw AuthSessionsNotRevokedException(scope: scope, cause: error);
     }
-    // The previous refresh token stops working once the reuse interval has
-    // passed, so the refreshed session replaces it.
     if (_isDisposed || _sessionVersion != versionBeforeRefresh) {
       return refreshed;
     }
@@ -2079,8 +2053,6 @@ class AuthClient {
               errorCode: ErrorCode.sessionExpired.code,
             );
           }
-          // A single attempt, so the logout request still fits in the
-          // timeout.
           current = await _refreshAccessToken(
             refreshToken,
             attemptOptions: const SupabaseRetryOptions(enabled: false),
@@ -2090,8 +2062,6 @@ class AuthClient {
               _sessionGoneCodes.contains(error.errorCode)) {
             return;
           }
-          // An access token inside the expiry margin can still revoke the
-          // session.
           if (current.isExpiredWithoutMargin) rethrow;
         }
       }
@@ -2125,9 +2095,6 @@ class AuthClient {
     try {
       await admin.signOut(session.accessToken, scope: scope);
     } on AuthApiException catch (error) {
-      // A rejected access token, such as an expired one, says nothing about
-      // the sessions. A missing current session leaves the other sessions of
-      // the user alive, so only the local scope has nothing left to revoke.
       final isAlreadyRevoked = scope == SignOutScope.local
           ? _sessionGoneCodes.contains(error.errorCode)
           : error.errorCode == ErrorCode.userNotFound.code;
@@ -2299,8 +2266,6 @@ class AuthClient {
           "Can't recover session from string, it has no access token",
         );
         await _discardSession(SignOutReason.sessionMissing);
-        // The `catch` below notifies subscribers, so throw without notifying
-        // here to avoid emitting the error onto the stream twice.
         throw AuthSessionMissingException(
           message: 'Current session is missing data.',
         );
@@ -2346,12 +2311,6 @@ class AuthClient {
       rethrow;
     }
 
-    // Run the refresh outside the try/catch above so its error is not
-    // re-notified: `_callRefreshToken` already reports the outcome (a
-    // `signedOut` event for a rejected token, or a stream exception for any
-    // other failure). The refresh resolves through a completer, so its
-    // error would otherwise be rooted at `_doRefresh`; rethrowing with the
-    // current stack keeps `recoverSession` and the caller in the stack trace.
     try {
       return await _callRefreshToken(refreshToken);
     } catch (error) {
@@ -2400,8 +2359,6 @@ class AuthClient {
     try {
       final now = clock.now();
 
-      // Read the session once to avoid TOCTOU: both refreshToken and
-      // expiresAt must come from the same snapshot.
       final session = _currentSession;
       final refreshToken = session?.refreshToken;
       if (session == null || refreshToken == null) {
@@ -2426,14 +2383,11 @@ class AuthClient {
         return;
       }
 
-      // Only tick if the next tick comes after the retry threshold
       if (expiresInTicks <= AuthConstants.autoRefreshTickThreshold ||
           session.isExpired) {
         await _callRefreshToken(refreshToken);
       }
-    } catch (error) {
-      // Do nothing, the error is already tracked via [notifyException].
-    }
+    } catch (_) {}
   }
 
   /// Error codes with which the auth service rejects a refresh token for good.
@@ -2510,9 +2464,6 @@ class AuthClient {
       options: effectiveRetryOptions,
       retryAfter: retryAfterOf,
       retryIf: (e) {
-        // Do not retry if the next retry could come after the next tick. The
-        // deadline is the real bound here, so the configured count only caps
-        // how many attempts a short backoff can squeeze into the tick.
         final nextBackOff = retryAfterOf(e) ?? longestBackoff(attempt - 1);
 
         final retryable =
@@ -2676,7 +2627,6 @@ class AuthClient {
       return;
     }
     if (_isDisposed) {
-      // Another client may own the storage by now.
       authLogger.fine('Not updating the persisted session, client disposed');
       return;
     }
@@ -2727,7 +2677,6 @@ class AuthClient {
       recoverSession(expired).then(
         (_) {},
         onError: (Object error, StackTrace stackTrace) {
-          // Already reported on the stream by recoverSession itself.
           authLogger.fine('Could not refresh the restored session', error);
         },
       ),
@@ -2742,11 +2691,9 @@ class AuthClient {
   void _signOutDiscardedSession() {
     final versionAfterRead = _sessionVersion;
     Timer.run(() {
-      // A sign-in or sign-out since then is newer than the discarded value.
       if (_sessionVersion != versionAfterRead) {
         return;
       }
-      // No other tab can hold the discarded value as its session.
       _emit(
         const AuthSignedOut(reason: SignOutReason.sessionMissing),
         broadcast: false,
@@ -2968,7 +2915,6 @@ class AuthClient {
           error,
           stackTrace,
         );
-        // Ignoring
       }
     }
   }
@@ -3060,10 +3006,7 @@ class AuthClient {
     }
     _pendingRefreshes.clear();
     stopAutoRefresh();
-    // Lets the events emitted before disposing reach the other tabs.
     final closing = _storageWrites.then((_) => _broadcastChannel?.close());
-    // Awaiting a future resumes in the zone it was created in, so a completed
-    // one from the fake async zone of a widget test would never resume here.
     if (_pendingStorageWrites > 0) {
       await closing;
     } else {
@@ -3083,17 +3026,12 @@ class AuthClient {
   /// [_sessionVersion] has not changed, meaning no sign-in, sign-out or other
   /// change of the stored tokens happened while the request was in flight.
   Future<Session> _callRefreshToken(String refreshToken) {
-    // De-duplicate: return existing future if this token is already
-    // in-flight.
     final existing = _pendingRefreshes[refreshToken];
     if (existing != null) {
       authLogger.finer('Refresh already pending for this token');
       return existing.future;
     }
 
-    // The completer is kept as an external handle so [dispose] can cancel an
-    // in-flight refresh: the network request itself cannot be interrupted, so
-    // a hung refresh can only be resolved by completing this completer.
     final completer = Completer<Session>();
     completer.future.ignore();
     _pendingRefreshes[refreshToken] = completer;
@@ -3152,9 +3090,6 @@ class AuthClient {
     try {
       final session = await _refreshStoredSession(refreshToken);
 
-      // Discard the result if the client was disposed or the session was
-      // replaced, for example by a concurrent signIn or signOut, while we were
-      // awaiting the network request, so we don't overwrite the newer session.
       if (_isDisposed || _sessionVersion != versionBeforeRefresh) {
         authLogger.fine(
           'Session changed during refresh, discarding stale result.',
@@ -3187,12 +3122,6 @@ class AuthClient {
       }
 
       if (!_isTransientRefreshFailure(error)) {
-        // The server rejected [refreshToken], so only the session that token
-        // was redeemed for is gone: the stored session when it held the
-        // token, or no session at all when nothing was stored. A session
-        // stored since then belongs to someone else and stays signed in, and
-        // a sign-in that was already signed out again has emitted its own
-        // `signedOut`.
         final storeIsUnchanged =
             sessionBeforeRefresh?.refreshToken == refreshToken
             ? ownsStoredSession
@@ -3269,8 +3198,6 @@ class AuthClient {
         'event': state.event.value,
         'session': state.session?.toJson(),
       };
-      // The other tabs check the session against the storage, so it is
-      // posted once the session has been written there.
       unawaited(_storageWrites.then((_) => channel.postMessage(message)));
     }
     authLogger.finest(

@@ -198,9 +198,6 @@ class SharedPreferencesAuthAsyncStorage extends AuthAsyncStorage {
         _legacyChecked.add(key);
         return null;
       }
-      // The new store is written first, so that an interruption before the
-      // legacy entry is gone leaves the value in one store or the other rather
-      // than in neither.
       await _preferences.setString(key, value);
       await _preferences.setBool(_migratedKey(key), true);
       _legacyChecked.add(key);

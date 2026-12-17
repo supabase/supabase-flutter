@@ -1,4 +1,3 @@
-// The typed table access API under test is annotated @experimental.
 // ignore_for_file: experimental_member_use
 
 import 'dart:async';
@@ -22,8 +21,6 @@ void main() {
   setUp(() async {
     postgresChanges = [];
     restQueries = [];
-    // Bound to an explicit address, because `localhost` can resolve to `::1`,
-    // which does not survive being interpolated into a URL unbracketed.
     mockServer = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
 
     mockServer.listen((request) {
@@ -139,9 +136,6 @@ void main() {
     });
 
     test('a filter on an integer vector column is rejected', () {
-      // Realtime compares a filter by casting the changed value, which it
-      // holds as JSON, to the column type, and that cast fails for these
-      // types.
       final stream = supabase
           .table(_Users.table)
           .stream(primaryKey: [_Users.username]);
@@ -157,8 +151,6 @@ void main() {
     });
 
     test('a filter on an array column is rejected', () {
-      // The same cast fails for every array type, and the failing poller
-      // stops delivering changes to the other channels of the client too.
       final stream = supabase
           .table(_Users.table)
           .stream(primaryKey: [_Users.username]);
@@ -300,8 +292,6 @@ Future<void> _handleRequest(
       await WebSocketTransformer.upgrade(request),
     );
     socket.stream.listen((message) {
-      // Realtime protocol 2.0.0 frames are the positional JSON array
-      // `[joinRef, ref, topic, event, payload]`.
       final frame = json.decode(message as String) as List;
       if (frame[3] != 'phx_join') {
         return;
@@ -469,9 +459,6 @@ final _testCases = <_TestCase>[
       'username': 'like.%supa%',
     },
   ),
-  // Realtime sends all filters as one comma separated string, so a comma in a
-  // value has to be quoted there. PostgREST receives every filter as its own
-  // query parameter, where quoting would become part of the value.
   (
     name: 'a value with a comma is only quoted for realtime',
     filter: (stream) => stream.eq('username', 'supa,bot'),

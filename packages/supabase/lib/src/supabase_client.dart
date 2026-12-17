@@ -1,4 +1,3 @@
-// The interceptors and the typed table executor they wrap are @experimental.
 // ignore_for_file: experimental_member_use
 
 import 'dart:async';
@@ -136,7 +135,6 @@ class SupabaseClient {
          allowInsecureHttp: allowInsecureHttp,
        ),
        _supabaseKey = supabaseKey,
-       // Disposed one by one from dispose, which the rule cannot see.
        // ignore: dispose-class-fields
        interceptors = List.unmodifiable(interceptors),
        _functionsOptions = functionsOptions,
@@ -213,8 +211,6 @@ class SupabaseClient {
         attached.add(interceptor);
       }
     } catch (_) {
-      // The caller never receives the client, so nothing else can free what
-      // the constructor and the attached interceptors already opened.
       unawaited(
         _disposeInterceptors(attached).then((_) => _disposeOwnResources()),
       );
@@ -336,8 +332,6 @@ class SupabaseClient {
       auth.replaceHeaders(_authClientHeaders());
     }
 
-    // To apply the new headers in the realtime client,
-    // manually unsubscribe and resubscribe to all channels.
     // ignore: invalid_use_of_internal_member
     realtime.replaceHeaders({
       HttpHeader.apiKey: _supabaseKey,
@@ -458,7 +452,6 @@ class SupabaseClient {
       final session = await _authInstance!.getSession();
       return session?.accessToken;
     } on AuthException catch (error, stackTrace) {
-      // Throw the error instead of making an API request with an expired token.
       clientLogger.fine(
         'Access token is expired and refreshing failed, aborting the request',
         error,
@@ -496,9 +489,6 @@ class SupabaseClient {
   }
 
   Future<void> _disposeOwnResources() async {
-    // Cancelling a broadcast subscription takes effect immediately and returns
-    // a future of the root zone. Awaiting it would resume this method outside
-    // the fake async zone of a widget test, which then never completes.
     unawaited(_authStateSubscription?.cancel());
     try {
       await realtime.dispose();
@@ -511,8 +501,6 @@ class SupabaseClient {
     }
     await functions.dispose();
     await _rest.dispose();
-    // Disposed before storage, so an upload waiting for a token refresh is
-    // not held up by it.
     await _authInstance?.dispose();
     try {
       await storage.dispose();

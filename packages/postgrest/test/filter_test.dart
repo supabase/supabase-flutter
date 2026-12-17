@@ -306,8 +306,6 @@ void main() {
       'is.unknown',
     );
 
-    // The `todos.is_complete` column is `not null`, so no row is ever
-    // `UNKNOWN`, but the request is still accepted by the server.
     final response = await postgrest
         .from('todos')
         .select('is_complete')

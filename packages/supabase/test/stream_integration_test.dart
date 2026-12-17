@@ -14,8 +14,6 @@ void main() {
   setUpAll(() async {
     final client = _createClient();
     await _restoreSeedUsers(client);
-    // Before the warm up, so that rows left behind by an aborted run cannot
-    // collide with the ones it inserts.
     await _deleteExtraUsers(client);
     await _warmUpReplication(client);
     await client.dispose();
@@ -31,8 +29,6 @@ void main() {
     await _supabase.dispose();
   });
 
-  // The users table is shared with the tests of the other packages, so leave it
-  // the way it was found.
   tearDownAll(() async {
     final client = _createClient();
     await _deleteExtraUsers(client);
@@ -399,8 +395,6 @@ void main() {
       );
     });
 
-    // The values of an `inFilter` are comma separated, just like the filters
-    // themselves are on the wire, so combining the two is worth its own test.
     test('inFilter + like uses AND semantics', () async {
       await _expectSnapshots(
         stream: _supabase
@@ -481,10 +475,6 @@ void main() {
             'moves_out:ONLINE',
             'supabot:ONLINE',
           },
-          // `moves_out` is OFFLINE in the database by now, but the update was
-          // filtered out by the realtime server, so the stream keeps the stale
-          // record. The insert that follows proves no snapshot was emitted in
-          // between.
           {
             'awailas:ONLINE',
             'dragarcia:ONLINE',
@@ -533,9 +523,6 @@ void main() {
   });
 
   group('stream() deletes', () {
-    // The users table has `replica identity full`, so the realtime server can
-    // match a filter on a column that is not part of the primary key against
-    // the deleted record.
     test(
       'a delete matching a non primary key filter removes the record',
       () async {
@@ -606,9 +593,6 @@ void main() {
     });
 
     test('a deletion refills the ordered result limit', () async {
-      // Realtime can deliver a change committed just before a subscription
-      // joins, which would put refill_second in the cache of the limited
-      // stream and skip the refill.
       await _expectSnapshots(
         stream: _supabase
             .from('users')
@@ -685,16 +669,11 @@ Future<void> _expectSnapshots({
     await expectLater(
       broadcastStream
           .map(project)
-          // The stream emits its current state, so changes that leave the
-          // projected snapshot untouched, like the refetch after a rejoin,
-          // repeat the previous snapshot without carrying information.
           .distinct(_isSameSnapshot)
           .timeout(_streamTimeout),
       emitsInOrder(expectedSnapshots),
     );
   } finally {
-    // Let the mutations settle before the test ends, so a failing expectation
-    // cannot leave them running against a client that tearDown disposed.
     await mutations;
   }
 
@@ -710,8 +689,6 @@ Future<void> _waitUntilJoined() async {
     if (channels.isNotEmpty &&
         // ignore: invalid_use_of_internal_member
         channels.every((channel) => channel.isJoined)) {
-      // Joining is acknowledged before the server has necessarily started
-      // streaming changes for the new subscription.
       await Future.delayed(const Duration(milliseconds: 300));
       return;
     }
@@ -745,13 +722,7 @@ Future<void> _warmUpReplication(SupabaseClient client) async {
       );
 
   try {
-    // A row inserted before the snapshot is fetched arrives with it, which
-    // says nothing about whether changes are streamed. Its change would then
-    // reach the first test instead.
     await snapshotFetched.future.timeout(_streamTimeout);
-    // The budget has to stay well below the timeout of the test that runs
-    // this, so that a stack which never delivers changes fails with the
-    // message below instead of an unexplained timeout.
     for (var attempt = 0; attempt < 8 && streamError == null; attempt++) {
       final username = '$_warmUpPrefix$attempt';
       await client.from('users').insert({

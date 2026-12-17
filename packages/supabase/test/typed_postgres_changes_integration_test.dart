@@ -1,5 +1,4 @@
 @Tags(['integration'])
-// The typed table access API under test is annotated @experimental.
 // ignore_for_file: experimental_member_use
 library;
 
@@ -79,8 +78,6 @@ void main() {
     );
     final updated = update as TypedPostgresUpdate<_User, _User>;
     expect(updated.newRow.status, 'OFFLINE');
-    // The users table has `replica identity full`, so the old row carries
-    // every column.
     expect(updated.oldRow.read(_Users.status), 'ONLINE');
     final deleted = delete as TypedPostgresDelete<_User, _User>;
     expect(deleted.oldRow.read(_Users.username), '${_prefix}a');
@@ -129,8 +126,6 @@ Future<void> _subscribe(RealtimeChannel channel) async {
       .timeout(_timeout);
   channel.subscribe();
   await subscribed;
-  // Joining is acknowledged before the server has necessarily started
-  // streaming changes for the new subscription.
   await Future<void>.delayed(const Duration(milliseconds: 300));
 }
 

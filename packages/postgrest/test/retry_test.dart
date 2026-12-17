@@ -106,11 +106,8 @@ void main() {
 
         expect(result, isEmpty);
         expect(mock.callCount, 3);
-        // Initial attempt: no header
         expect(mock.requests[0].headers['x-retry-count'], isNull);
-        // First retry: X-Retry-Count: 1
         expect(mock.requests[1].headers['x-retry-count'], '1');
-        // Second retry: X-Retry-Count: 2
         expect(mock.requests[2].headers['x-retry-count'], '2');
       }),
     );
@@ -368,7 +365,6 @@ void main() {
         final client = _buildClient(mock);
 
         final completer = Completer<void>();
-        // Abort after the first retry
         Timer(Duration(milliseconds: 300), () => completer.complete());
 
         await expectLater(
@@ -380,8 +376,6 @@ void main() {
           throwsA(isA<RequestAbortedException>()),
         );
 
-        // Verify that only 1 retry was made before abort
-        // (not all 3 retries exhausted)
         expect(mock.callCount, 2);
       }),
     );
@@ -400,7 +394,6 @@ void main() {
       stopwatch.stop();
 
       expect(mock.callCount, 3);
-      // 10% of 1 s before the first retry and of 2 s before the second.
       expect(stopwatch.elapsedMilliseconds, greaterThanOrEqualTo(300));
       expect(stopwatch.elapsedMilliseconds, lessThan(1000));
     });
@@ -519,8 +512,6 @@ void main() {
     test(
       'a timed-out attempt is retried, not hard-stopped',
       () => _withoutBackoff(() async {
-        // Every attempt takes 200ms while the timeout is 50ms, so each attempt
-        // times out and is retried until the retries are exhausted.
         final mock = _MockRetryClient(List.filled(4, _ok()));
         final client = PostgrestClient(
           'http://localhost:3000',
@@ -538,7 +529,6 @@ void main() {
             ),
           ),
         );
-        // Initial attempt plus 3 retries, so the timeout did not stop retrying.
         expect(mock.callCount, 4);
       }),
     );
@@ -546,7 +536,6 @@ void main() {
     test(
       'retries recover once an attempt completes within the timeout',
       () => _withoutBackoff(() async {
-        // First attempt is slower than the timeout, the second is fast.
         final mock = _MockRetryClient(
           [_ok(), _ok()],
           responseLatency: (index) =>
@@ -585,8 +574,6 @@ void main() {
     test(
       'does not cut short a response body that keeps arriving',
       () => _withoutBackoff(() async {
-        // The body takes 400ms in total, far beyond the timeout, but a chunk
-        // arrives every 40ms, so the attempt keeps making progress.
         Stream<List<int>> body() async* {
           yield '['.codeUnits;
           for (var index = 0; index < 10; index++) {
@@ -696,9 +683,6 @@ void main() {
     test(
       '.requestTimeout() overrides the timeout per request',
       () => _withoutBackoff(() async {
-        // The client has no timeout, but the per-request override adds one that
-        // is shorter than every attempt, so each attempt times out and is
-        // retried.
         final mock = _MockRetryClient(List.filled(4, _ok()));
         final client = PostgrestClient(
           'http://localhost:3000',
@@ -718,7 +702,6 @@ void main() {
             ),
           ),
         );
-        // Initial attempt plus 3 retries.
         expect(mock.callCount, 4);
       }),
     );
@@ -791,14 +774,12 @@ void main() {
         );
 
         final abort = Completer<void>();
-        // Abort during the second attempt.
         Timer(const Duration(milliseconds: 300), abort.complete);
 
         await expectLater(
           () => client.from('users').select().abortSignal(abort.future),
           throwsA(isA<RequestAbortedException>()),
         );
-        // Stopped mid-operation instead of exhausting all retries.
         expect(mock.callCount, 2);
       }),
     );

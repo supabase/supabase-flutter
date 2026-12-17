@@ -92,9 +92,6 @@ String generateDartCode(
             shape.typeKind == ColumnTypeKind.binary ||
             shape.elementTypeKind == ColumnTypeKind.binary,
       );
-  // Caller-provided values are encoded before they are written into source:
-  // a line terminator in a schema name would escape the comment, and a
-  // quote in the import URI would escape the import string.
   final schemasComment = database.schemaNames
       .map((name) => name.replaceAll(_lineTerminators, ' '))
       .join(', ');
@@ -175,8 +172,6 @@ String generateDartCode(
     decoders,
     omitted,
   );
-  // Claimed after every other name, so adding the extensions moves no name
-  // an earlier version generated.
   final partialRowTypes = [
     for (final (index, table) in tables.indexed)
       partialRowWriters[index](
@@ -338,7 +333,6 @@ void _writeEnum(
     enumDescription.values,
     reserved: reserved,
   );
-  // A label named unknown keeps the name, so the fallback gives way to it.
   final unknownName = _claimName({
     ...reserved,
     ...valueNames.values,
@@ -453,9 +447,6 @@ class _TableMembers {
 
   factory _TableMembers.claim(TableDescription table, Set<String> typeNames) {
     final columns = [for (final column in table.columns) column.name];
-    // The row getters and the value constructor parameters share their
-    // names, and both are in scope where the generated conversions call
-    // the codecs, so a column of such a name may not claim it.
     final rowMembers = _uniqueMemberNames(
       columns,
       reserved: {...typeNames, 'toJson', ..._codecs},
@@ -468,7 +459,6 @@ class _TableMembers {
     return _TableMembers(
       rowMembers: rowMembers,
       columnMembers: columnMembers,
-      // Computed fields share the namespace with the column constants.
       computedFieldMembers: _uniqueMemberNames(
         [for (final field in table.computedFields) field.name],
         reserved: {'table', ...typeNames, ...columnMembers.values},
@@ -619,12 +609,8 @@ List<_RelationMember> _relationMembers(
       keyDescription: 'the foreign key "${relationship.foreignKeyName}"',
     );
     final columns = relationship.sourceColumns.join('_');
-    // `By` names the key this table holds, `Via` the key the other table
-    // holds.
     final byColumns = 'By${pascalCase(columns)}';
     final viaColumns = 'Via${pascalCase(columns)}';
-    // Several relationships between the same two tables make the plain
-    // table name ambiguous for PostgREST, so the embed carries the hint.
     final ambiguous = relationshipCounts[_tablePair(sourceKey, targetKey)]! > 1;
 
     if (sourceKey == (table.schema, table.name)) {
@@ -1007,8 +993,6 @@ void _writeValues(
     ..writeln('extension type const $typeName._(Map<String, dynamic> _json)')
     ..writeln('    implements Object {');
   if (writableColumns.isEmpty) {
-    // A named parameter list cannot be empty, so a table whose columns are
-    // all read-only gets a parameterless constructor.
     buffer.writeln('  $typeName() : this._({});');
   } else {
     buffer.writeln('  ${redirects ? 'factory ' : ''}$typeName({');
@@ -1066,10 +1050,6 @@ void _writeValues(
     ..writeln();
   if (!redirects) return;
 
-  // The redirecting factory above declares the parameter types, while the
-  // constructor it redirects to takes every optional column as an `Object?`
-  // defaulting to a sentinel, which tells a column left out apart from one
-  // passed as null.
   buffer
     ..writeln(
       'extension type const $targetName._(Map<String, dynamic> _json)',
@@ -1373,7 +1353,6 @@ void _writeColumnTokens(
       (_, true) => 'PostgrestNullableColumn<$rowType, ${binding.dartType}>',
       (_, false) => 'PostgrestColumn<$rowType, ${binding.dartType}>',
     };
-    // Vector and JSON columns decode their values themselves.
     final decoder =
         binding.kind == ColumnTypeKind.vector ||
             binding.kind == ColumnTypeKind.integerVector ||
@@ -1475,7 +1454,6 @@ String? _decoderBody(
   String json,
   _DecoderRegistry decoders,
 ) {
-  // Postgres sends `NaN` and `Infinity` as JSON strings.
   if (binding.kind == ColumnTypeKind.floating) {
     return 'switch ($json) { final num number => number.toDouble(), '
         'final other => double.parse(other as String) }';
@@ -1763,9 +1741,6 @@ String _readExpression(
     return '$access as Object?';
   }
   if (binding.kind == ColumnTypeKind.array) {
-    // PostgREST encodes integral elements of floating point arrays as JSON
-    // integers, so converted elements go through the same conversion as the
-    // scalars instead of a lazy cast that would throw on access.
     final conversion = _readConversion(
       binding.element!,
       'element',
@@ -1853,8 +1828,6 @@ String _writeExpression(
   final listElement = cast && dartType.startsWith('List<')
       ? dartType.substring('List<'.length, dartType.length - 1)
       : null;
-  // A member chain needs the element type spelled out, while a conversion
-  // that passes the list on as an argument infers it from the parameter.
   final elementCast = listElement == null
       ? ''
       : chained
@@ -2211,9 +2184,6 @@ String? _writeFunctions(
     functions,
     reserved: {...typeNames.taken, ..._codecs},
   );
-  // A computed field or relationship the generated code cannot call is
-  // reached through the members of its table instead, so it goes
-  // unmentioned.
   final unsupported = [
     for (final function in functions)
       for (final overload in function.overloads)
@@ -2456,9 +2426,6 @@ void _writeFunctionMethod(
   if (!redirects) {
     buffer.writeln('  ${call.returnType} ${method.name}($parameterList) =>');
   } else {
-    // The getter declares the parameter types, while the function it returns
-    // takes every optional argument as an `Object?` defaulting to a sentinel,
-    // which tells an argument left out apart from one passed as null.
     buffer
       ..writeln(
         '  ${call.returnType} Function($parameterList) get ${method.name} =>',
@@ -2574,8 +2541,6 @@ _FunctionCall _functionCall(
           '`${names.namespaceType}`',
         );
       }
-      // PostgREST answers a function that finds no row with an object whose
-      // every column is null.
       return value(
         '$rowType?',
         '(json) => switch (json) { final Map<String, dynamic> row '

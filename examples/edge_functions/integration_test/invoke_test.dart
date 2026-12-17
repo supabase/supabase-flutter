@@ -57,8 +57,6 @@ void main() {
     });
 
     testWidgets('every HTTP method reaches the function', (_) async {
-      // HEAD responses carry no body, so the echo function cannot report back
-      // which method it saw.
       final methods = HttpMethod.values.where(
         (method) => method != HttpMethod.head,
       );
@@ -66,7 +64,6 @@ void main() {
         final response = await functions.invoke(
           'echo',
           method: method,
-          // GET and DELETE carry no body.
           body: method == HttpMethod.get || method == HttpMethod.delete
               ? null
               : {'value': 1},
@@ -93,7 +90,6 @@ void main() {
         'echo',
         body: Uint8List.fromList([1, 2, 3, 4]),
       );
-      // The function reports how many bytes it received.
       expect(response.data['body'], 4);
     });
 
@@ -212,9 +208,6 @@ void main() {
     testWidgets('an unreachable function throws a FunctionsFetchException', (
       _,
     ) async {
-      // A client pointed at a closed port can never connect, so the request
-      // fails before any response, surfacing as a fetch exception without a
-      // status code.
       final unreachable = FunctionsClient(
         'http://127.0.0.1:1/functions/v1',
         const {'apikey': supabasePublishableKey},

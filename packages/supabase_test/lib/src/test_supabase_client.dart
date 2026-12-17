@@ -1,5 +1,3 @@
-// The composed helpers of this package legitimately build on its own
-// test-only primitives outside of a test directory.
 // ignore_for_file: invalid_use_of_visible_for_testing_member
 
 import 'package:clock/clock.dart';

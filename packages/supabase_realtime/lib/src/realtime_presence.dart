@@ -15,7 +15,6 @@ class Presence {
 
   factory Presence.fromJson(Map<String, dynamic> map) {
     final ref = map.field<String?>('presence_ref');
-    // Create a new map without presence_ref to avoid mutating the input
     final payload = Map<String, dynamic>.of(map)..remove('presence_ref');
     return Presence(
       presenceReference: ref ?? '',
@@ -105,7 +104,6 @@ class RealtimePresence {
 
       _joinRef = channel.joinRef;
 
-      // The state and its buffered diffs are one change, reported once.
       var nextState = RealtimePresence.syncState(
         _state,
         jsonObject(newState, description: 'the presence state'),
@@ -272,7 +270,6 @@ class RealtimePresence {
     final joins = _transformState(diff.field<Map<String, dynamic>>('joins'));
     final leaves = _transformState(diff.field<Map<String, dynamic>>('leaves'));
     final changedKeys = {...joins.keys, ...leaves.keys};
-    // The merge replaces the lists of these keys, it never edits them.
     final before = {for (final key in changedKeys) key: ?state[key]};
 
     _map(joins, (key, newPresences) {
