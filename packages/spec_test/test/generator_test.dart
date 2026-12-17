@@ -18,8 +18,6 @@ Map<String, Object?> _test(String slug, int line, {bool mock = false}) => {
   'backend': mock ? 'mock' : 'stack',
 };
 
-/// A request of the sync: one capability with a scenario, and a scenario
-/// template of two rows that is tagged `@mock`.
 final _request = <String, Object?>{
   'insertMarker': _marker,
   'capabilities': [
@@ -42,7 +40,6 @@ final _request = <String, Object?>{
   ],
 };
 
-/// The one file the generator answers [_request] with.
 Map<String, Object?> _file() {
   final files = generateSpecTests(_request)['files']! as List<Object?>;
   return files.single! as Map<String, Object?>;
@@ -110,8 +107,6 @@ void main() {
     expect(text, endsWith('  );\n\n  // $_marker\n}\n'));
   });
 
-  // The sync reads its own result back through the reader. A generator and a
-  // reader that disagree fail every run, so they are held together here.
   test('every stub of a new file reads back as not implemented', () {
     final text = _file()['text']! as String;
 
