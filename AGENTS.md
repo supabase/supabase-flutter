@@ -322,6 +322,9 @@ await Supabase.initialize(
 - Line length limit is 80 characters
 - Never suppress a lint with `// ignore:` or `// ignore_for_file:`, for the
   analyzer or DCM. Change the code so the lint no longer applies
+- Never add code comments. Document public API with dartdocs only, kept as
+  brief as possible: describe current behavior, not history or rationale,
+  which belong in the pull request description
 - The "Pana" CI check scores the published packages a pull request changes and
   their dependents, or every package in a release pull request, and fails when
   one loses pub.dev points. It runs
