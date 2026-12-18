@@ -1734,9 +1734,12 @@ class GoTrueClient {
   /// If the project is not using an asymmetric JWT signing key (like ECC or
   /// RSA) it always sends a request to the Auth server (similar to [getUser]) to verify the JWT.
   ///
-  /// For JWTs signed with asymmetric algorithms (RS256, ES256, etc.), the JWKS
-  /// is fetched from the server on the first call and cached for subsequent calls.
-  /// The cache is refreshed automatically after 10 minutes.
+  /// For JWTs signed with RS256, ES256, ES384, ES512 or EdDSA over Ed25519, the
+  /// JWKS is fetched from the server on the first call and cached for
+  /// subsequent calls. The cache is refreshed automatically after 10 minutes.
+  /// A token signed with another algorithm, or whose key this client cannot
+  /// verify with, such as a key whose `alg` and `crv` disagree, is verified
+  /// through the Auth server like [getUser].
   ///
   /// [jwt] An optional specific JWT you wish to verify, not the one you
   ///       can obtain from [currentSession].
@@ -1766,13 +1769,16 @@ class GoTrueClient {
       validateExp(decoded.payload.exp);
     }
 
+    final algorithm = decoded.header.alg;
     final signingKey =
-        (decoded.header.alg.startsWith('HS') || decoded.header.kid == null)
+        (!_localAlgorithms.contains(algorithm) || decoded.header.kid == null)
         ? null
         : await _fetchJwk(decoded.header.kid!, _jwks ?? JWKSet(keys: []));
+    final boundAlgorithm = signingKey == null
+        ? null
+        : _boundAlgorithm(signingKey);
 
-    // If symmetric algorithm, fallback to getUser()
-    if (signingKey == null) {
+    if (signingKey == null || boundAlgorithm == null) {
       await getUser(token);
       return GetClaimsResponse(
         claims: decoded.payload,
@@ -1781,8 +1787,24 @@ class GoTrueClient {
       );
     }
 
+    if (algorithm != boundAlgorithm) {
+      throw AuthInvalidJwtException(
+        'Invalid JWT: the header algorithm $algorithm does '
+        'not match the signing key',
+      );
+    }
+
+    final signatureLength = _ecdsaSignatureLengths[boundAlgorithm];
+    if (signatureLength != null &&
+        decoded.signature.length != signatureLength) {
+      throw AuthInvalidJwtException(
+        'Invalid JWT signature: an $algorithm signature is '
+        '$signatureLength bytes long',
+      );
+    }
+
     try {
-      JWT.verify(token, signingKey.publicKey);
+      JWT.verify(token, _verificationKey(signingKey));
       return GetClaimsResponse(
         claims: decoded.payload,
         header: decoded.header,
@@ -1793,3 +1815,40 @@ class GoTrueClient {
     }
   }
 }
+
+/// The header algorithms [GoTrueClient.getClaims] verifies locally.
+const _localAlgorithms = {'RS256', 'ES256', 'ES384', 'ES512', 'EdDSA'};
+
+/// The algorithm a token verified with [key] is checked with.
+///
+/// It is bound from the type and curve of the key, and the `alg` of the key
+/// must name it when present. Null when this client cannot verify with [key],
+/// including when its `alg` and curve disagree.
+String? _boundAlgorithm(JWK key) {
+  final algorithm = switch (key.kty) {
+    'RSA' => 'RS256',
+    'EC' => switch (key['crv']) {
+      'P-256' => 'ES256',
+      'P-384' => 'ES384',
+      'P-521' => 'ES512',
+      _ => null,
+    },
+    'OKP' when key['crv'] == 'Ed25519' => 'EdDSA',
+    _ => null,
+  };
+  final keyAlgorithm = key.alg;
+  if (algorithm == null || keyAlgorithm == null) {
+    return algorithm;
+  }
+  return keyAlgorithm == algorithm ? algorithm : null;
+}
+
+const _ecdsaSignatureLengths = {'ES256': 64, 'ES384': 96, 'ES512': 132};
+
+/// The public key of [key], without any private parameters it carries.
+JWTKey _verificationKey(JWK key) => JWTKey.fromJWK(
+  Map.of(key.toJson())
+    ..removeWhere((name, _) => _privateKeyParameters.contains(name)),
+);
+
+const _privateKeyParameters = {'d', 'p', 'q', 'dp', 'dq', 'qi', 'oth'};
