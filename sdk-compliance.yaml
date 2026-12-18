@@ -247,8 +247,7 @@ features:
       - decodeJwt
       - validateExpiration
   auth.session.sign_out:
-    status: partially_implemented
-    note: "With the global and others scopes, a token refresh the server answers with 429 keeps the session and throws the rate limit error, so the sign-out can be retried. The spec removes the session on every 4xx."
+    status: implemented
     symbols:
       - AuthClient.signOut
     supporting_symbols:

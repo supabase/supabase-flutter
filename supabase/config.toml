@@ -190,13 +190,7 @@ signing_keys_path = "./signing_keys.json"
 enable_refresh_token_rotation = true
 # Allows refresh tokens to be reused after expiry, up to the specified interval in seconds.
 # Requires enable_refresh_token_rotation = true.
-#
-# 0 and not the CLI default of 10, for the scenarios in supabase/sdk that start with "Given the
-# refresh token reuse interval is 0 seconds", such as
-# auth.session.sign_out.local_refresh_token_already_used. Auth then rejects a refresh token that
-# is two refreshes old at once, with 400 refresh_token_already_used. It still accepts the token
-# that came just before the current one.
-refresh_token_reuse_interval = 0
+refresh_token_reuse_interval = 10
 # Allow/disallow new user signups to your project.
 enable_signup = true
 # Allow/disallow anonymous sign-ins to your project.
@@ -297,20 +291,11 @@ max_frequency = "5s"
 1234567890 = "123456"
 
 # Configure logged in session timeouts.
-[auth.sessions]
+# [auth.sessions]
 # Force log out after the specified duration.
 # timebox = "24h"
 # Force log out if the user has been inactive longer than the specified duration.
-#
-# 2 seconds, for the scenarios in supabase/sdk that start with "Given the Auth server has a
-# session inactivity timeout", such as auth.session.sign_out.local_refresh_session_expired. Their
-# tests wait this long, so keep it short, and keep localStackSessionInactivityTimeout in
-# local_stack.dart equal to it.
-#
-# The rule this sets for every test on this stack: a token refresh more than 2 seconds after the
-# sign-in or the previous refresh fails with 400 session_expired. Nothing else changes. The
-# access token keeps working until it expires.
-inactivity_timeout = "2s"
+# inactivity_timeout = "8h"
 
 # This hook runs before a new user is created and allows developers to reject the request based on the incoming user object.
 # [auth.hook.before_user_created]
