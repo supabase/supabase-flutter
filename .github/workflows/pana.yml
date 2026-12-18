@@ -50,7 +50,8 @@ jobs:
             echo "Scoring every published package."
             PACKAGES=$(melos list --no-private --json | jq -c '[.[].name]')
           else
-            PACKAGES=$(melos list --no-private --json --diff="$BASE...HEAD" --include-dependents | jq -c '[.[] | select(.private | not) | .name]')
+            PACKAGES=$(melos changed "$BASE...HEAD" --no-private --include-dependents \
+              --post-filter=no-private --json | jq -c '[.[].name]')
           fi
 
           echo "Packages to score: $PACKAGES"

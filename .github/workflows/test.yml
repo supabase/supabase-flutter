@@ -57,23 +57,23 @@ jobs:
             FORCE_ALL=true
           fi
 
-          if [ "$FORCE_ALL" = "true" ]; then
-            echo "Running all packages."
-            CHANGED=$(melos list --json | jq -r '.[].name')
-          else
-            CHANGED=$(melos list --json --diff="$BASE...HEAD" --include-dependents | jq -r '.[].name')
-          fi
+          affected() {
+            if [ "$FORCE_ALL" = "true" ]; then
+              melos list --json "$@"
+            else
+              melos changed "$BASE...HEAD" --include-dependents --json "$@"
+            fi | jq -r '.[].name'
+          }
 
+          CHANGED=$(affected)
           echo "Affected packages:"
           echo "$CHANGED"
 
-          DART_PACKAGES=$(melos list --json --no-flutter --dir-exists=test | jq -r '.[].name')
+          DART_PACKAGES=$(affected --post-filter=no-flutter \
+            --post-filter=dir-exists=test)
 
           entries=()
           for package in $DART_PACKAGES; do
-            if ! echo "$CHANGED" | grep -qx "$package"; then
-              continue
-            fi
             case "$package" in
               postgrest|supabase|supabase_auth|supabase_realtime|supabase_storage|supabase_typegen) backend=true ;;
               *) backend=false ;;
