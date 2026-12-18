@@ -136,6 +136,28 @@ void main() {
       });
     });
 
+    test('a local DateTime is sent as the same instant in UTC', () async {
+      httpClient.stubEdgeFunction('search');
+      final since = DateTime(2026, 10, 22, 10);
+
+      await functions.invoke('search', queryParameters: {'since': since});
+
+      expect(httpClient.requests.single.queryParameters, {
+        'since': since.toUtc().toIso8601String(),
+      });
+    });
+
+    test('a local DateTime in a list is sent in UTC', () async {
+      httpClient.stubEdgeFunction('search');
+      final days = [DateTime(2026, 10, 22), DateTime(2026, 10, 23)];
+
+      await functions.invoke('search', queryParameters: {'day': days});
+
+      expect(httpClient.requests.single.url.queryParametersAll['day'], [
+        for (final day in days) day.toUtc().toIso8601String(),
+      ]);
+    });
+
     test('a map typed Map<String, dynamic> is accepted', () async {
       httpClient.stubEdgeFunction('search');
       final Map<String, dynamic> parameters = {'page': 3};

@@ -140,9 +140,10 @@ class FunctionsClient {
   /// [files] to send in a `MultipartRequest`. [body] is used for the fields.
   ///
   /// [queryParameters] are added to the URL. A value is sent as its
-  /// `toString()`, an [Iterable] value as one parameter per element, and a
-  /// `null` value is left out. A query string in [functionName] is kept, and
-  /// a parameter here with the same name replaces it.
+  /// `toString()`, a [DateTime] in ISO 8601 in UTC, an [Iterable] value as one
+  /// parameter per element, and a `null` value is left out. A query string in
+  /// [functionName] is kept, and a parameter here with the same name replaces
+  /// it.
   ///
   /// [region] optionally specify the region to invoke the function in. When
   /// specified and not [FunctionsRegion.any], adds both the `x-region` header
@@ -463,9 +464,12 @@ class FunctionsClient {
     return Uri.parse('$_url/$functionName');
   }
 
-  /// A query parameter [value] as text, a [DateTime] in ISO 8601.
+  /// A query parameter [value] as text, a [DateTime] in ISO 8601 in UTC.
+  ///
+  /// A local [DateTime] is converted first: its own ISO 8601 text carries no
+  /// offset, so the function would read it as a time in its own zone.
   static String _queryValue(Object? value) =>
-      value is DateTime ? value.toIso8601String() : '$value';
+      value is DateTime ? value.toUtc().toIso8601String() : '$value';
 
   Future<T> _encodeJson<T>(
     Object body,
