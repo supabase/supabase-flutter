@@ -13,7 +13,7 @@ topics:
   - api
 
 environment:
-  sdk: '>=3.9.0 <4.0.0'
+  sdk: ^3.9.0
 
 resolution: workspace
 
