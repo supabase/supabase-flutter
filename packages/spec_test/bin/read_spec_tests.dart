@@ -1,11 +1,3 @@
-// The reader as the program the spec test sync of supabase/sdk runs, see
-// `reader` in ../spec_tests.yaml:
-//
-//   dart run spec_test:read_spec_tests <path of a test file>...
-//
-// It prints the spec tests of each file as JSON. A file that cannot be read
-// is named on the standard error, and the exit code is then 1.
-
 import 'dart:convert';
 import 'dart:io';
 

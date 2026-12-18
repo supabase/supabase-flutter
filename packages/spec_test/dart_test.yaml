@@ -1,4 +1,2 @@
 tags:
-  # The tag `specTest` gives every test, see lib/spec_test.dart. The tests of
-  # this package hold spec tests of their own, to try `specTest` with.
   spec: {}

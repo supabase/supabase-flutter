@@ -8,14 +8,6 @@ environment:
 resolution: workspace
 
 dependencies:
-  # Only the reader uses the analyzer, and it needs 13.3 or later: the syntax
-  # tree it reads is the one of analyzer 13. The floor is lower than that so
-  # the workspace still resolves on the oldest Flutter that CI tests, 3.35
-  # with Dart 3.9. There, flutter_test pins a test package that takes no
-  # analyzer above 7, and every analyzer from 13.1 needs Dart 3.11. Nothing
-  # compiles the reader on that Flutter. The sync, and the analyzer and the
-  # tests of this package, run on stable, with the analyzer that the
-  # pubspec.lock of the repository names.
   analyzer: '>=7.0.0 <15.0.0'
   meta: ^1.16.0
   test: ^1.25.0

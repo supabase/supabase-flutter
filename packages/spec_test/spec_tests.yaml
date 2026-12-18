@@ -1,25 +1,11 @@
-# What supabase-flutter tells the spec test sync of supabase/sdk, the npm
-# package @supabase/sdk-spec-test-sync. Paths are relative to this file, and
-# the sync runs both commands in the folder of this file. See README.md.
-
-# A capability gets spec tests when its status here is `implemented` or
-# `partially_implemented`.
 compliance: ../../sdk-compliance.yaml
 
-# What a test file and a stub look like in Dart: bin/generate_spec_tests.dart.
 generator:
   command: [dart, run, "spec_test:generate_spec_tests"]
 
-# Which spec tests a Dart test file holds, and in which state:
-# bin/read_spec_tests.dart. The sync adds the paths of the test files.
 reader:
   command: [dart, run, "spec_test:read_spec_tests"]
 
-# Capability area to the folder of its test files. Each area is a package of
-# its own. An area that is commented out has no spec tests yet. Uncomment it
-# when the first spec of the area gets a `## Tests` section. Its package then
-# also needs `spec_test` as a path dev dependency and the `spec` tag in its
-# `dart_test.yaml`.
 output:
   auth: ../supabase_auth/test/spec
   # client: ../supabase/test/spec

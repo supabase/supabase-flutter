@@ -51,8 +51,6 @@ class _SpecTestVisitor extends RecursiveAstVisitor<void> {
   void visitMethodInvocation(MethodInvocation node) {
     final arguments = node.argumentList.arguments;
     final id = arguments.firstOrNull?.argumentExpression;
-    // `suite.specTest(...)` is the method of something else, and an id that
-    // is no plain string is not one the sync could have written.
     if (node.methodName.name == 'specTest' &&
         node.target == null &&
         id is StringLiteral &&
@@ -76,8 +74,6 @@ class _SpecTestVisitor extends RecursiveAstVisitor<void> {
   /// the issue as its detail.
   Map<String, Object?> _stateOf(Expression? skip) {
     if (skip == null) return {'state': 'implemented'};
-    // Nothing is resolved, so `SpecSkip.pending('...')` is a method call, and
-    // with `const` before it the call of a constructor.
     final (member, arguments) = switch (skip) {
       MethodInvocation(:final target, :final methodName, :final argumentList) =>
         ('${target?.toSource()}.${methodName.name}', argumentList.arguments),
@@ -88,14 +84,9 @@ class _SpecTestVisitor extends RecursiveAstVisitor<void> {
     final state = switch (member) {
       'SpecSkip.notApplicable' => 'not_applicable',
       'SpecSkip.pending' => 'pending',
-      // `SpecSkip.notImplemented`, and a `skip` that names no member of
-      // `SpecSkip`, such as a variable. That test does not run either, so
-      // it is not counted as one that does.
       _ => 'not_implemented',
     };
     if (state == 'not_implemented') return {'state': state};
-    // With an argument that is no plain string there is no detail, and the
-    // check asks for it.
     final detail = switch (arguments?.firstOrNull?.argumentExpression) {
       StringLiteral(:final stringValue) => stringValue,
       _ => null,
