@@ -44,25 +44,19 @@ jobs:
             BASE="${{ github.event.before }}"
           fi
 
-          FORCE_ALL=false
-          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
-            FORCE_ALL=true
-          elif git diff --name-only "$BASE...HEAD" \
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] \
+              || git diff --name-only "$BASE...HEAD" \
               | grep -qE '^(\.github/workflows/wasm\.yml|pubspec\.yaml|pubspec\.lock|supabase/)'; then
-            FORCE_ALL=true
-          fi
-
-          if [ "$FORCE_ALL" = "true" ]; then
             echo "Running all packages."
-            CHANGED=$(melos list --json | jq -r '.[].name')
-          else
-            CHANGED=$(melos list --json --diff="$BASE...HEAD" --include-dependents | jq -r '.[].name')
+            echo "flutter=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
 
-          echo "Affected packages:"
-          echo "$CHANGED"
+          AFFECTED=$(melos changed "$BASE...HEAD" --include-dependents \
+            --post-filter=scope=supabase_flutter)
+          echo "$AFFECTED"
 
-          if echo "$CHANGED" | grep -qx "supabase_flutter"; then
+          if grep -qx supabase_flutter <<< "$AFFECTED"; then
             echo "flutter=true" >> "$GITHUB_OUTPUT"
           else
             echo "flutter=false" >> "$GITHUB_OUTPUT"
