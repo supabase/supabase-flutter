@@ -2,8 +2,6 @@ import 'package:spec_test/spec_test.dart';
 import 'package:test/test.dart';
 
 void main() {
-  // Each `skip` skips the test. The body fails, so a `skip` that stops
-  // skipping fails this file.
   specTest(
     'probe.spec_test.not_implemented',
     mock: true,
@@ -23,12 +21,10 @@ void main() {
     specTestNotImplemented,
   );
 
-  // The check below has the tag of the test above it, so a tag filter selects
-  // both or neither.
-  var ran = false;
-  specTest('probe.spec_test.no_skip', mock: true, () => ran = true);
-  test('a spec test with no skip runs', tags: 'spec', () {
-    expect(ran, isTrue);
+  group('a spec test with no skip runs:', () {
+    var ran = false;
+    specTest('probe.spec_test.no_skip', mock: true, () => ran = true);
+    tearDownAll(() => expect(ran, isTrue));
   });
 
   test('specTestNotImplemented fails', () {
