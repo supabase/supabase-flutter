@@ -72,10 +72,6 @@ Map<String, Object?> _file(_Capability capability, String insertMarker) {
     'path': '${capability.group}/${capability.method}_test.dart',
     'text':
         '''
-// Spec tests for ${capability.id}, scaffolded from supabase/sdk.
-// The sync in `packages/spec_test` adds stubs and owns the link above each
-// test. Everything else is yours.
-
 import 'package:spec_test/spec_test.dart';
 
 void main() {

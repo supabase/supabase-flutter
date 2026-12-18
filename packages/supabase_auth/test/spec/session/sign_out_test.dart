@@ -1,7 +1,3 @@
-// Spec tests for auth.session.sign_out, scaffolded from supabase/sdk.
-// The sync in `packages/spec_test` adds stubs and owns the link above each
-// test. Everything else is yours.
-
 import 'package:spec_test/spec_test.dart';
 
 void main() {

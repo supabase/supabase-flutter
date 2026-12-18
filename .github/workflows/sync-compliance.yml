@@ -14,9 +14,7 @@ jobs:
     # before we can merge this PR
     uses: supabase/sdk/.github/workflows/sync-sdk-compliance.yml@69d2d1724cdcee3afdc003255d2e3ca3ae7417c8
     with:
-      # Where in this repo to find the configuration file used by the `@supabase/sdk-spec-test-sync` orchestrator
       spec-tests-config: packages/spec_test/spec_tests.yaml
-      # Version of the `@supabase/sdk-spec-test-sync` package to use.
       spec-tests-version: 0.0.2
     secrets:
       client-id: ${{ vars.GH_APP_CLIENT_ID }}

@@ -7,17 +7,12 @@ description: >-
 runs:
   using: composite
   steps:
-    # The workspace has Flutter packages, so a Dart SDK on its own cannot
-    # resolve it.
     - name: Setup Flutter
       uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
       with:
         channel: stable
         cache: true
 
-    # The sync starts both programs with `dart run`, which needs the workspace
-    # resolved. The job commits every change in the repository, so the lock
-    # file has to stay as it is: a Flutter that cannot use it fails the run.
     - name: Resolve workspace dependencies
       shell: bash
       run: flutter pub get --enforce-lockfile

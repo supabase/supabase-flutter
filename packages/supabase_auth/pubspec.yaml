@@ -31,9 +31,6 @@ dependencies:
 dev_dependencies:
   cryptography: ^2.9.0
   dotenv: ^4.2.0
-  # The spec tests under test/spec. The package is in this repository only
-  # and is never published, so it is a path dependency: pana and pub.dev leave
-  # such a dev dependency out when they score this package.
   spec_test:
     path: ../spec_test
   supabase_lints: ^0.1.2

@@ -167,6 +167,7 @@ stack. A scenario never gains or loses the tag under its id.
 ## A new area
 
 `output` in `spec_tests.yaml` lists every capability area with the folder of its test files.
+Every path in the config is relative to the config.
 Only the areas that are not commented out get spec tests. For a new one:
 
 1. Uncomment its line in `output`, such as `storage: ../supabase_storage/test/spec`.
@@ -191,7 +192,9 @@ with the shared workflow of supabase/sdk. Its pull request holds the new capabil
   pin and the version together: specs that are newer than the tool can need a newer tool.
 - The shared workflow has Node and nothing else. Before the sync it uses the action in
   [`.github/actions/spec-tests-setup`](../../.github/actions/spec-tests-setup/action.yml),
-  which installs Flutter and resolves the workspace, for the two Dart programs.
+  which installs Flutter and resolves the workspace, for the two Dart programs. It resolves
+  with `--enforce-lockfile`: the job commits every change in the repository, so `pubspec.lock`
+  has to stay as it is.
 - Every run replaces the branch of that pull request. Write the bodies in pull requests of
   your own.
 
