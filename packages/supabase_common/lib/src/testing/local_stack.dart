@@ -55,13 +55,6 @@ const localStackDatabaseUsername = 'postgres';
 @visibleForTesting
 const localStackDatabasePassword = 'postgres';
 
-/// Session inactivity timeout of the local stack,
-/// `auth.sessions.inactivity_timeout` in `supabase/config.toml`. A token
-/// refresh later than this after the sign-in or the previous refresh fails
-/// with `session_expired`.
-@visibleForTesting
-const localStackSessionInactivityTimeout = Duration(seconds: 2);
-
 /// Anon API key of the local stack.
 ///
 /// An RS256 JWT signed by the committed `supabase/signing_keys.json`, so it
