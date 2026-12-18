@@ -10,7 +10,12 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: supabase/sdk/.github/workflows/sync-sdk-compliance.yml@263260ca8193428d7711df2b40feb7a7942270f5 # capability-matrix/v3.0.0
+    # TODO This is the branch `feature/test-generator`. It must be merged to main and this PR updated
+    # before we can merge this PR
+    uses: supabase/sdk/.github/workflows/sync-sdk-compliance.yml@69d2d1724cdcee3afdc003255d2e3ca3ae7417c8
+    with:
+      spec-tests-config: packages/spec_test/spec_tests.yaml
+      spec-tests-version: 0.0.2
     secrets:
       client-id: ${{ vars.GH_APP_CLIENT_ID }}
       private-key: ${{ secrets.PRIVATE_KEY }}
