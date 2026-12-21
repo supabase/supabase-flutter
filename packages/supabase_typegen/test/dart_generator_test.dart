@@ -2005,6 +2005,26 @@ void main() {
       expect(code, contains(r"get createdAt$CreatedAt => _json['CreatedAt']"));
     });
 
+    test('a snake_case column keeps its getter next to one with extra '
+        'underscores', () {
+      final code = generate(
+        tables: [
+          table('docs', ['_id', 'user__id', 'user_id']),
+        ],
+      );
+
+      expect(code, contains("get id => _json['id']"));
+      expect(code, contains(r"get id$$id => _json['_id']"));
+      expect(code, contains("get userId => _json['user_id']"));
+      expect(code, contains(r"get userId$user$$id => _json['user__id']"));
+      expect(
+        code,
+        contains(
+          "static const id = PostgrestNullableColumn<DocsRow, String>('id')",
+        ),
+      );
+    });
+
     test('a label named unknown keeps its name', () {
       final code = generate(
         enums: const [

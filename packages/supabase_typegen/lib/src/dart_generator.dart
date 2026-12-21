@@ -1964,11 +1964,12 @@ _Rendering? _writeConversion(_Binding binding, String value) {
 /// given, names are kept identical to it where possible so that, for example,
 /// column tokens and row getters share their spelling.
 ///
-/// Of several names converting to the same identifier, one in lowercase keeps
-/// it and every other gets `\$` and its own spelling, `name\$Name` for a
-/// column `Name` next to `name`, so adding a column never moves the getter of
-/// a lowercase one. Names are claimed in sorted order, so the result does not
-/// depend on their order in the schema.
+/// Of several names converting to the same identifier, the one already in
+/// snake_case keeps it, or else one in lowercase, and every other gets `\$`
+/// and its own spelling, `name\$Name` for a column `Name` next to `name` and
+/// `id\$\$id` for `_id` next to `id`, so adding a column never moves the
+/// getter of a snake_case one. Names are claimed in sorted order, so the
+/// result does not depend on their order in the schema.
 Map<String, String> _uniqueMemberNames(
   List<String> names, {
   Set<String> reserved = const {},
@@ -1981,14 +1982,27 @@ Map<String, String> _uniqueMemberNames(
   for (final identifier in identifiers.values) {
     counts[identifier] = (counts[identifier] ?? 0) + 1;
   }
+  final snakeCaseIdentifiers = {
+    for (final name in names)
+      if (snakeCase(name) == name) identifiers[name],
+  };
+  bool keepsIdentifier(String name) {
+    final identifier = identifiers[name];
+    if (counts[identifier]! == 1) return true;
+    if (snakeCaseIdentifiers.contains(identifier)) {
+      return snakeCase(name) == name;
+    }
+    return _lowercaseName.hasMatch(name);
+  }
+
   final used = {...reserved};
   final claimed = {
     for (final name in [...names]..sort())
       name: _claimName(
         used,
-        counts[identifiers[name]]! > 1 && !_lowercaseName.hasMatch(name)
-            ? '${identifiers[name]}\$${_suffix(name)}'
-            : identifiers[name]!,
+        keepsIdentifier(name)
+            ? identifiers[name]!
+            : '${identifiers[name]}\$${_suffix(name)}',
       ),
   };
   return {for (final name in names) name: claimed[name]!};
