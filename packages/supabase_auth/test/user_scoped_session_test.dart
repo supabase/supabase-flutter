@@ -465,8 +465,27 @@ void main() {
         ),
         throwsA(isA<AuthSessionMissingException>()),
       );
+      await pumpEventQueue();
 
       expect(client.currentSession, isNull);
+      expect(events, [AuthChangeEvent.signedOut]);
+    });
+
+    test('emits signedOut for an expired session without a refresh token '
+        'when nobody was signed in', () async {
+      await expectLater(
+        client.recoverSession(
+          _sessionString(
+            expiresAt: DateTime.now().subtract(const Duration(hours: 1)),
+            withRefreshToken: false,
+          ),
+        ),
+        throwsA(isA<AuthException>()),
+      );
+      await pumpEventQueue();
+
+      expect(client.currentSession, isNull);
+      expect(events, [AuthChangeEvent.signedOut]);
     });
 
     test('keeps the current session for a value without an access '
