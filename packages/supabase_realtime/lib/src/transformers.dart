@@ -166,24 +166,26 @@ Map<String, Map<String, dynamic>> getPayloadRecords(
     'new': {},
     'old': {},
   };
-  final columns = payload.requiredListOf<Map<String, dynamic>>('columns');
 
   if (payload['type'] == 'INSERT' || payload['type'] == 'UPDATE') {
     records['new'] = convertChangeData(
-      columns,
+      _columns(payload),
       payload.field<Map<String, dynamic>>('record'),
     );
   }
 
   if (payload['type'] == 'UPDATE' || payload['type'] == 'DELETE') {
     records['old'] = convertChangeData(
-      columns,
+      _columns(payload),
       payload.field<Map<String, dynamic>>('old_record'),
     );
   }
 
   return records;
 }
+
+List<Map<String, dynamic>> _columns(Map<String, dynamic> payload) =>
+    payload.requiredListOf('columns');
 
 /// Converts a WebSocket URL to an HTTP URL without its query and fragment.
 @internal
