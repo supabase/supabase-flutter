@@ -77,6 +77,6 @@ jobs:
           cache: true
 
       - name: Score the package with pana
-        uses: bluefireteam/pana_workspace@39adcf363538c00f60c1533a89373958bcbd3941 # v0.1.1
+        uses: bluefireteam/pana_workspace@f80944ddfa8fed1a6625123c8fd1ffec2d9cbb82 # v0.1.2
         with:
           packages: ${{ matrix.package }}
