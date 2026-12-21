@@ -135,6 +135,9 @@ final class PostgrestFilter<Row> {
   PostgrestFilter._raw(String column, String operand)
     : _node = _Raw(column, operand);
 
+  PostgrestFilter._columnRaw(String column, String operand)
+    : _node = _ColumnRaw(column, operand);
+
   PostgrestFilter._embedIsNull(String reference)
     : _node = _EmbedIsNull(reference);
 
@@ -353,6 +356,11 @@ base class _Raw<Row> extends _FilterNode<Row> {
   final String operand;
 }
 
+/// A raw operand on a column, whose name is quoted like any other column.
+final class _ColumnRaw<Row> extends _Raw<Row> {
+  const _ColumnRaw(super.column, super.operand);
+}
+
 /// The rows without an embedded row, `authors=is.null`, which PostgREST
 /// accepts on a read only.
 final class _EmbedIsNull<Row> extends _Raw<Row> {
@@ -386,6 +394,9 @@ List<({String key, String value})> _queryParameters<Row>(
       value: '$operatorToken.$operand',
     ),
   ],
+  _ColumnRaw(:final column, :final operand) => [
+    (key: quotePostgrestFilterColumn(column), value: operand),
+  ],
   _Raw(:final column, :final operand) => [(key: column, value: operand)],
   _And(:final children) => [
     for (final child in children) ..._queryParameters(child),
@@ -406,6 +417,9 @@ List<({String key, String value})> _queryParameters<Row>(
         value: 'not.$operatorToken.$operand',
       ),
     ],
+  _Not(inner: _ColumnRaw(:final column, :final operand)) => [
+    (key: quotePostgrestFilterColumn(column), value: 'not.$operand'),
+  ],
   _Not(inner: _Raw(:final column, :final operand)) => [
     (key: column, value: 'not.$operand'),
   ],

@@ -265,6 +265,33 @@ void main() {
       expect(sent(), containsPair('tiers."order"', 'eq.1'));
     });
 
+    test('quote a reserved column of a raw operand', () async {
+      await client
+          .table(Plans.table)
+          .select()
+          .where(Plans.limit.raw('eq.1') & Plans.limit.raw('gt.0').not());
+
+      expect(httpClient.requests.last.url.queryParametersAll['"limit"'], [
+        'eq.1',
+        'not.gt.0',
+      ]);
+    });
+
+    test(
+      'quote a reserved column of a raw operand in an embedded scope',
+      () async {
+        await client
+            .table(Plans.table)
+            .selectOnly([Plans.id, Plans.tiers.select()])
+            .embedded(
+              Plans.tiers,
+              (tiers) => tiers.where(Tiers.order.raw('eq.1')),
+            );
+
+        expect(sent(), containsPair('tiers."order"', 'eq.1'));
+      },
+    );
+
     test('send a raw filter as written', () async {
       await client
           .table(Plans.table)
