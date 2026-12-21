@@ -2199,8 +2199,13 @@ features:
     symbols:
       - StorageBucketApi.getBucketLifecycle
     supporting_symbols:
+      - AbortIncompleteMultipartUpload
+      - AbortIncompleteMultipartUpload.AbortIncompleteMultipartUpload
+      - AbortIncompleteMultipartUpload.daysAfterInitiation
+      - AbortIncompleteMultipartUpload.fromJson
       - LifecycleRule
       - LifecycleRule.LifecycleRule
+      - LifecycleRule.abortIncompleteMultipartUpload
       - LifecycleRule.fromJson
       - LifecycleRule.id
       - LifecycleRule.noncurrentVersionExpiration

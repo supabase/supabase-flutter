@@ -142,25 +142,58 @@ class NoncurrentVersionExpiration {
   }
 }
 
+/// When an incomplete multipart upload is aborted.
+class AbortIncompleteMultipartUpload {
+  const AbortIncompleteMultipartUpload({required this.daysAfterInitiation});
+
+  factory AbortIncompleteMultipartUpload.fromJson(Map<String, dynamic> json) {
+    return AbortIncompleteMultipartUpload(
+      daysAfterInitiation: json.field<int>('daysAfterInitiation'),
+    );
+  }
+
+  /// How many days after it started an incomplete multipart upload is
+  /// aborted. At least `1`.
+  final int daysAfterInitiation;
+
+  @internal
+  Map<String, dynamic> toJson() {
+    return {'daysAfterInitiation': daysAfterInitiation};
+  }
+}
+
 /// A rule of a bucket's lifecycle policy.
 ///
-/// Rules apply to every object in the bucket. The only action the server
-/// accepts today is [noncurrentVersionExpiration], which has nothing to act on
-/// until the bucket's [VersioningStatus] has been [VersioningStatus.enabled].
+/// Rules apply to every object in the bucket. A rule has at least one action:
+/// [noncurrentVersionExpiration], which has nothing to act on until the
+/// bucket's [VersioningStatus] has been [VersioningStatus.enabled],
+/// [abortIncompleteMultipartUpload], or both.
 class LifecycleRule {
   const LifecycleRule({
-    required this.noncurrentVersionExpiration,
+    this.noncurrentVersionExpiration,
+    this.abortIncompleteMultipartUpload,
     this.id,
     this.status = LifecycleRuleStatus.enabled,
   });
 
   factory LifecycleRule.fromJson(Map<String, dynamic> json) {
+    final noncurrentVersionExpiration = json.field<Map<String, dynamic>?>(
+      'noncurrentVersionExpiration',
+    );
+    final abortIncompleteMultipartUpload = json.field<Map<String, dynamic>?>(
+      'abortIncompleteMultipartUpload',
+    );
     return LifecycleRule(
       id: json.field<String?>('id'),
       status: LifecycleRuleStatus._fromJson(json.field<String>('status')),
-      noncurrentVersionExpiration: NoncurrentVersionExpiration.fromJson(
-        json.field<Map<String, dynamic>>('noncurrentVersionExpiration'),
-      ),
+      noncurrentVersionExpiration: noncurrentVersionExpiration == null
+          ? null
+          : NoncurrentVersionExpiration.fromJson(noncurrentVersionExpiration),
+      abortIncompleteMultipartUpload: abortIncompleteMultipartUpload == null
+          ? null
+          : AbortIncompleteMultipartUpload.fromJson(
+              abortIncompleteMultipartUpload,
+            ),
     );
   }
 
@@ -172,7 +205,10 @@ class LifecycleRule {
   final LifecycleRuleStatus status;
 
   /// When the previous versions of an object expire.
-  final NoncurrentVersionExpiration noncurrentVersionExpiration;
+  final NoncurrentVersionExpiration? noncurrentVersionExpiration;
+
+  /// When an incomplete multipart upload is aborted.
+  final AbortIncompleteMultipartUpload? abortIncompleteMultipartUpload;
 
   @internal
   Map<String, dynamic> toJson() {
@@ -187,7 +223,9 @@ class LifecycleRule {
       'id': ?id,
       'status': status._json,
       'filter': const <String, dynamic>{},
-      'noncurrentVersionExpiration': noncurrentVersionExpiration.toJson(),
+      'noncurrentVersionExpiration': ?noncurrentVersionExpiration?.toJson(),
+      'abortIncompleteMultipartUpload': ?abortIncompleteMultipartUpload
+          ?.toJson(),
     };
   }
 }
