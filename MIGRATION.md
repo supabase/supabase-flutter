@@ -646,6 +646,8 @@ explicitly:
   key that you wrapped the data in yourself arrives nested twice
 - [`PostgresChangePayload.errors` is a `List<String>`](#postgreschangepayloaderrors-is-a-liststring),
   so a null check on it no longer tells whether the server reported errors
+- [Postgres change records keep the values the server sent](#postgres-change-records-keep-the-values-the-server-sent),
+  so a `numeric` value without a fraction is an `int`
 - [A channel name in use returns its channel](#a-channel-name-in-use-returns-its-channel), so a
   second channel with the same name shares the first one instead of replacing it, and one with
   other options throws
@@ -2190,6 +2192,18 @@ void handle(PostgresChangePayload payload, void Function() refetch) {
   if (payload.errors.isNotEmpty) refetch();
 }
 ```
+
+#### Postgres change records keep the values the server sent
+
+`newRecord` and `oldRecord` hold each value as the server encoded it in JSON. Only `float4` and
+`float8` values are still made `double`s. Two values arrive differently:
+
+- A `numeric` value without a fraction, such as `5`, is an `int` instead of a `double`. Read it
+  with `(value as num).toDouble()` where you need a `double`.
+- A `json` or `jsonb` value that is a JSON string, such as `"12"`, stays a `String` instead of being
+  decoded a second time.
+
+The conversion helpers, such as `convertChangeData`, `toInt` and `toArray`, are no longer exported.
 
 #### Realtime data classes convert with `fromJson` and `toJson`
 

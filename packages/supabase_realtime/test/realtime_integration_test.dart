@@ -393,6 +393,35 @@ void main() {
         expect(delete.oldRecord['task'], 'write tests');
       });
 
+      test('receives column values as the server encodes them', () async {
+        final inserts = Completer<PostgresChangePayload>();
+        final channel = client.channel('db-values');
+        channel
+            .onPostgresChanges(
+              event: PostgresChangeEvent.insert,
+              schema: 'public',
+              table: 'todos',
+            )
+            .listen((payload) {
+              if (!inserts.isCompleted) inserts.complete(payload);
+            });
+
+        await subscribeChannel(channel);
+        await Future<void>.delayed(const Duration(seconds: 2));
+
+        await database.execute(
+          "INSERT INTO public.todos (task, details, estimate) "
+          "VALUES ('values', '\"12\"', 5)",
+        );
+        final insert = await inserts.future.timeout(
+          const Duration(seconds: 20),
+        );
+        expect(insert.newRecord['details'], '12');
+        expect(insert.newRecord['estimate'], isA<double>());
+        expect(insert.newRecord['estimate'], 5.0);
+        expect(insert.newRecord['is_complete'], isFalse);
+      });
+
       test('subscribes once the server confirms the subscription', () async {
         final channel = client.channel(
           'db-wait',
