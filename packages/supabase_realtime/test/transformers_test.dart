@@ -2,297 +2,97 @@ import 'package:supabase_realtime/src/transformers.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('transformers toTimestampString', () {
+  test('toDouble', () {
+    expect(toDouble(1.23), 1.23);
+    expect(toDouble(5), isA<double>().having((value) => value, 'value', 5));
+    expect(toDouble('NaN'), isNaN);
+    expect(toDouble('Infinity'), double.infinity);
+    expect(toDouble('-Infinity'), double.negativeInfinity);
     expect(
-      toTimestampString('2020-10-30 12:34:56'),
-      equals('2020-10-30T12:34:56'),
+      toDouble([
+        1,
+        [2.5, null],
+      ]),
+      [
+        1.0,
+        [2.5, null],
+      ],
     );
-  });
-
-  test('transformers toBoolean', () {
-    expect(toBoolean('t'), isTrue);
-    expect(toBoolean('true'), isTrue);
-    expect(toBoolean('f'), isFalse);
-    expect(toBoolean('false'), isFalse);
-    expect(toBoolean(true), isTrue);
-    expect(toBoolean(false), isFalse);
-    expect(toBoolean('some other string'), isNull);
-    expect(toBoolean(null), isNull);
-  });
-
-  test('transformers toInt', () {
-    expect(toInt(10), equals(10));
-    expect(toInt('10'), equals(10));
-    expect(toInt(10.0), equals(10));
-    expect(toInt('10.0'), equals(10));
-    expect(toInt('-3.000'), equals(-3));
-    expect(toInt('9007199254740993.0'), equals(9007199254740993));
-    expect(toInt('9223372036854775808.0'), isNull);
-    expect(toInt(1e19), isNull);
-    expect(toInt(-1e19), isNull);
-    expect(toInt('1e3'), isNull);
-    expect(toInt(10.5), isNull);
-    expect(toInt('10.5'), isNull);
-    expect(toInt(double.nan), isNull);
-    expect(toInt(double.infinity), isNull);
-    expect(toInt(double.negativeInfinity), isNull);
-    expect(toInt('NaN'), isNull);
-    expect(toInt(null), isNull);
-    expect(toInt(''), isNull);
-    expect(toInt('not a number'), isNull);
-  });
-
-  test('transformers toDouble', () {
-    expect(toDouble(1.23), equals(1.23));
-    expect(toDouble('1.23'), equals(1.23));
-    expect(toDouble(1), equals(1.0));
     expect(toDouble(null), isNull);
-    expect(toDouble(''), isNull);
-    expect(toDouble('not a number'), isNull);
   });
 
-  test('transformers noop', () {
-    expect(noop(null), equals(null));
-    expect(noop(''), equals(''));
-    expect(noop('abc'), equals('abc'));
-  });
+  group('convertChangeData', () {
+    test('passes values through as the server sent them', () {
+      final record = {
+        'id': 253,
+        'name': 'Singapore',
+        'active': true,
+        'tags': ['a', 'b'],
+        'price': 5,
+        'document': '12',
+        'created_at': '2022-09-21T04:15:13',
+        'continent': null,
+      };
+      expect(
+        convertChangeData([
+          {'name': 'id', 'type': 'int8'},
+          {'name': 'name', 'type': 'text'},
+          {'name': 'active', 'type': 'bool'},
+          {'name': 'tags', 'type': '_text'},
+          {'name': 'price', 'type': 'numeric'},
+          {'name': 'document', 'type': 'jsonb'},
+          {'name': 'created_at', 'type': 'timestamp'},
+          {'name': 'continent', 'type': 'continents'},
+        ], record),
+        record,
+      );
+    });
 
-  group('transformers convertChangeData', () {
-    test('throws a FormatException naming a column name of the wrong type', () {
+    test('makes float4 and float8 values doubles', () {
+      final converted = convertChangeData(
+        [
+          {'name': 'real', 'type': 'float4'},
+          {'name': 'double', 'type': 'float8'},
+          {'name': 'doubles', 'type': '_float8'},
+          {'name': 'missing', 'type': 'float8'},
+          {'name': 'count', 'type': 'int4'},
+        ],
+        {
+          'real': 5,
+          'double': 1.5,
+          'doubles': [1, 2.5],
+          'missing': null,
+          'count': 3,
+        },
+      );
+      expect(converted, {
+        'real': 5.0,
+        'double': 1.5,
+        'doubles': [1.0, 2.5],
+        'missing': null,
+        'count': 3,
+      });
+      expect(converted['real'], isA<double>());
+      expect((converted['doubles'] as List).first, isA<double>());
+      expect(converted['count'], isA<int>());
+    });
+
+    test('throws a FormatException naming a column type of the wrong type', () {
       expect(
         () => convertChangeData(
           [
-            {'name': 1, 'type': 'int4'},
+            {'name': 'id', 'type': 1},
           ],
-          {'id': '1'},
+          {'id': 1},
         ),
         throwsA(
           isA<FormatException>().having(
             (error) => error.message,
             'message',
-            contains('"name"'),
+            contains('"type"'),
           ),
         ),
       );
-    });
-
-    test('with basic usecase', () {
-      final columns = [
-        {
-          'flags': ['key'],
-          'name': 'id',
-          'type': 'int8',
-          'type_modifier': 4294967295,
-        },
-        {
-          'flags': [],
-          'name': 'name',
-          'type': 'text',
-          'type_modifier': 4294967295,
-        },
-        {
-          'flags': [],
-          'name': 'continent',
-          'type': 'continents',
-          'type_modifier': 4294967295,
-        },
-      ];
-      final records = {'id': '253', 'name': 'Singapore', 'continent': null};
-      expect(
-        convertChangeData(columns, records),
-        equals({'id': 253, 'name': 'Singapore', 'continent': null}),
-      );
-    });
-
-    test('with int in record value', () {
-      final columns = [
-        {
-          'name': 'first_name',
-          'type': 'text',
-        },
-        {
-          'name': 'age',
-          'type': 'int4',
-        },
-      ];
-      final records = {'first_name': 'Mark', 'age': 23};
-      expect(
-        convertChangeData(columns, records),
-        {'first_name': 'Mark', 'age': 23},
-      );
-    });
-
-    test('with null in record value', () {
-      final columns = [
-        {
-          'name': 'first_name',
-          'type': 'text',
-        },
-        {
-          'name': 'age',
-          'type': 'int4',
-        },
-      ];
-      final records = {'first_name': 'Paul', 'age': null};
-      expect(
-        convertChangeData(columns, records),
-        {'first_name': 'Paul', 'age': null},
-      );
-    });
-  });
-
-  group('convertCell', () {
-    test('bool', () {
-      expect(convertCell('bool', 't'), isTrue);
-      expect(convertCell('bool', true), isTrue);
-    });
-
-    test('int8', () {
-      expect(convertCell('int8', '10'), 10);
-      expect(convertCell('int8', 10), 10);
-      expect(convertCell('int8', 10.25), null);
-      expect(convertCell('int8', null), null);
-      expect(convertCell('int8', ''), null);
-    });
-
-    test('numeric', () {
-      expect(convertCell('numeric', '12345.12345'), 12345.12345);
-      expect(convertCell('numeric', 12345.12345), 12345.12345);
-    });
-
-    test('int4range', () {
-      expect(convertCell('int4range', '[1,10)'), '[1,10)');
-    });
-
-    test('float8', () {
-      expect(convertCell('float8', '1.23'), 1.23);
-      expect(convertCell('float8', 1.23), 1.23);
-      expect(convertCell('float8', 250000), 250000.0);
-      expect(convertCell('float8', 1), 1.0);
-      expect(convertCell('float8', null), null);
-      expect(convertCell('float8', ''), null);
-    });
-
-    test('json', () {
-      expect(convertCell('json', '"[1,2,3]"'), equals('[1,2,3]'));
-      expect(convertCell('json', '[1,2,3]'), equals([1, 2, 3]));
-    });
-
-    test('_int4', () {
-      expect(convertCell('_int4', '{}'), equals([]));
-      expect(convertCell('_int4', '{1}'), equals([1]));
-      expect(convertCell('_int4', '{1,2,3}'), equals([1, 2, 3]));
-      expect(convertCell('_int4', [1, 2, 3]), equals([1, 2, 3]));
-    });
-
-    test('_varchar', () {
-      expect(convertCell('_varchar', '{}'), equals([]));
-      expect(convertCell('_varchar', '{foo}'), equals(['foo']));
-      expect(convertCell('_varchar', '{foo,bar}'), equals(['foo', 'bar']));
-    });
-  });
-
-  test('transformers toArray', () {
-    expect(toArray('{}', 'int4'), equals([]));
-    expect(toArray('{1}', 'int4'), equals([1]));
-    expect(toArray('{1,2,3}', 'int4'), equals([1, 2, 3]));
-    expect(
-      toArray(
-        '{"[2021-01-01,2021-12-31)","(2021-01-01,2021-12-32]"}',
-        'daterange',
-      ),
-      equals(['[2021-01-01,2021-12-31)', '(2021-01-01,2021-12-32]']),
-    );
-    expect(
-      toArray([99, 999, 9999, 99999], 'int8'),
-      equals([99, 999, 9999, 99999]),
-    );
-  });
-
-  group('transformers toArray with quoting', () {
-    test('keeps commas inside a quoted element', () {
-      expect(toArray('{"a,b",c}', 'text'), equals(['a,b', 'c']));
-    });
-
-    test('unquoted NULL is the null element, quoted NULL is the string', () {
-      expect(toArray('{NULL,a}', 'text'), equals([null, 'a']));
-      expect(toArray('{null,1}', 'int4'), equals([null, 1]));
-      expect(toArray('{"NULL",a}', 'text'), equals(['NULL', 'a']));
-    });
-
-    test('reads an empty string element', () {
-      expect(toArray('{"",a}', 'text'), equals(['', 'a']));
-    });
-
-    test('keeps the shape of a multidimensional array', () {
-      expect(
-        toArray('{{1,2},{3,4}}', 'int4'),
-        equals([
-          [1, 2],
-          [3, 4],
-        ]),
-      );
-    });
-
-    test('unescapes quotes and backslashes inside a quoted element', () {
-      expect(toArray(r'{"a\"b","c\\d"}', 'text'), equals(['a"b', r'c\d']));
-    });
-
-    test('keeps braces that are part of a quoted element', () {
-      expect(
-        toArray(r'{"{not an array}"}', 'text'),
-        equals(['{not an array}']),
-      );
-    });
-
-    test('drops whitespace around unquoted elements but not inside them', () {
-      expect(toArray('{a , b}', 'text'), equals(['a', 'b']));
-      expect(
-        toArray('{hello world,foo}', 'text'),
-        equals(['hello world', 'foo']),
-      );
-      expect(
-        toArray('{"hello world"," foo "}', 'text'),
-        equals(['hello world', ' foo ']),
-      );
-    });
-
-    test('strips explicit dimension decorations', () {
-      expect(toArray('[0:1]={1,2}', 'int4'), equals([1, 2]));
-      expect(
-        toArray('[1:2][11:12]={{1,2},{3,4}}', 'int4'),
-        equals([
-          [1, 2],
-          [3, 4],
-        ]),
-      );
-    });
-
-    test('splits box elements on the semicolon delimiter', () {
-      expect(
-        toArray('{(1,1),(0,0);(10,10),(0,0)}', 'box'),
-        equals(['(1,1),(0,0)', '(10,10),(0,0)']),
-      );
-    });
-
-    test('drops whitespace around the literal itself', () {
-      expect(toArray(' {1,2} ', 'int4'), equals([1, 2]));
-    });
-
-    test('returns the raw value when the literal is malformed', () {
-      expect(toArray('{"unterminated}', 'text'), equals('{"unterminated}'));
-      expect(toArray('{a}{b}', 'text'), equals('{a}{b}'));
-      expect(toArray('not an array', 'text'), equals('not an array'));
-    });
-
-    test('returns the raw value for an empty unquoted element', () {
-      expect(toArray('{1,,2}', 'int4'), equals('{1,,2}'));
-      expect(toArray('{1,}', 'int4'), equals('{1,}'));
-      expect(toArray('{,1}', 'int4'), equals('{,1}'));
-    });
-
-    test('returns the raw value for a backslash outside quotes', () {
-      expect(toArray(r'{a\,b}', 'text'), equals(r'{a\,b}'));
     });
   });
 

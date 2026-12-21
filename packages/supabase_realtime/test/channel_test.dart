@@ -347,7 +347,7 @@ void main() {
           'columns': [
             {'name': 'id', 'type': 'int4'},
           ],
-          'record': {'id': '1'},
+          'record': {'id': 1},
         },
       });
 
@@ -694,7 +694,7 @@ void main() {
         'columns': [
           {'name': 'id', 'type': 'int4'},
         ],
-        'record': {'id': '1'},
+        'record': {'id': 1},
       });
       await Future<void>.delayed(Duration.zero);
 

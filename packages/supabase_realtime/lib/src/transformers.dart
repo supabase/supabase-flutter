@@ -1,12 +1,5 @@
-// Adapted from epgsql (src/epgsql_binary.erl), this module licensed under
-// 3-clause BSD found here:
-// https://raw.githubusercontent.com/epgsql/epgsql/devel/LICENSE
-
-import 'dart:convert';
 import 'package:meta/meta.dart';
 import 'package:supabase_common/supabase_common.dart' show JsonFields;
-
-import 'package:collection/collection.dart' show IterableExtension;
 
 /// A PostgreSQL column type, as sent in the `type` field of a column
 /// description.
@@ -78,8 +71,8 @@ enum PostgresType {
   tstzrange,
 }
 
-/// A PostgreSQL column description used to convert a change payload's raw
-/// string values to their Dart-typed form.
+/// A PostgreSQL column description, as sent in the `columns` field of a
+/// postgres changes payload.
 class PostgresColumn {
   const PostgresColumn(
     this.name,
@@ -101,418 +94,43 @@ class PostgresColumn {
   final int? typeModifier;
 }
 
-/// Takes an array of columns and an object of string values then converts each
-/// string value to its mapped type.
+/// Returns [record] as the server sent it, except that the values of
+/// `float4` and `float8` columns, and the elements of arrays of them, become
+/// [double]s.
 ///
-/// `columns` All of the columns
-/// `record` The map of string values
-/// `skipTypes` The array of types that should not be converted
-///
-/// ```dart
-/// convertChangeData(
-///   [{'name': 'first_name', 'type': 'text'}, {'name': 'age', 'type': 'int4'}],
-///   {'first_name': 'Paul', 'age':'33'},
-/// )
-/// => { 'first_name': 'Paul', 'age': 33 }
-/// ```
+/// Postgres prints a whole floating point number without a fraction, such as
+/// `5`, which the JSON decoder turns into an [int].
 @internal
 Map<String, dynamic> convertChangeData(
   List<Map<String, dynamic>> columns,
-  Map<String, dynamic> record, {
-  List<String>? skipTypes,
-}) {
-  final result = <String, dynamic>{};
-  final parsedColumns = <PostgresColumn>[];
-
-  for (final element in columns) {
-    final name = element.field<String?>('name');
-    final type = element.field<String?>('type');
-    if (name != null && type != null) {
-      parsedColumns.add(PostgresColumn(name, type));
-    }
-  }
-
-  for (final key in record.keys) {
-    result[key] = convertColumn(key, parsedColumns, record, skipTypes ?? []);
-  }
-  return result;
-}
-
-/// Converts the value of an individual column.
-///
-/// `columnName` The column that you want to convert
-/// `columns` All of the columns
-/// `record` The map of string values
-/// `skipTypes` An array of types that should not be converted
-///
-/// ```dart
-/// convertColumn(
-///   'age',
-///   [{'name': 'first_name', 'type': 'text'}, {'name': 'age', 'type': 'int4'}],
-///   {'first_name': 'Paul', 'age': '33'},
-///   [],
-/// )
-/// => 33
-/// convertColumn(
-///   'age',
-///   [{'name': 'first_name', 'type': 'text'}, {'name': 'age', 'type': 'int4'}],
-///   {'first_name': 'Paul', 'age': '33'},
-///   ['int4'],
-/// )
-/// => "33"
-/// ```
-@internal
-dynamic convertColumn(
-  String columnName,
-  List<PostgresColumn> columns,
   Map<String, dynamic> record,
-  List<String> skipTypes,
 ) {
-  final column = columns.firstWhereOrNull((x) => x.name == columnName);
-  final columnValue = record[columnName];
-
-  if (column != null && !skipTypes.contains(column.type)) {
-    return convertCell(column.type, columnValue);
+  final floatColumns = {
+    for (final column in columns)
+      if (_floatTypes.contains(column.field<String?>('type')))
+        column.field<String?>('name'),
+  };
+  if (floatColumns.isEmpty) {
+    return record;
   }
-  return noop(columnValue);
+  return {
+    for (final MapEntry(:key, :value) in record.entries)
+      key: floatColumns.contains(key) ? toDouble(value) : value,
+  };
 }
 
-/// If the value of the cell is `null`, returns null.
-/// Otherwise converts the string value to the correct type.
-///
-/// `type` A postgres column type
-/// `stringValue` The cell value
-///
-/// ```dart
-/// @example convertCell('bool', 'true')
-/// => true
-/// @example convertCell('int8', '10')
-/// => 10
-/// @example convertCell('_int4', '{1,2,3,4}')
-/// => [1,2,3,4]
-/// ```
+const _floatTypes = {'float4', 'float8', '_float4', '_float8'};
+
+/// Turns a number, or the string `NaN`, `Infinity` or `-Infinity` that
+/// Postgres sends for those values, into a [double], recursing into lists.
+/// Any other value is returned unchanged.
 @internal
-dynamic convertCell(String type, dynamic value) {
-  if (value == null) {
-    return null;
-  }
-
-  if (type[0] == '_') {
-    final dataType = type.substring(1);
-    return toArray(value, dataType);
-  }
-
-  final typeEnum = PostgresType.values.firstWhereOrNull((e) => e.name == type);
-  switch (typeEnum) {
-    case PostgresType.bool:
-      return toBoolean(value);
-    case PostgresType.float4:
-    case PostgresType.float8:
-    case PostgresType.numeric:
-      return toDouble(value);
-    case PostgresType.int2:
-    case PostgresType.int4:
-    case PostgresType.int8:
-    case PostgresType.oid:
-      return toInt(value);
-    case PostgresType.json:
-    case PostgresType.jsonb:
-      return toJson(value);
-    case PostgresType.timestamp:
-      return toTimestampString(
-        value?.toString(),
-      );
-    case PostgresType.abstime:
-    case PostgresType.date:
-    case PostgresType.daterange:
-    case PostgresType.int4range:
-    case PostgresType.int8range:
-    case PostgresType.money:
-    case PostgresType.reltime:
-    case PostgresType.text:
-    case PostgresType.time:
-    case PostgresType.timestamptz:
-    case PostgresType.timetz:
-    case PostgresType.tsrange:
-    case PostgresType.tstzrange:
-    case null:
-      return noop(value);
-  }
-}
-
-@internal
-dynamic noop(dynamic value) {
-  return value;
-}
-
-@internal
-bool? toBoolean(dynamic value) {
-  switch (value) {
-    case 't':
-    case 'true':
-      return true;
-    case 'f':
-    case 'false':
-      return false;
-    default:
-      if (value is bool) return value;
-      return null;
-  }
-}
-
-@internal
-double? toDouble(dynamic value) {
-  if (value is double) {
-    return value;
-  }
-  if (value == null) {
-    return null;
-  }
-  return double.tryParse(value.toString());
-}
-
-@internal
-int? toInt(dynamic value) {
-  if (value is double) {
-    return _wholeDoubleToInt(value);
-  }
-  if (value is int) {
-    return value;
-  }
-  if (value == null) {
-    return null;
-  }
-  final stringValue = value.toString();
-  final parsedInt = int.tryParse(stringValue);
-  if (parsedInt != null) {
-    return parsedInt;
-  }
-  final match = _integerWithZeroFraction.firstMatch(stringValue);
-  if (match == null) {
-    return null;
-  }
-  return int.tryParse(match.group(1)!);
-}
-
-/// Matches an integer with a decimal fraction of only zeros, such as `10.0`
-/// or `-3.000`. Parsing the integer part directly keeps values above 2^53
-/// exact, which a round trip through [double] would not.
-final _integerWithZeroFraction = RegExp(r'^([+-]?\d+)\.0+$');
-
-/// The lowest and highest [double] values enclosing the native 64-bit
-/// integer range, -2^63 and 2^63. Both are exactly representable as doubles.
-const _minIntAsDouble = -9223372036854775808.0;
-const _maxIntExclusiveAsDouble = 9223372036854775808.0;
-
-int? _wholeDoubleToInt(double value) {
-  if (!value.isFinite || value.truncateToDouble() != value) {
-    return null;
-  }
-  if (value < _minIntAsDouble || value >= _maxIntExclusiveAsDouble) {
-    return null;
-  }
-  return value.toInt();
-}
-
-@internal
-dynamic toJson(dynamic value) {
-  if (value is String) {
-    try {
-      return json.decode(value);
-    } catch (error) {
-      return value;
-    }
-  }
-  return value;
-}
-
-/// Converts a Postgres Array into a native Dart array
-///
-///``` dart
-/// @example toArray('{"[2021-01-01,2021-12-31)","(2021-01-01,2021-12-32]"}',
-/// 'daterange')
-/// //=> ['[2021-01-01,2021-12-31)', '(2021-01-01,2021-12-32]']
-/// @example toArray([1,2,3,4], 'int4')
-/// //=> [1,2,3,4]
-///  ```
-@internal
-dynamic toArray(dynamic value, String type) {
-  if (value is! String) {
-    return value;
-  }
-
-  final literal = value.trim().replaceFirst(_arrayDimensions, '');
-
-  if (literal.length < 2 ||
-      !literal.startsWith('{') ||
-      !literal.endsWith('}')) {
-    return value;
-  }
-
-  final elements = _ArrayLiteralParser(
-    literal,
-    _elementDelimiter(type),
-  ).parse();
-  if (elements == null) {
-    return value;
-  }
-
-  return _convertElements(elements, type);
-}
-
-/// The explicit dimension decoration of an array literal, such as
-/// `[0:1]=` or `[1:2][3:4]=`.
-final _arrayDimensions = RegExp(r'^(\[-?\d+:-?\d+\])+=');
-
-/// The character separating two elements of an array literal, which is the
-/// element type's `typdelim`. That is a comma for every built-in type except
-/// `box`, whose values use commas internally and are separated by semicolons.
-String _elementDelimiter(String type) => type == 'box' ? ';' : ',';
-
-/// Runs [convertCell] over every leaf of a parsed array literal, leaving nulls
-/// and the shape of nested arrays intact.
-dynamic _convertElements(dynamic element, String type) {
-  if (element is List) {
-    return element.map((child) => _convertElements(child, type)).toList();
-  }
-  if (element == null) {
-    return null;
-  }
-  return convertCell(type, element);
-}
-
-/// Parses the array literal Postgres sends on the wire, for example
-/// `{"a,b",c}` or `{{1,2},{3,4}}`.
-///
-/// Elements are separated by [_delimiter], may be quoted with `"` (in which
-/// case `\` escapes the next character), and unquoted whitespace around an
-/// element is not part of its value. An unquoted `NULL` is the null element,
-/// while a quoted `"NULL"` is the four character string.
-class _ArrayLiteralParser {
-  _ArrayLiteralParser(this._literal, this._delimiter);
-
-  final String _literal;
-  final String _delimiter;
-  int _position = 0;
-
-  bool get _isAtEnd => _position >= _literal.length;
-
-  /// Returns the parsed elements, or null when [_literal] is not a single
-  /// well-formed array so the caller can fall back to the raw value instead
-  /// of silently returning corrupted data.
-  List<dynamic>? parse() {
-    try {
-      final elements = _parseArray();
-      return _isAtEnd ? elements : null;
-    } on FormatException {
-      return null;
-    }
-  }
-
-  List<dynamic> _parseArray() {
-    _expect('{');
-    final elements = <dynamic>[];
-    _skipWhitespace();
-    if (_consume('}')) {
-      return elements;
-    }
-    while (true) {
-      _skipWhitespace();
-      elements.add(_parseElement());
-      _skipWhitespace();
-      if (_consume('}')) {
-        return elements;
-      }
-      _expect(_delimiter);
-    }
-  }
-
-  dynamic _parseElement() {
-    return switch (_peek()) {
-      '{' => _parseArray(),
-      '"' => _parseQuoted(),
-      _ => _parseUnquoted(),
-    };
-  }
-
-  String _parseQuoted() {
-    _expect('"');
-    final buffer = StringBuffer();
-    while (true) {
-      final character = _next();
-      if (character == '"') {
-        return buffer.toString();
-      }
-      buffer.write(character == r'\' ? _next() : character);
-    }
-  }
-
-  dynamic _parseUnquoted() {
-    final start = _position;
-    while (!_isAtEnd &&
-        _literal[_position] != _delimiter &&
-        _literal[_position] != '}') {
-      if (_literal[_position] == r'\') {
-        throw const FormatException();
-      }
-      _position++;
-    }
-    final raw = _literal.substring(start, _position).trim();
-    if (raw.isEmpty) {
-      throw const FormatException();
-    }
-    return raw.toUpperCase() == 'NULL' ? null : raw;
-  }
-
-  void _skipWhitespace() {
-    while (!_isAtEnd && _literal[_position].trim().isEmpty) {
-      _position++;
-    }
-  }
-
-  String _peek() {
-    if (_isAtEnd) {
-      throw const FormatException();
-    }
-    return _literal[_position];
-  }
-
-  String _next() {
-    if (_isAtEnd) {
-      throw const FormatException();
-    }
-    return _literal[_position++];
-  }
-
-  bool _consume(String character) {
-    if (_isAtEnd || _literal[_position] != character) {
-      return false;
-    }
-    _position++;
-    return true;
-  }
-
-  void _expect(String character) {
-    if (!_consume(character)) {
-      throw const FormatException();
-    }
-  }
-}
-
-/// Fixes timestamp to be ISO-8601. Swaps the space between the date and time
-/// for a 'T'.
-///
-///```dart
-/// @example toTimestampString('2019-09-10 00:00:00')
-/// => '2019-09-10T00:00:00'
-/// ```
-@internal
-String? toTimestampString(String? value) {
-  if (value != null) {
-    return value.replaceAll(' ', 'T');
-  }
-  return null;
-}
+dynamic toDouble(dynamic value) => switch (value) {
+  final num number => number.toDouble(),
+  final String text => double.tryParse(text) ?? text,
+  final List<dynamic> list => list.map(toDouble).toList(),
+  _ => value,
+};
 
 @internal
 Map<String, dynamic> getEnrichedPayload(Map<String, dynamic> payload) {
@@ -548,26 +166,24 @@ Map<String, Map<String, dynamic>> getPayloadRecords(
     'new': {},
     'old': {},
   };
+  final columns = payload.requiredListOf<Map<String, dynamic>>('columns');
 
   if (payload['type'] == 'INSERT' || payload['type'] == 'UPDATE') {
     records['new'] = convertChangeData(
-      _columns(payload),
+      columns,
       payload.field<Map<String, dynamic>>('record'),
     );
   }
 
   if (payload['type'] == 'UPDATE' || payload['type'] == 'DELETE') {
     records['old'] = convertChangeData(
-      _columns(payload),
+      columns,
       payload.field<Map<String, dynamic>>('old_record'),
     );
   }
 
   return records;
 }
-
-List<Map<String, dynamic>> _columns(Map<String, dynamic> payload) =>
-    payload.requiredListOf('columns');
 
 /// Converts a WebSocket URL to an HTTP URL without its query and fragment.
 @internal
