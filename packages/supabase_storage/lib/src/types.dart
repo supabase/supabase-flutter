@@ -349,7 +349,7 @@ class FileObject {
 class FileObjectV2 {
   const FileObjectV2({
     required this.id,
-    required this.version,
+    this.version,
     required this.name,
     required this.bucketId,
     required this.updatedAt,
@@ -368,7 +368,7 @@ class FileObjectV2 {
   factory FileObjectV2.fromJson(Map<String, dynamic> json) {
     return FileObjectV2(
       id: json.field<String>('id'),
-      version: json.field<String>('version'),
+      version: json.field<String?>('version'),
       name: json.field<String>('name'),
       bucketId: json.field<String>('bucket_id'),
       updatedAt: tryParseIso8601(json, 'updated_at'),
@@ -388,8 +388,9 @@ class FileObjectV2 {
   /// The unique identifier of the object.
   final String id;
 
-  /// The version identifier of the current object contents.
-  final String version;
+  /// The version identifier of the current object contents. `null` for
+  /// objects written before the server tracked versions.
+  final String? version;
 
   /// The file name.
   final String name;

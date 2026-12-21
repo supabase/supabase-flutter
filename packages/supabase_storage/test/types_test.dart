@@ -136,6 +136,18 @@ void main() {
       expect(file.updatedAt, isNull);
       expect(file.lastModified, isNull);
     });
+
+    test('accepts an object without a version', () {
+      final file = FileObjectV2.fromJson({
+        'id': 'file-id',
+        'version': null,
+        'name': 'old.png',
+        'bucket_id': 'avatars',
+        'created_at': '2021-01-01T00:00:00Z',
+      });
+
+      expect(file.version, isNull);
+    });
   });
 
   group('ListBucketsOptions.toQueryParameters', () {

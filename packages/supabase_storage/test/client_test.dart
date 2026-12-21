@@ -1146,7 +1146,7 @@ void main() {
       () async {
         await storage.from(bucketName).uploadBinary(path, firstBytes);
         firstVersion =
-            (await storage.from(bucketName).getMetadata(path)).version;
+            (await storage.from(bucketName).getMetadata(path)).version!;
         await storage
             .from(bucketName)
             .uploadBinary(
