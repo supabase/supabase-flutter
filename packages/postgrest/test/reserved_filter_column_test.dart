@@ -13,13 +13,20 @@ class Plans {
     'plans',
     Plan.new,
     primaryKey: [id],
-    relations: [tiers],
+    relations: [tiers, tiersAsOrder],
   );
   static const id = PostgrestColumn<Plan, int>('id');
   static const limit = PostgrestColumn<Plan, int>('limit');
   static const name = PostgrestColumn<Plan, String>('name');
   static const tiers = PostgrestToManyRelation<Plan, Tier>(
     'tiers',
+    columns: [id],
+    referencedTable: 'tiers',
+    referencedColumns: [Tiers.planId],
+  );
+  static const tiersAsOrder = PostgrestToManyRelation<Plan, Tier>(
+    'tiers',
+    alias: 'order',
     columns: [id],
     referencedTable: 'tiers',
     referencedColumns: [Tiers.planId],
@@ -291,6 +298,29 @@ void main() {
         expect(sent(), containsPair('tiers."order"', 'eq.1'));
       },
     );
+
+    test('quote an embed null check on a reserved key', () async {
+      await client
+          .table(Plans.table)
+          .selectOnly([Plans.id, Plans.tiersAsOrder.select()])
+          .where(
+            Plans.tiersAsOrder.isNull() & Plans.tiersAsOrder.isNull().not(),
+          );
+
+      expect(httpClient.requests.last.url.queryParametersAll['"order"'], [
+        'is.null',
+        'not.is.null',
+      ]);
+    });
+
+    test('keep an embed null check on a reserved key bare in or', () async {
+      await client
+          .table(Plans.table)
+          .selectOnly([Plans.id, Plans.tiersAsOrder.select()])
+          .where(Plans.tiersAsOrder.isNull() | Plans.id.eq(1));
+
+      expect(sent(), containsPair('or', '(order.is.null,id.eq.1)'));
+    });
 
     test('send a raw filter as written', () async {
       await client
