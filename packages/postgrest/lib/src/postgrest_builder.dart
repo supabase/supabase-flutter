@@ -13,6 +13,7 @@ import 'package:postgrest/src/postgrest_typed_builder.dart'
         checkPostgrestRange,
         postgrestArgumentsFitQuery,
         postgrestJsonToDouble,
+        quotePostgrestFilterColumn,
         renderPostgrestQueryValue;
 import 'package:meta/meta.dart';
 import 'package:postgrest/postgrest.dart';

@@ -381,7 +381,10 @@ List<({String key, String value})> _queryParameters<Row>(
   _FilterNode<Row> node,
 ) => switch (node) {
   _Comparison(:final column, :final operatorToken, :final operand) => [
-    (key: column.expression, value: '$operatorToken.$operand'),
+    (
+      key: quotePostgrestFilterColumn(column.expression),
+      value: '$operatorToken.$operand',
+    ),
   ],
   _Raw(:final column, :final operand) => [(key: column, value: operand)],
   _And(:final children) => [
@@ -398,7 +401,10 @@ List<({String key, String value})> _queryParameters<Row>(
     inner: _Comparison(:final column, :final operatorToken, :final operand),
   ) =>
     [
-      (key: column.expression, value: 'not.$operatorToken.$operand'),
+      (
+        key: quotePostgrestFilterColumn(column.expression),
+        value: 'not.$operatorToken.$operand',
+      ),
     ],
   _Not(inner: _Raw(:final column, :final operand)) => [
     (key: column, value: 'not.$operand'),
@@ -457,6 +463,26 @@ String _renderFilterValue(Object? value) => switch (value) {
   PostgresValue() => value.literal,
   _ => value.toString(),
 };
+
+/// Returns [column] as a filter key that PostgREST reads as a column.
+///
+/// PostgREST reads a key named `select`, `columns` or `on_conflict`, or one
+/// whose last `.` segment is `order`, `limit`, `offset`, `and` or `or`, as an
+/// option of the request and drops it from the filters. The column, or that
+/// last segment after an embed path, is sent double-quoted instead:
+/// `"limit"`, `plans."order"`.
+@internal
+String quotePostgrestFilterColumn(String column) {
+  if (const {'select', 'columns', 'on_conflict'}.contains(column)) {
+    return '"$column"';
+  }
+  final dot = column.lastIndexOf('.');
+  final last = column.substring(dot + 1);
+  if (!const {'order', 'limit', 'offset', 'and', 'or'}.contains(last)) {
+    return column;
+  }
+  return '${column.substring(0, dot + 1)}"$last"';
+}
 
 /// Renders [value] as a query parameter value, the way PostgREST expects a
 /// function argument in a `GET` or `HEAD` call.

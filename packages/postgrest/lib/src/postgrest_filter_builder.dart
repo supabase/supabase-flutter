@@ -25,12 +25,12 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
     final Uri url;
     if (value is List && operator == "in") {
       url = _url.appendSearchParameters(
-        column,
+        quotePostgrestFilterColumn(column),
         'not.$operator.(${_cleanFilterList(value)})',
       );
     } else {
       url = _url.appendSearchParameters(
-        column,
+        quotePostgrestFilterColumn(column),
         'not.$operator.${renderPostgrestQueryValue(value)}',
       );
     }
@@ -65,7 +65,7 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   PostgrestFilterBuilder<T> eq(String column, Object value) {
     return _copyWithUrl(
       _url.appendSearchParameters(
-        column,
+        quotePostgrestFilterColumn(column),
         'eq.${renderPostgrestQueryValue(value)}',
       ),
     );
@@ -83,7 +83,7 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   PostgrestFilterBuilder<T> neq(String column, Object value) {
     return _copyWithUrl(
       _url.appendSearchParameters(
-        column,
+        quotePostgrestFilterColumn(column),
         'neq.${renderPostgrestQueryValue(value)}',
       ),
     );
@@ -101,7 +101,7 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   PostgrestFilterBuilder<T> gt(String column, Object value) {
     return _copyWithUrl(
       _url.appendSearchParameters(
-        column,
+        quotePostgrestFilterColumn(column),
         'gt.${renderPostgrestQueryValue(value)}',
       ),
     );
@@ -119,7 +119,7 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   PostgrestFilterBuilder<T> gte(String column, Object value) {
     return _copyWithUrl(
       _url.appendSearchParameters(
-        column,
+        quotePostgrestFilterColumn(column),
         'gte.${renderPostgrestQueryValue(value)}',
       ),
     );
@@ -137,7 +137,7 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   PostgrestFilterBuilder<T> lt(String column, Object value) {
     return _copyWithUrl(
       _url.appendSearchParameters(
-        column,
+        quotePostgrestFilterColumn(column),
         'lt.${renderPostgrestQueryValue(value)}',
       ),
     );
@@ -155,7 +155,7 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   PostgrestFilterBuilder<T> lte(String column, Object value) {
     return _copyWithUrl(
       _url.appendSearchParameters(
-        column,
+        quotePostgrestFilterColumn(column),
         'lte.${renderPostgrestQueryValue(value)}',
       ),
     );
@@ -171,7 +171,12 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   ///     .like('username', '%supa%');
   /// ```
   PostgrestFilterBuilder<T> like(String column, String pattern) {
-    return _copyWithUrl(_url.appendSearchParameters(column, 'like.$pattern'));
+    return _copyWithUrl(
+      _url.appendSearchParameters(
+        quotePostgrestFilterColumn(column),
+        'like.$pattern',
+      ),
+    );
   }
 
   /// Match only rows where [column] matches all of [patterns] case-sensitively.
@@ -185,7 +190,7 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   PostgrestFilterBuilder<T> likeAllOf(String column, List<String> patterns) {
     return _copyWithUrl(
       _url.appendSearchParameters(
-        column,
+        quotePostgrestFilterColumn(column),
         'like(all).{${_cleanFilterList(patterns)}}',
       ),
     );
@@ -202,7 +207,7 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   PostgrestFilterBuilder<T> likeAnyOf(String column, List<String> patterns) {
     return _copyWithUrl(
       _url.appendSearchParameters(
-        column,
+        quotePostgrestFilterColumn(column),
         'like(any).{${_cleanFilterList(patterns)}}',
       ),
     );
@@ -218,7 +223,12 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   ///     .ilike('username', '%SUPA%');
   /// ```
   PostgrestFilterBuilder<T> ilike(String column, String pattern) {
-    return _copyWithUrl(_url.appendSearchParameters(column, 'ilike.$pattern'));
+    return _copyWithUrl(
+      _url.appendSearchParameters(
+        quotePostgrestFilterColumn(column),
+        'ilike.$pattern',
+      ),
+    );
   }
 
   /// Match only rows where [column] matches all of [patterns]
@@ -233,7 +243,7 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   PostgrestFilterBuilder<T> ilikeAllOf(String column, List<String> patterns) {
     return _copyWithUrl(
       _url.appendSearchParameters(
-        column,
+        quotePostgrestFilterColumn(column),
         'ilike(all).{${_cleanFilterList(patterns)}}',
       ),
     );
@@ -251,7 +261,7 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   PostgrestFilterBuilder<T> ilikeAnyOf(String column, List<String> patterns) {
     return _copyWithUrl(
       _url.appendSearchParameters(
-        column,
+        quotePostgrestFilterColumn(column),
         'ilike(any).{${_cleanFilterList(patterns)}}',
       ),
     );
@@ -270,7 +280,12 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   ///
   /// For the SQL `UNKNOWN` state, use [isUnknown] instead.
   PostgrestFilterBuilder<T> isFilter(String column, bool? value) {
-    return _copyWithUrl(_url.appendSearchParameters(column, 'is.$value'));
+    return _copyWithUrl(
+      _url.appendSearchParameters(
+        quotePostgrestFilterColumn(column),
+        'is.$value',
+      ),
+    );
   }
 
   /// A check for the SQL boolean `UNKNOWN` state.
@@ -285,7 +300,12 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   ///     .isUnknown('confirmed');
   /// ```
   PostgrestFilterBuilder<T> isUnknown(String column) {
-    return _copyWithUrl(_url.appendSearchParameters(column, 'is.unknown'));
+    return _copyWithUrl(
+      _url.appendSearchParameters(
+        quotePostgrestFilterColumn(column),
+        'is.unknown',
+      ),
+    );
   }
 
   /// Finds all rows whose value on the stated [column] is found on the
@@ -299,7 +319,10 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   /// ```
   PostgrestFilterBuilder<T> inFilter(String column, List<dynamic> values) {
     return _copyWithUrl(
-      _url.appendSearchParameters(column, 'in.(${_cleanFilterList(values)})'),
+      _url.appendSearchParameters(
+        quotePostgrestFilterColumn(column),
+        'in.(${_cleanFilterList(values)})',
+      ),
     );
   }
 
@@ -315,7 +338,7 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   PostgrestFilterBuilder<T> notInFilter(String column, List<dynamic> values) {
     return _copyWithUrl(
       _url.appendSearchParameters(
-        column,
+        quotePostgrestFilterColumn(column),
         'not.in.(${_cleanFilterList(values)})',
       ),
     );
@@ -350,7 +373,7 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   PostgrestFilterBuilder<T> contains(String column, Object value) {
     return _copyWithUrl(
       _url.appendSearchParameters(
-        column,
+        quotePostgrestFilterColumn(column),
         'cs.${renderPostgrestQueryValue(value)}',
       ),
     );
@@ -385,7 +408,7 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   PostgrestFilterBuilder<T> containedBy(String column, Object value) {
     return _copyWithUrl(
       _url.appendSearchParameters(
-        column,
+        quotePostgrestFilterColumn(column),
         'cd.${renderPostgrestQueryValue(value)}',
       ),
     );
@@ -401,7 +424,12 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   ///     .rangeLt('age_range', '[2,25)');
   /// ```
   PostgrestFilterBuilder<T> rangeLt(String column, String range) {
-    return _copyWithUrl(_url.appendSearchParameters(column, 'sl.$range'));
+    return _copyWithUrl(
+      _url.appendSearchParameters(
+        quotePostgrestFilterColumn(column),
+        'sl.$range',
+      ),
+    );
   }
 
   /// Finds all rows whose range value on the stated [column] is strictly to the
@@ -414,7 +442,12 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   ///     .rangeGt('age_range', '[2,25)');
   /// ```
   PostgrestFilterBuilder<T> rangeGt(String column, String range) {
-    return _copyWithUrl(_url.appendSearchParameters(column, 'sr.$range'));
+    return _copyWithUrl(
+      _url.appendSearchParameters(
+        quotePostgrestFilterColumn(column),
+        'sr.$range',
+      ),
+    );
   }
 
   /// Finds all rows whose range value on the stated [column] does not extend to
@@ -427,7 +460,12 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   ///     .rangeGte('age_range', '[2,25)');
   /// ```
   PostgrestFilterBuilder<T> rangeGte(String column, String range) {
-    return _copyWithUrl(_url.appendSearchParameters(column, 'nxl.$range'));
+    return _copyWithUrl(
+      _url.appendSearchParameters(
+        quotePostgrestFilterColumn(column),
+        'nxl.$range',
+      ),
+    );
   }
 
   /// Finds all rows whose range value on the stated [column] does not extend to
@@ -440,7 +478,12 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   ///     .rangeLte('age_range', '[2,25)');
   /// ```
   PostgrestFilterBuilder<T> rangeLte(String column, String range) {
-    return _copyWithUrl(_url.appendSearchParameters(column, 'nxr.$range'));
+    return _copyWithUrl(
+      _url.appendSearchParameters(
+        quotePostgrestFilterColumn(column),
+        'nxr.$range',
+      ),
+    );
   }
 
   /// Finds all rows whose range value on the stated [column] is adjacent to the
@@ -453,7 +496,12 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   ///     .rangeAdjacent('age_range', '[2,25)');
   /// ```
   PostgrestFilterBuilder<T> rangeAdjacent(String column, String range) {
-    return _copyWithUrl(_url.appendSearchParameters(column, 'adj.$range'));
+    return _copyWithUrl(
+      _url.appendSearchParameters(
+        quotePostgrestFilterColumn(column),
+        'adj.$range',
+      ),
+    );
   }
 
   /// Finds all rows whose array or range value on the stated [column] overlaps
@@ -468,7 +516,7 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   PostgrestFilterBuilder<T> overlaps(String column, Object value) {
     return _copyWithUrl(
       _url.appendSearchParameters(
-        column,
+        quotePostgrestFilterColumn(column),
         'ov.${renderPostgrestQueryValue(value)}',
       ),
     );
@@ -501,7 +549,10 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
     };
     final configPart = config == null ? '' : '($config)';
     return _copyWithUrl(
-      _url.appendSearchParameters(column, '${typePart}fts$configPart.$query'),
+      _url.appendSearchParameters(
+        quotePostgrestFilterColumn(column),
+        '${typePart}fts$configPart.$query',
+      ),
     );
   }
 
@@ -513,6 +564,9 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   ///     .select()
   ///     .filter('username', 'eq', 'supabot');
   /// ```
+  ///
+  /// [column] is always a column, even one named like an option of the
+  /// request, such as `or` or `order`. Use [or] and [order] for those options.
   PostgrestFilterBuilder<T> filter(
     String column,
     String operator,
@@ -521,12 +575,12 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
     final Uri url;
     if (value is List && operator == "in") {
       url = _url.appendSearchParameters(
-        column,
+        quotePostgrestFilterColumn(column),
         '$operator.(${_cleanFilterList(value)})',
       );
     } else {
       url = _url.appendSearchParameters(
-        column,
+        quotePostgrestFilterColumn(column),
         '$operator.${renderPostgrestQueryValue(value)}',
       );
     }
@@ -546,7 +600,7 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
     var url = _url;
     for (final entry in query.entries) {
       url = url.appendSearchParameters(
-        entry.key,
+        quotePostgrestFilterColumn(entry.key),
         'eq.${renderPostgrestQueryValue(entry.value)}',
       );
     }
@@ -563,7 +617,12 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   ///     .matchRegex('username', '^sup.*');
   /// ```
   PostgrestFilterBuilder<T> matchRegex(String column, String pattern) {
-    return _copyWithUrl(_url.appendSearchParameters(column, 'match.$pattern'));
+    return _copyWithUrl(
+      _url.appendSearchParameters(
+        quotePostgrestFilterColumn(column),
+        'match.$pattern',
+      ),
+    );
   }
 
   /// Finds all rows whose value in the stated [column] matches the supplied
@@ -576,7 +635,12 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   ///     .imatchRegex('username', '^SUP.*');
   /// ```
   PostgrestFilterBuilder<T> imatchRegex(String column, String pattern) {
-    return _copyWithUrl(_url.appendSearchParameters(column, 'imatch.$pattern'));
+    return _copyWithUrl(
+      _url.appendSearchParameters(
+        quotePostgrestFilterColumn(column),
+        'imatch.$pattern',
+      ),
+    );
   }
 
   /// Finds all rows whose value on the stated [column] is not equal to the
@@ -593,7 +657,7 @@ class PostgrestFilterBuilder<T> extends PostgrestTransformBuilder<T> {
   PostgrestFilterBuilder<T> isDistinct(String column, Object? value) {
     return _copyWithUrl(
       _url.appendSearchParameters(
-        column,
+        quotePostgrestFilterColumn(column),
         'isdistinct.${renderPostgrestQueryValue(value)}',
       ),
     );
