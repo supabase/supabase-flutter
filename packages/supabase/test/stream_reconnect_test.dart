@@ -169,12 +169,7 @@ void main() {
       final stream = listenToTodos();
       await waitFor(() => stream.snapshots.isNotEmpty);
 
-      httpClient.stubTable(
-        'todos',
-        rows: jwtExpired,
-        statusCode: 401,
-        times: 1,
-      );
+      httpClient.stubTable('todos', rows: jwtExpired, statusCode: 401);
       await realtime.closeConnection(code: 1006);
       await waitFor(() => stream.errors.isNotEmpty);
 
@@ -185,10 +180,15 @@ void main() {
       );
       await waitFor(() => stream.snapshots.length == 2);
 
-      expect(fetchCount(), 2);
-      expect(stream.snapshots.last, [
-        {'id': 1, 'task': 'Ship it'},
-        {'id': 2, 'task': 'Test it'},
+      expect(stream.errors, [isA<PostgrestException>()]);
+      expect(stream.snapshots, [
+        [
+          {'id': 1, 'task': 'Ship it'},
+        ],
+        [
+          {'id': 1, 'task': 'Ship it'},
+          {'id': 2, 'task': 'Test it'},
+        ],
       ]);
     },
   );
