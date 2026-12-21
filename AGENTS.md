@@ -165,6 +165,14 @@ Build tests on the `supabase_test` package instead of writing mocks by hand:
 - Tag a test file that uses the local Supabase stack with `@Tags(['integration'])`. CI runs
   the tagged files one at a time and every other file concurrently, so an untagged file
   that uses the stack can collide with another test.
+- The files under `packages/<package>/test/spec/` hold spec tests: the tests of the scenarios
+  in the capability specs of supabase/sdk. The spec test sync of supabase/sdk creates them and
+  adds the stub of each new scenario. A spec test is a call of `specTest` from
+  `package:spec_test/spec_test.dart`. Write the body, and leave the link, the id and
+  `mock: true` as they are. The `skip` argument holds the state of the test, as one value of
+  the sealed class `SpecSkip`: remove `skip: SpecSkip.notImplemented` with the body you write.
+  `specTest` tags a test `integration` unless it is mocked, so a spec file has no `@Tags`. See
+  `packages/spec_test/README.md`.
 
 Fakes for things `supabase_test` does not cover, such as a platform plugin
 interface, are written in the test file itself.

@@ -1,0 +1,16 @@
+name: spec_test
+description: The helper, the generator and the reader of the spec tests of this repository, the tests of the scenarios in the capability specs of supabase/sdk. Never published.
+publish_to: none
+
+environment:
+  sdk: '>=3.9.0 <4.0.0'
+
+resolution: workspace
+
+dependencies:
+  analyzer: '>=7.0.0 <15.0.0'
+  meta: ^1.16.0
+  test: ^1.25.0
+
+dev_dependencies:
+  supabase_lints: ^0.1.2

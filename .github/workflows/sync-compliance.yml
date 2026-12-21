@@ -10,7 +10,10 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: supabase/sdk/.github/workflows/sync-sdk-compliance.yml@263260ca8193428d7711df2b40feb7a7942270f5 # capability-matrix/v3.0.0
+    uses: supabase/sdk/.github/workflows/sync-sdk-compliance.yml@7a6f2fabf08cbb4a1e80174521d01985a92d01fd # capability-matrix/v3.1.0
+    with:
+      spec-tests-config: packages/spec_test/spec_tests.yaml
+      spec-tests-version: 0.1.1
     secrets:
       client-id: ${{ vars.GH_APP_CLIENT_ID }}
       private-key: ${{ secrets.PRIVATE_KEY }}
