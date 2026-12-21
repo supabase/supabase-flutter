@@ -1,7 +1,7 @@
 import 'package:spec_test/spec_test.dart';
 
 void main() {
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L352
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L352
   specTest(
     'auth.session.sign_out.default_scope_is_sent',
     skip: SpecSkip.notImplemented,
@@ -10,7 +10,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L359
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L359
   specTest(
     'auth.session.sign_out.access_token_is_bearer',
     skip: SpecSkip.notImplemented,
@@ -19,7 +19,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L365
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L365
   specTest(
     'auth.session.sign_out.invalid_scope_is_rejected',
     skip: SpecSkip.notImplemented,
@@ -28,7 +28,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L373
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L373
   specTest(
     'auth.session.sign_out.listener_throws_still_sends',
     skip: SpecSkip.notImplemented,
@@ -37,7 +37,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L392
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L392
   specTest(
     'auth.session.sign_out.local_no_session',
     skip: SpecSkip.notImplemented,
@@ -46,7 +46,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L393
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L393
   specTest(
     'auth.session.sign_out.global_no_session',
     skip: SpecSkip.notImplemented,
@@ -55,7 +55,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L396
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L396
   specTest(
     'auth.session.sign_out.others_no_session',
     skip: SpecSkip.notImplemented,
@@ -64,7 +64,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L406
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L406
   specTest(
     'auth.session.sign_out.local_removes_session_before_request',
     skip: SpecSkip.notImplemented,
@@ -73,7 +73,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L417
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L417
   specTest(
     'auth.session.sign_out.global_removes_session_after_answer',
     skip: SpecSkip.notImplemented,
@@ -82,7 +82,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L429
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L429
   specTest(
     'auth.session.sign_out.others_keeps_session',
     skip: SpecSkip.notImplemented,
@@ -91,7 +91,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L447
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L447
   specTest(
     'auth.session.sign_out.local_clears_auth_state',
     skip: SpecSkip.notImplemented,
@@ -100,7 +100,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L448
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L448
   specTest(
     'auth.session.sign_out.global_clears_auth_state',
     skip: SpecSkip.notImplemented,
@@ -109,7 +109,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L463
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L463
   specTest(
     'auth.session.sign_out.local_user_not_found',
     skip: SpecSkip.notImplemented,
@@ -118,7 +118,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L464
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L464
   specTest(
     'auth.session.sign_out.global_user_not_found',
     skip: SpecSkip.notImplemented,
@@ -127,7 +127,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L467
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L467
   specTest(
     'auth.session.sign_out.others_user_not_found',
     skip: SpecSkip.notImplemented,
@@ -136,7 +136,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L477
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L477
   specTest(
     'auth.session.sign_out.local_session_not_found',
     skip: SpecSkip.notImplemented,
@@ -145,7 +145,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L495
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L495
   specTest(
     'auth.session.sign_out.global_session_not_found',
     skip: SpecSkip.notImplemented,
@@ -154,7 +154,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L496
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L496
   specTest(
     'auth.session.sign_out.others_session_not_found',
     skip: SpecSkip.notImplemented,
@@ -163,7 +163,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L499
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L499
   specTest(
     'auth.session.sign_out.global_session_not_found_then_local',
     skip: SpecSkip.notImplemented,
@@ -172,7 +172,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L508
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L508
   specTest(
     'auth.session.sign_out.local_user_banned',
     skip: SpecSkip.notImplemented,
@@ -181,7 +181,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L525
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L525
   specTest(
     'auth.session.sign_out.global_user_banned',
     skip: SpecSkip.notImplemented,
@@ -190,7 +190,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L526
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L526
   specTest(
     'auth.session.sign_out.others_user_banned',
     skip: SpecSkip.notImplemented,
@@ -199,7 +199,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L540
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L540
   specTest(
     'auth.session.sign_out.local_403_bad_jwt',
     mock: true,
@@ -209,7 +209,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L541
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L541
   specTest(
     'auth.session.sign_out.local_400_bad_jwt',
     mock: true,
@@ -219,7 +219,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L542
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L542
   specTest(
     'auth.session.sign_out.local_401_no_authorization',
     mock: true,
@@ -229,7 +229,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L543
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L543
   specTest(
     'auth.session.sign_out.local_404',
     mock: true,
@@ -239,7 +239,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L544
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L544
   specTest(
     'auth.session.sign_out.local_500',
     mock: true,
@@ -249,7 +249,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L557
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L557
   specTest(
     'auth.session.sign_out.global_403_bad_jwt',
     mock: true,
@@ -259,7 +259,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L558
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L558
   specTest(
     'auth.session.sign_out.global_400_bad_jwt',
     mock: true,
@@ -269,7 +269,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L559
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L559
   specTest(
     'auth.session.sign_out.global_401_no_authorization',
     mock: true,
@@ -279,7 +279,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L560
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L560
   specTest(
     'auth.session.sign_out.global_404',
     mock: true,
@@ -289,7 +289,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L561
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L561
   specTest(
     'auth.session.sign_out.global_500',
     mock: true,
@@ -299,7 +299,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L565
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L565
   specTest(
     'auth.session.sign_out.others_403_bad_jwt',
     mock: true,
@@ -309,7 +309,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L566
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L566
   specTest(
     'auth.session.sign_out.others_400_bad_jwt',
     mock: true,
@@ -319,7 +319,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L567
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L567
   specTest(
     'auth.session.sign_out.others_401_no_authorization',
     mock: true,
@@ -329,7 +329,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L568
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L568
   specTest(
     'auth.session.sign_out.others_404',
     mock: true,
@@ -339,7 +339,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L569
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L569
   specTest(
     'auth.session.sign_out.others_500',
     mock: true,
@@ -349,7 +349,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L572
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L572
   specTest(
     'auth.session.sign_out.local_network_failure',
     mock: true,
@@ -359,7 +359,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L590
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L590
   specTest(
     'auth.session.sign_out.global_network_failure',
     mock: true,
@@ -369,7 +369,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L591
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L591
   specTest(
     'auth.session.sign_out.others_network_failure',
     mock: true,
@@ -379,7 +379,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L594
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L594
   specTest(
     'auth.session.sign_out.global_retry_after_failure',
     mock: true,
@@ -389,7 +389,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L605
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L605
   specTest(
     'auth.session.sign_out.local_expired_token',
     skip: SpecSkip.notImplemented,
@@ -398,7 +398,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L616
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L616
   specTest(
     'auth.session.sign_out.global_expired_token',
     mock: true,
@@ -408,7 +408,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L627
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L627
   specTest(
     'auth.session.sign_out.others_expired_token',
     skip: SpecSkip.notImplemented,
@@ -417,7 +417,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L639
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L639
   specTest(
     'auth.session.sign_out.local_refresh_token_not_found',
     skip: SpecSkip.notImplemented,
@@ -426,7 +426,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L649
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L649
   specTest(
     'auth.session.sign_out.global_refresh_token_not_found',
     skip: SpecSkip.notImplemented,
@@ -435,7 +435,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L660
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L660
   specTest(
     'auth.session.sign_out.others_refresh_token_not_found',
     skip: SpecSkip.notImplemented,
@@ -444,7 +444,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L675
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L675
   specTest(
     'auth.session.sign_out.local_refresh_session_expired',
     skip: SpecSkip.notImplemented,
@@ -453,7 +453,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L686
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L686
   specTest(
     'auth.session.sign_out.global_refresh_session_expired',
     skip: SpecSkip.notImplemented,
@@ -462,7 +462,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L698
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L698
   specTest(
     'auth.session.sign_out.others_refresh_session_expired',
     skip: SpecSkip.notImplemented,
@@ -471,7 +471,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L714
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L714
   specTest(
     'auth.session.sign_out.local_refresh_token_already_used',
     skip: SpecSkip.notImplemented,
@@ -480,7 +480,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L725
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L725
   specTest(
     'auth.session.sign_out.global_refresh_token_already_used',
     skip: SpecSkip.notImplemented,
@@ -489,7 +489,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L737
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L737
   specTest(
     'auth.session.sign_out.others_refresh_token_already_used',
     skip: SpecSkip.notImplemented,
@@ -498,7 +498,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L753
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L753
   specTest(
     'auth.session.sign_out.local_refresh_session_not_found',
     mock: true,
@@ -508,7 +508,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L774
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L774
   specTest(
     'auth.session.sign_out.local_refresh_429',
     mock: true,
@@ -518,7 +518,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L775
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L775
   specTest(
     'auth.session.sign_out.local_refresh_500',
     mock: true,
@@ -528,7 +528,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L776
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L776
   specTest(
     'auth.session.sign_out.local_refresh_network_failure',
     mock: true,
@@ -538,7 +538,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L791
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L791
   specTest(
     'auth.session.sign_out.global_refresh_session_not_found',
     mock: true,
@@ -548,7 +548,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L792
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L792
   specTest(
     'auth.session.sign_out.global_refresh_429',
     mock: true,
@@ -558,7 +558,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L807
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L807
   specTest(
     'auth.session.sign_out.others_refresh_session_not_found',
     mock: true,
@@ -568,7 +568,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L808
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L808
   specTest(
     'auth.session.sign_out.others_refresh_429',
     mock: true,
@@ -578,7 +578,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L822
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L822
   specTest(
     'auth.session.sign_out.global_refresh_500',
     mock: true,
@@ -588,7 +588,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L823
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L823
   specTest(
     'auth.session.sign_out.global_refresh_network_failure',
     mock: true,
@@ -598,7 +598,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L824
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L824
   specTest(
     'auth.session.sign_out.others_refresh_500',
     mock: true,
@@ -608,7 +608,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L825
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L825
   specTest(
     'auth.session.sign_out.others_refresh_network_failure',
     mock: true,
@@ -618,7 +618,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L839
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L839
   specTest(
     'auth.session.sign_out.local_refresh_in_flight',
     skip: SpecSkip.notImplemented,
@@ -627,7 +627,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L840
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L840
   specTest(
     'auth.session.sign_out.global_refresh_in_flight',
     skip: SpecSkip.notImplemented,
@@ -636,7 +636,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L843
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L843
   specTest(
     'auth.session.sign_out.global_refresh_during_logout',
     skip: SpecSkip.notImplemented,
@@ -645,7 +645,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L862
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L862
   specTest(
     'auth.session.sign_out.local_ends_only_this_session',
     skip: SpecSkip.notImplemented,
@@ -654,7 +654,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L863
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L863
   specTest(
     'auth.session.sign_out.global_ends_every_session',
     skip: SpecSkip.notImplemented,
@@ -663,7 +663,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/9066f3ff4f7bd6cb848412f9cbdc8cc2de85453a/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L866
+  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L866
   specTest(
     'auth.session.sign_out.others_ends_every_other_session',
     skip: SpecSkip.notImplemented,
