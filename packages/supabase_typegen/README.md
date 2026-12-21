@@ -112,8 +112,8 @@ its `condition` enum `InventoryCondition`.
 
 A name the generated code itself uses, such as `String`, gets `$`. When
 several columns or enum labels convert to the same Dart name, the one in
-lowercase keeps it and the others get `$` and their own spelling, `name` and
-`name$Name`.
+snake_case keeps it, or else one in lowercase, and the others get `$` and
+their own spelling: `name` and `name$Name`, or `id` and `id$$id` for `_id`.
 
 ## Usage
 
