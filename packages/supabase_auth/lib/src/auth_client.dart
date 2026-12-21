@@ -2271,6 +2271,10 @@ class AuthClient {
   }
 
   /// Recover session from stringified [Session].
+  ///
+  /// Throws without changing the current session when [jsonString] holds no
+  /// session, or an expired session without a refresh token that is not the
+  /// current one.
   Future<Session> recoverSession(String jsonString) async {
     final String refreshToken;
     try {
@@ -2282,7 +2286,6 @@ class AuthClient {
         authLogger.warning(
           "Can't recover session from string, it has no access token",
         );
-        await _discardSession(SignOutReason.sessionMissing);
         throw AuthSessionMissingException(
           message: 'Current session is missing data.',
         );
@@ -2316,7 +2319,9 @@ class AuthClient {
 
       final token = session.refreshToken;
       if (token == null) {
-        await _discardSession(SignOutReason.sessionExpired);
+        if (existingSession?.accessToken == session.accessToken) {
+          await _discardSession(SignOutReason.sessionExpired);
+        }
         throw AuthException(
           'Session expired.',
           errorCode: ErrorCode.sessionExpired.code,

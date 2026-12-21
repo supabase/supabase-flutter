@@ -469,6 +469,73 @@ void main() {
       expect(client.currentSession, isNull);
     });
 
+    test('keeps the current session for a value without an access '
+        'token', () async {
+      final current = await signInTestUser(client, userId: 'first-user');
+      await pumpEventQueue();
+      events.clear();
+
+      await expectLater(
+        client.recoverSession(jsonEncode({'foo': 1})),
+        throwsA(isA<AuthSessionMissingException>()),
+      );
+      await pumpEventQueue();
+
+      expect(client.currentSession?.accessToken, current.accessToken);
+      expect(events, isEmpty);
+      expect(httpClient.requestsTo('/logout'), isEmpty);
+    });
+
+    test('keeps the current session for an expired session of another user '
+        'without a refresh token', () async {
+      final current = await signInTestUser(client, userId: 'first-user');
+      await pumpEventQueue();
+      events.clear();
+
+      await expectLater(
+        client.recoverSession(
+          _sessionString(
+            userId: 'second-user',
+            expiresAt: DateTime.now().subtract(const Duration(hours: 1)),
+            withRefreshToken: false,
+          ),
+        ),
+        throwsA(
+          isA<AuthException>().having(
+            (exception) => exception.errorCode,
+            'errorCode',
+            ErrorCode.sessionExpired.code,
+          ),
+        ),
+      );
+      await pumpEventQueue();
+
+      expect(client.currentSession?.accessToken, current.accessToken);
+      expect(events, isEmpty);
+      expect(httpClient.requestsTo('/logout'), isEmpty);
+    });
+
+    test('signs out the current session when it expired without a refresh '
+        'token', () async {
+      final expiresAt = DateTime.now().subtract(const Duration(hours: 1));
+      client.signInWithSession(
+        _session(expiresAt: expiresAt, withRefreshToken: false),
+      );
+      await pumpEventQueue();
+      events.clear();
+
+      await expectLater(
+        client.recoverSession(
+          _sessionString(expiresAt: expiresAt, withRefreshToken: false),
+        ),
+        throwsA(isA<AuthException>()),
+      );
+      await pumpEventQueue();
+
+      expect(client.currentSession, isNull);
+      expect(events, [AuthChangeEvent.signedOut]);
+    });
+
     test(
       'throws a FormatException for a value that is not an object',
       () async {
