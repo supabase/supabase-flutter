@@ -1142,7 +1142,7 @@ void main() {
         await supabase.storage.deleteBucketLifecycle('avatars');
 
         expect(stored.single.id, 'expire-history');
-        expect(stored.single.noncurrentVersionExpiration.noncurrentDays, 30);
+        expect(stored.single.noncurrentVersionExpiration?.noncurrentDays, 30);
         expect(updated.single.id, 'expire-history');
         final requests = httpClient.requestsTo(
           '/storage/v1/bucket/avatars/lifecycle',
