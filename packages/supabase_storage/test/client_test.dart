@@ -1373,14 +1373,14 @@ void main() {
           expect(stored, hasLength(2));
           expect(stored.first.id, 'expire-history');
           expect(stored.first.status, LifecycleRuleStatus.enabled);
-          expect(stored.first.noncurrentVersionExpiration.noncurrentDays, 30);
+          expect(stored.first.noncurrentVersionExpiration?.noncurrentDays, 30);
           expect(
-            stored.first.noncurrentVersionExpiration.newerNoncurrentVersions,
+            stored.first.noncurrentVersionExpiration?.newerNoncurrentVersions,
             2,
           );
           expect(stored.last.id, isNotNull);
           expect(stored.last.status, LifecycleRuleStatus.disabled);
-          expect(stored.last.noncurrentVersionExpiration.noncurrentDays, 7);
+          expect(stored.last.noncurrentVersionExpiration?.noncurrentDays, 7);
           expect(
             fetched.map((rule) => rule.id),
             stored.map((rule) => rule.id),

@@ -1206,9 +1206,9 @@ void main() {
         expect(request.url.path, endsWith('/bucket/test_bucket/lifecycle'));
         expect(rules.single.id, 'expire-history');
         expect(rules.single.status, LifecycleRuleStatus.enabled);
-        expect(rules.single.noncurrentVersionExpiration.noncurrentDays, 30);
+        expect(rules.single.noncurrentVersionExpiration?.noncurrentDays, 30);
         expect(
-          rules.single.noncurrentVersionExpiration.newerNoncurrentVersions,
+          rules.single.noncurrentVersionExpiration?.newerNoncurrentVersions,
           2,
         );
       });
