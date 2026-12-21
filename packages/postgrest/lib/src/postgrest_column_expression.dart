@@ -273,7 +273,7 @@ base mixin PostgrestFilterableExpression<Row, Value extends Object>
   /// The operand is sent unescaped, so keep the filter out of any subtree
   /// beneath `|` or [PostgrestFilter.not] unless it is valid inside `or=(…)`.
   PostgrestFilter<Row> raw(String operand) =>
-      PostgrestFilter._raw(expression, operand);
+      PostgrestFilter._columnRaw(expression, operand);
 
   /// Only rows where this expression equals one of [values].
   ///

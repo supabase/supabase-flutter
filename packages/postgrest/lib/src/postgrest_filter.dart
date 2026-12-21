@@ -135,6 +135,9 @@ final class PostgrestFilter<Row> {
   PostgrestFilter._raw(String column, String operand)
     : _node = _Raw(column, operand);
 
+  PostgrestFilter._columnRaw(String column, String operand)
+    : _node = _ColumnRaw(column, operand);
+
   PostgrestFilter._embedIsNull(String reference)
     : _node = _EmbedIsNull(reference);
 
@@ -353,6 +356,10 @@ base class _Raw<Row> extends _FilterNode<Row> {
   final String operand;
 }
 
+final class _ColumnRaw<Row> extends _Raw<Row> {
+  const _ColumnRaw(super.column, super.operand);
+}
+
 /// The rows without an embedded row, `authors=is.null`, which PostgREST
 /// accepts on a read only.
 final class _EmbedIsNull<Row> extends _Raw<Row> {
@@ -381,7 +388,13 @@ List<({String key, String value})> _queryParameters<Row>(
   _FilterNode<Row> node,
 ) => switch (node) {
   _Comparison(:final column, :final operatorToken, :final operand) => [
-    (key: column.expression, value: '$operatorToken.$operand'),
+    (
+      key: quotePostgrestFilterColumn(column.expression),
+      value: '$operatorToken.$operand',
+    ),
+  ],
+  _ColumnRaw(:final column, :final operand) => [
+    (key: quotePostgrestFilterColumn(column), value: operand),
   ],
   _Raw(:final column, :final operand) => [(key: column, value: operand)],
   _And(:final children) => [
@@ -398,8 +411,14 @@ List<({String key, String value})> _queryParameters<Row>(
     inner: _Comparison(:final column, :final operatorToken, :final operand),
   ) =>
     [
-      (key: column.expression, value: 'not.$operatorToken.$operand'),
+      (
+        key: quotePostgrestFilterColumn(column.expression),
+        value: 'not.$operatorToken.$operand',
+      ),
     ],
+  _Not(inner: _ColumnRaw(:final column, :final operand)) => [
+    (key: quotePostgrestFilterColumn(column), value: 'not.$operand'),
+  ],
   _Not(inner: _Raw(:final column, :final operand)) => [
     (key: column, value: 'not.$operand'),
   ],
@@ -458,6 +477,22 @@ String _renderFilterValue(Object? value) => switch (value) {
   _ => value.toString(),
 };
 
+/// Returns [column] as a filter key that PostgREST reads as a column.
+///
+/// PostgREST reads a key named `select`, `columns` or `on_conflict`, or one
+/// whose last `.` segment is `order`, `limit`, `offset`, `and` or `or`, as an
+/// option of the request and drops it from the filters. The column, or that
+/// last segment after an embed path, is sent double-quoted instead:
+/// `"limit"`, `plans."order"`.
+@internal
+String quotePostgrestFilterColumn(String column) {
+  final dot = column.lastIndexOf('.');
+  final last = column.substring(dot + 1);
+  final reserved = dot < 0 ? _reservedQueryParameters : _reservedLastSegments;
+  if (!reserved.contains(last)) return column;
+  return '${column.substring(0, dot + 1)}"$last"';
+}
+
 /// Renders [value] as a query parameter value, the way PostgREST expects a
 /// function argument in a `GET` or `HEAD` call.
 @internal
@@ -502,15 +537,13 @@ void checkPostgrestHeadArguments(Object? arguments) {
   }
 }
 
+const _reservedLastSegments = {'order', 'limit', 'offset', 'and', 'or'};
+
 const _reservedQueryParameters = {
   'select',
   'columns',
   'on_conflict',
-  'order',
-  'limit',
-  'offset',
-  'and',
-  'or',
+  ..._reservedLastSegments,
 };
 
 final _filterSyntax = RegExp(
