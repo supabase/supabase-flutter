@@ -894,7 +894,7 @@ class AuthClient {
       }
       rethrow;
     }
-    await pkceVerifierStore.remove(flow);
+    await _removeSpentPKCEFlow(pkceVerifierStore, flow);
     return (flow: flow, response: response);
   }
 
@@ -922,7 +922,7 @@ class AuthClient {
       }
       try {
         final response = await _requestPKCESession(authCode, flow.verifier);
-        await pkceVerifierStore.remove(flow);
+        await _removeSpentPKCEFlow(pkceVerifierStore, flow);
         return (flow: flow, response: response);
       } on AuthApiException catch (error, stackTrace) {
         if (error.statusCode != 400 ||
@@ -1011,6 +1011,23 @@ class AuthClient {
     } catch (error, stackTrace) {
       authLogger.warning(
         'Could not discard the PKCE verifier of flow $flowId',
+        error,
+        stackTrace,
+      );
+    }
+  }
+
+  /// Removes [flow], whose code the server has spent, logging instead of
+  /// throwing when the storage fails so the session it issued is not lost.
+  Future<void> _removeSpentPKCEFlow(
+    PKCEVerifierStore pkceVerifierStore,
+    PendingPKCEFlow flow,
+  ) async {
+    try {
+      await pkceVerifierStore.remove(flow);
+    } catch (error, stackTrace) {
+      authLogger.warning(
+        'Could not remove the spent PKCE verifier of a completed flow',
         error,
         stackTrace,
       );
