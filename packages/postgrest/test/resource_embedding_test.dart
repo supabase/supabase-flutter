@@ -16,11 +16,18 @@ class Users {
     'users',
     User.new,
     primaryKey: [username],
-    relations: [messages],
+    relations: [messages, messagesAsOrder],
   );
   static const username = PostgrestColumn<User, String>('username');
   static const messages = PostgrestToManyRelation<User, Message>(
     'messages',
+    columns: [username],
+    referencedTable: 'messages',
+    referencedColumns: [Messages.username],
+  );
+  static const messagesAsOrder = PostgrestToManyRelation<User, Message>(
+    'messages',
+    alias: 'order',
     columns: [username],
     referencedTable: 'messages',
     referencedColumns: [Messages.username],
@@ -372,6 +379,20 @@ void main() {
           .table(Users.table)
           .selectOnly([Users.username, Users.messages(Messages.id)])
           .where(Users.messages.isNull())
+          .order(Users.username);
+
+      expect(users.map((user) => user.read(Users.username)), [
+        'awailas',
+        'dragarcia',
+        'kiwicopple',
+      ]);
+    });
+
+    test('isNull on an embed aliased as a request option', () async {
+      final users = await postgrest
+          .table(Users.table)
+          .selectOnly([Users.username, Users.messagesAsOrder(Messages.id)])
+          .where(Users.messagesAsOrder.isNull())
           .order(Users.username);
 
       expect(users.map((user) => user.read(Users.username)), [

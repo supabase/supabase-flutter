@@ -356,13 +356,13 @@ base class _Raw<Row> extends _FilterNode<Row> {
   final String operand;
 }
 
-final class _ColumnRaw<Row> extends _Raw<Row> {
+base class _ColumnRaw<Row> extends _Raw<Row> {
   const _ColumnRaw(super.column, super.operand);
 }
 
 /// The rows without an embedded row, `authors=is.null`, which PostgREST
 /// accepts on a read only.
-final class _EmbedIsNull<Row> extends _Raw<Row> {
+final class _EmbedIsNull<Row> extends _ColumnRaw<Row> {
   const _EmbedIsNull(String reference) : super(reference, 'is.null');
 }
 
