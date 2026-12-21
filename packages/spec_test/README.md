@@ -24,10 +24,6 @@ The following components are used:
 | [`lib/src/reader.dart`](lib/src/reader.dart)                   | The reader: convert existing test files into metadata that `@supabase/sdk-spec-test-sync` can use |
 | [`bin/read_spec_tests.dart`](bin/read_spec_tests.dart)         | The reader as the program the orchestrator runs                                                   |
 
-> **Prototype.** The orchestrator is a dev version on npm, `0.0.x`, and the specs with tests are on the
-> branch `feature/test-generator` of supabase/sdk until supabase/sdk#422 is merged. Then the
-> specs are on `main`, and the first release of the tool is `0.1.0`.
-
 ## Setup
 
 Needs git, Node 22.12 or later, and the Flutter SDK.
@@ -42,10 +38,10 @@ From the root of this repository:
 
 ```bash
 # sync: bring the test files in line with the specs
-npx @supabase/sdk-spec-test-sync@0.0.2 sync \
+npx @supabase/sdk-spec-test-sync@0.1.1 sync \
   --specs <sdk_repo_branch_or_commit> --config <path_from_root_to_spec_tests.yaml>
 # check: compare them with the specs, write nothing
-npx @supabase/sdk-spec-test-sync@0.0.2 check \
+npx @supabase/sdk-spec-test-sync@0.1.1 check \
   --specs <sdk_repo_branch_or_commit> --config <path_from_root_to_spec_tests.yaml>
 ```
 
