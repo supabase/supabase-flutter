@@ -356,7 +356,6 @@ base class _Raw<Row> extends _FilterNode<Row> {
   final String operand;
 }
 
-/// A raw operand on a column, whose name is quoted like any other column.
 final class _ColumnRaw<Row> extends _Raw<Row> {
   const _ColumnRaw(super.column, super.operand);
 }
@@ -487,14 +486,10 @@ String _renderFilterValue(Object? value) => switch (value) {
 /// `"limit"`, `plans."order"`.
 @internal
 String quotePostgrestFilterColumn(String column) {
-  if (const {'select', 'columns', 'on_conflict'}.contains(column)) {
-    return '"$column"';
-  }
   final dot = column.lastIndexOf('.');
   final last = column.substring(dot + 1);
-  if (!const {'order', 'limit', 'offset', 'and', 'or'}.contains(last)) {
-    return column;
-  }
+  final reserved = dot < 0 ? _reservedQueryParameters : _reservedLastSegments;
+  if (!reserved.contains(last)) return column;
   return '${column.substring(0, dot + 1)}"$last"';
 }
 
@@ -542,15 +537,13 @@ void checkPostgrestHeadArguments(Object? arguments) {
   }
 }
 
+const _reservedLastSegments = {'order', 'limit', 'offset', 'and', 'or'};
+
 const _reservedQueryParameters = {
   'select',
   'columns',
   'on_conflict',
-  'order',
-  'limit',
-  'offset',
-  'and',
-  'or',
+  ..._reservedLastSegments,
 };
 
 final _filterSyntax = RegExp(

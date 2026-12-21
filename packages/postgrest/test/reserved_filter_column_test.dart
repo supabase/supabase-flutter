@@ -296,7 +296,7 @@ void main() {
       await client
           .table(Plans.table)
           .select()
-          .where(PostgrestFilter.raw<Plan>('limit', 'eq.1'));
+          .where(PostgrestFilter.raw('limit', 'eq.1'));
 
       expect(sent(), containsPair('limit', 'eq.1'));
     });
