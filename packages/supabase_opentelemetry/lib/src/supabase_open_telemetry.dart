@@ -60,9 +60,9 @@ final class SupabaseOpenTelemetry extends SupabaseClientInterceptor {
   /// Records with [tracerProvider] and [meterProvider], or the global ones
   /// of the OpenTelemetry API when they are not given.
   ///
-  /// The global providers are looked up on the first request, so the
-  /// interceptor can be created before the OpenTelemetry SDK is
-  /// initialized.
+  /// The global providers are looked up on each request, so the
+  /// interceptor records once the OpenTelemetry SDK is initialized, even
+  /// when it was created or used before that.
   SupabaseOpenTelemetry({
     APITracerProvider? tracerProvider,
     APIMeterProvider? meterProvider,
@@ -72,11 +72,28 @@ final class SupabaseOpenTelemetry extends SupabaseClientInterceptor {
   final APITracerProvider? _tracerProvider;
   final APIMeterProvider? _meterProvider;
 
-  late final APITracer _tracer = (_tracerProvider ?? OTelAPI.tracerProvider())
-      .getTracer(_instrumentationName, version: version);
+  APITracerProvider? _tracerSource;
+  APITracer? _cachedTracer;
+  APIMeterProvider? _meterSource;
+  APIHistogram<double>? _cachedDuration;
 
-  late final APIHistogram<double> _duration =
-      (_meterProvider ?? OTelAPI.meterProvider())
+  APITracer get _tracer {
+    final provider = _tracerProvider ?? OTelAPI.tracerProvider();
+    if (!identical(provider, _tracerSource)) {
+      _tracerSource = provider;
+      _cachedTracer = provider.getTracer(
+        _instrumentationName,
+        version: version,
+      );
+    }
+    return _cachedTracer!;
+  }
+
+  APIHistogram<double> get _duration {
+    final provider = _meterProvider ?? OTelAPI.meterProvider();
+    if (!identical(provider, _meterSource)) {
+      _meterSource = provider;
+      _cachedDuration = provider
           .getMeter(name: _instrumentationName, version: version)
           .createHistogram<double>(
             name: 'http.client.request.duration',
@@ -86,6 +103,9 @@ final class SupabaseOpenTelemetry extends SupabaseClientInterceptor {
               explicitBucketBoundaries: _durationBuckets,
             ),
           );
+    }
+    return _cachedDuration!;
+  }
 
   @override
   PostgrestTableExecutor wrapTableExecutor(PostgrestTableExecutor inner) =>
@@ -100,7 +120,7 @@ final class SupabaseOpenTelemetry extends SupabaseClientInterceptor {
     final common = <String, Object>{
       'http.request.method': attempt.method.value,
       'server.address': url.host,
-      if (url.hasPort) 'server.port': url.port,
+      'server.port': url.port,
       'url.template': url.path,
       ..._supabaseAttributes(request),
     };
@@ -114,12 +134,7 @@ final class SupabaseOpenTelemetry extends SupabaseClientInterceptor {
           'http.request.resend_count': attempt.resendCount,
       }),
     );
-    final headers = <String, String>{};
-    OTelAPI.textMapPropagator.inject(
-      Context.current.withSpan(span),
-      headers,
-      _MapSetter(headers),
-    );
+    final headers = _traceHeaders(span);
 
     final stopwatch = Stopwatch()..start();
     int? statusCode;
@@ -150,6 +165,24 @@ final class SupabaseOpenTelemetry extends SupabaseClientInterceptor {
         },
       );
     }
+  }
+
+  /// The trace context of [span] as the global propagator writes it, without
+  /// `tracestate` and `baggage` when the span is not sampled, the same way
+  /// the client withholds them by default.
+  static Map<String, String> _traceHeaders(APISpan span) {
+    final headers = <String, String>{};
+    OTelAPI.textMapPropagator.inject(
+      Context.current.withSpan(span),
+      headers,
+      _MapSetter(headers),
+    );
+    if (!span.spanContext.traceFlags.isSampled) {
+      headers.removeWhere(
+        (key, _) => const {'tracestate', 'baggage'}.contains(key.toLowerCase()),
+      );
+    }
+    return headers;
   }
 
   static Map<String, Object> _supabaseAttributes(
@@ -189,38 +222,17 @@ final class _TracingExecutor implements PostgrestTableExecutor {
   final SupabaseOpenTelemetry _telemetry;
 
   @override
-  Future<PostgrestTableResult> execute(PostgrestTableRequest request) {
-    final previous = request.options.attemptObserver;
-    return _inner.execute(
-      request.copyWith(
-        options: request.options.copyWith(
-          attemptObserver: (attempt, send) => _telemetry._record(
-            request,
-            attempt,
-            previous == null ? send : _through(previous, attempt, send),
+  Future<PostgrestTableResult> execute(PostgrestTableRequest request) =>
+      _inner.execute(
+        request.copyWith(
+          options: request.options.copyWith(
+            attemptObservers: [
+              ...request.options.attemptObservers,
+              (attempt, send) => _telemetry._record(request, attempt, send),
+            ],
           ),
         ),
-      ),
-    );
-  }
-
-  /// Sends [attempt] through [previous], the observer an executor further
-  /// out set, so that it observes the attempt as well.
-  static PostgrestAttemptSend _through(
-    PostgrestAttemptObserver previous,
-    PostgrestAttempt attempt,
-    PostgrestAttemptSend send,
-  ) => ({headers = const {}}) async {
-    final outer = headers;
-    int? statusCode;
-    await previous(
-      attempt,
-      ({headers = const {}}) async =>
-          statusCode = await send(headers: {...headers, ...outer}),
-    );
-    return statusCode ??
-        (throw StateError('The attempt observer did not send the attempt'));
-  };
+      );
 }
 
 final class _MapSetter implements TextMapSetter<String> {

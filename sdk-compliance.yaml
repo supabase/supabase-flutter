@@ -1837,7 +1837,7 @@ features:
       - PostgrestAttempt.resendCount
       - PostgrestAttemptObserver
       - PostgrestAttemptSend
-      - PostgrestRequestOptions.attemptObserver
+      - PostgrestRequestOptions.attemptObservers
 
   # storage — file buckets
   storage.file_buckets.access_bucket:

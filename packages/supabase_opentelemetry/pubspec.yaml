@@ -27,3 +27,8 @@ dev_dependencies:
   supabase_lints: ^0.1.2
   supabase_test: 0.10.1
   test: ^1.25.0
+
+# TODO(SDK-3668): Require WebAssembly readiness again once a pointycastle
+# release no longer imports dart:js.
+pana_workspace:
+  require_wasm: false

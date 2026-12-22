@@ -9,7 +9,7 @@ import 'package:meta/meta.dart';
 import 'package:postgrest/postgrest.dart';
 import 'package:postgrest/src/abortable_timeout.dart';
 import 'package:postgrest/src/postgrest_builder.dart'
-    show withPostgrestAttemptObserver, withPostgrestHeader;
+    show withPostgrestAttemptObservers, withPostgrestHeader;
 import 'package:supabase_common/supabase_common.dart'
     show ClientInfoFeature, JsonFields, SortDirection, postgresTimestampLiteral;
 

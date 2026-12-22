@@ -8,9 +8,13 @@ import 'package:supabase_common/supabase_common.dart';
 /// The observer calls [send] exactly once to send the attempt, and may pass
 /// headers to add to it, a `traceparent` for example. [send] completes with
 /// the status code of the response, or with the error the attempt failed
-/// with. The request goes on with what [send] produced whatever the observer
-/// does with it, and an error the observer throws after [send] completed is
-/// logged rather than failing the request.
+/// with, so the observer awaits it.
+///
+/// The request goes on with what [send] produced as soon as the attempt
+/// settles, without waiting for the observer to complete. An error the
+/// observer throws is logged rather than failing the request, and an
+/// observer that completes or fails without calling [send] has the attempt
+/// sent without it.
 ///
 /// A request that is retried calls the observer once for each attempt.
 @experimental

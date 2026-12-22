@@ -66,7 +66,7 @@ final class PostgrestHttpTableExecutor implements PostgrestTableExecutor {
   }
 
   /// [builder] with the headers, retry policy, timeout, abort signal and
-  /// attempt observer of [options] applied, and with
+  /// attempt observers of [options] applied, and with
   /// [ClientInfoFeature.typedApi] in its `X-Client-Info` header.
   PostgrestBuilder<T> _applyOptions<T>(
     PostgrestBuilder<T> builder,
@@ -86,9 +86,11 @@ final class PostgrestHttpTableExecutor implements PostgrestTableExecutor {
     }
     final abortSignal = options.abortSignal;
     if (abortSignal != null) configured = configured.abortSignal(abortSignal);
-    final attemptObserver = options.attemptObserver;
-    if (attemptObserver != null) {
-      configured = withPostgrestAttemptObserver(configured, attemptObserver);
+    if (options.attemptObservers.isNotEmpty) {
+      configured = withPostgrestAttemptObservers(
+        configured,
+        options.attemptObservers,
+      );
     }
     // ignore: invalid_use_of_internal_member
     return configured.addClientInfoFeatures(const {ClientInfoFeature.typedApi});

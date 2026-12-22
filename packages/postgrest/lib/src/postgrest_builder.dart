@@ -50,7 +50,7 @@ class _RequestConfig {
     required this.autoRetry,
     this.requestTimeout,
     this.abortSignal,
-    this.attemptObserver,
+    this.attemptObservers = const [],
   });
 
   final Uri url;
@@ -70,7 +70,7 @@ class _RequestConfig {
   final bool autoRetry;
   final Duration? requestTimeout;
   final Future<void>? abortSignal;
-  final PostgrestAttemptObserver? attemptObserver;
+  final List<PostgrestAttemptObserver> attemptObservers;
 
   _RequestConfig copyWith({
     Uri? url,
@@ -87,7 +87,7 @@ class _RequestConfig {
     bool? autoRetry,
     Duration? requestTimeout,
     Future<void>? abortSignal,
-    PostgrestAttemptObserver? attemptObserver,
+    List<PostgrestAttemptObserver>? attemptObservers,
   }) {
     return _RequestConfig(
       url: url ?? this.url,
@@ -104,18 +104,19 @@ class _RequestConfig {
       autoRetry: autoRetry ?? this.autoRetry,
       requestTimeout: requestTimeout ?? this.requestTimeout,
       abortSignal: abortSignal ?? this.abortSignal,
-      attemptObserver: attemptObserver ?? this.attemptObserver,
+      attemptObservers: attemptObservers ?? this.attemptObservers,
     );
   }
 }
 
-/// [builder] with [observer] called for each HTTP attempt it sends.
+/// [builder] with [observers] called for each HTTP attempt it sends, the
+/// first one outermost.
 @internal
-PostgrestBuilder<T> withPostgrestAttemptObserver<T>(
+PostgrestBuilder<T> withPostgrestAttemptObservers<T>(
   PostgrestBuilder<T> builder,
-  PostgrestAttemptObserver observer,
+  List<PostgrestAttemptObserver> observers,
 ) => PostgrestBuilder._(
-  config: builder._config.copyWith(attemptObserver: observer),
+  config: builder._config.copyWith(attemptObservers: observers),
   decode: builder._decode,
 );
 
@@ -688,37 +689,53 @@ class PostgrestBuilder<T> implements Future<T> {
     }
 
     Future<http.Response> sendAttempt(int resendCount) {
-      final observer = _config.attemptObserver;
-      if (observer == null) return send(const {});
-      return _observeAttempt(
-        observer,
-        PostgrestAttempt(
-          method: method,
-          url: redactPostgrestUrl(_url),
-          resendCount: resendCount,
-        ),
-        send,
+      final observers = _config.attemptObservers;
+      if (observers.isEmpty) return send(const {});
+      final attempt = PostgrestAttempt(
+        method: method,
+        url: redactPostgrestUrl(_url),
+        resendCount: resendCount,
       );
+      var sendObserved = send;
+      for (final observer in observers.reversed) {
+        final inner = sendObserved;
+        sendObserved = (headers) => _observeAttempt(
+          observer,
+          attempt,
+          (added) => inner({...headers, ...added}),
+        );
+      }
+      return sendObserved(const {});
     }
 
     final response = await _executeWithRetry(sendAttempt, method, execHeaders);
     return await _parseResponse(response, method);
   }
 
-  /// Sends one attempt through [observer], going on with what the attempt
-  /// produced whatever the observer does with it. An observer that fails or
-  /// never sends the attempt is logged, and the attempt is sent without it.
+  /// Sends one attempt through [observer] and completes with what the
+  /// attempt produced as soon as it settles, without waiting for the
+  /// observer. An observer that fails or completes without sending the
+  /// attempt is logged, and the attempt is sent without it.
   static Future<http.Response> _observeAttempt(
     PostgrestAttemptObserver observer,
     PostgrestAttempt attempt,
     Future<http.Response> Function(Map<String, String> headers) send,
-  ) async {
-    Future<http.Response>? sent;
+  ) {
+    final result = Completer<http.Response>();
+    var sent = false;
     Object? sendError;
+    void sendWithoutObserver(String reason, [Object? error, StackTrace? st]) {
+      postgrestLogger.warning(reason, error, st);
+      result.complete(send(const {}));
+    }
+
+    Future<void> observed;
     try {
-      await observer(attempt, ({headers = const {}}) async {
-        if (sent != null) throw StateError('An attempt is sent once');
-        final response = sent = send(headers);
+      observed = observer(attempt, ({headers = const {}}) async {
+        if (sent) throw StateError('An attempt is sent once');
+        sent = true;
+        final response = send(headers);
+        result.complete(response);
         try {
           return (await response).statusCode;
         } catch (error) {
@@ -727,18 +744,35 @@ class PostgrestBuilder<T> implements Future<T> {
         }
       });
     } catch (error, stackTrace) {
-      if (sent == null || !identical(error, sendError)) {
-        postgrestLogger.warning(
-          'The attempt observer failed',
-          error,
-          stackTrace,
-        );
-      }
+      observed = Future.error(error, stackTrace);
     }
-    final response = sent;
-    if (response != null) return response;
-    postgrestLogger.warning('The attempt observer did not send the attempt');
-    return send(const {});
+    unawaited(
+      observed.then(
+        (_) {
+          if (!sent) {
+            sendWithoutObserver(
+              'The attempt observer did not send the attempt',
+            );
+          }
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          if (!sent) {
+            sendWithoutObserver(
+              'The attempt observer failed',
+              error,
+              stackTrace,
+            );
+          } else if (!identical(error, sendError)) {
+            postgrestLogger.warning(
+              'The attempt observer failed',
+              error,
+              stackTrace,
+            );
+          }
+        },
+      ),
+    );
+    return result.future;
   }
 
   static const _retryPolicy = FullJitterRetryPolicy(

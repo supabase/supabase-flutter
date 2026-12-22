@@ -35,10 +35,13 @@ final class _CountingExecutor implements PostgrestTableExecutor {
       inner.execute(
         request.copyWith(
           options: request.options.copyWith(
-            attemptObserver: (attempt, send) async {
-              interceptor.attempts++;
-              await send(headers: {'x-counted': 'yes'});
-            },
+            attemptObservers: [
+              ...request.options.attemptObservers,
+              (attempt, send) async {
+                interceptor.attempts++;
+                await send(headers: {'x-counted': 'yes'});
+              },
+            ],
           ),
         ),
       );
@@ -226,5 +229,77 @@ void main() {
     final headers = httpClient.requests.single.headers;
     expect(headers['x-counted'], 'yes');
     expect(headers['traceparent'], isNotNull);
+  });
+
+  test('keeps observing when another interceptor is inside it', () async {
+    final counting = _CountingInterceptor();
+    final client = testSupabaseClient(
+      httpClient: httpClient,
+      interceptors: [counting, SupabaseOpenTelemetry()],
+    );
+    addTearDown(client.dispose);
+
+    await client.table(_table('books')).select();
+
+    expect(counting.attempts, 1);
+    expect(harness.spans.spans, hasLength(1));
+    expect(httpClient.requests.single.headers['traceparent'], isNotNull);
+  });
+
+  test('records the default port of the scheme', () async {
+    final client = testSupabaseClient(
+      httpClient: httpClient,
+      url: 'https://project.supabase.co',
+      interceptors: [SupabaseOpenTelemetry()],
+    );
+    addTearDown(client.dispose);
+
+    await client.table(_table('books')).select();
+
+    expect(onlySpan().attributes.getInt('server.port'), 443);
+  });
+
+  test('sends no baggage or trace state on an unsampled trace', () async {
+    final client = testSupabaseClient(
+      httpClient: httpClient,
+      interceptors: [
+        SupabaseOpenTelemetry(
+          tracerProvider: OTel.addTracerProvider(
+            'unsampled',
+            sampler: const AlwaysOffSampler(),
+          ),
+        ),
+      ],
+    );
+    addTearDown(client.dispose);
+    final parent = OTelAPI.nonRecordingSpan(
+      OTelAPI.spanContext(
+        traceFlags: TraceFlags.sampled,
+        traceState: OTelAPI.traceState({'vendor': 'value'}),
+        isRemote: true,
+      ),
+    );
+    final context = Context.current
+        .withSpan(parent)
+        .withBaggage(OTelAPI.baggageForMap({'user': 'alice'}));
+
+    await context.run(() async => client.table(_table('books')).select());
+
+    final headers = httpClient.requests.single.headers;
+    expect(headers['traceparent'], endsWith('-00'));
+    expect(headers['tracestate'], isNull);
+    expect(headers['baggage'], isNull);
+  });
+
+  test('sends baggage and trace state on a sampled trace', () async {
+    final context = Context.current.withBaggage(
+      OTelAPI.baggageForMap({'user': 'alice'}),
+    );
+
+    await context.run(() async => supabase.table(_table('books')).select());
+
+    final headers = httpClient.requests.single.headers;
+    expect(headers['traceparent'], endsWith('-01'));
+    expect(headers['baggage'], 'user=alice');
   });
 }

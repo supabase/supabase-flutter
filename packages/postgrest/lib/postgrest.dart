@@ -40,7 +40,7 @@ export 'package:yet_another_json_isolate/yet_another_json_isolate.dart'
 export 'src/postgrest.dart';
 export 'src/postgrest_attempt.dart' hide redactPostgrestUrl;
 export 'src/postgrest_builder.dart'
-    hide withPostgrestAttemptObserver, withPostgrestHeader;
+    hide withPostgrestAttemptObservers, withPostgrestHeader;
 export 'src/postgrest_typed_builder.dart'
     hide
         checkPostgrestHeadArguments,

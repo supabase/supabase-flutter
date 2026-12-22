@@ -96,7 +96,10 @@ class _ObservingExecutor implements PostgrestTableExecutor {
       inner.execute(
         request.copyWith(
           options: request.options.copyWith(
-            attemptObserver: options.attemptObserver,
+            attemptObservers: [
+              ...request.options.attemptObservers,
+              ...options.attemptObservers,
+            ],
           ),
         ),
       );
@@ -571,11 +574,13 @@ void main() {
       List<int>? statusCodes,
       Map<String, String> headers = const {},
     }) => PostgrestRequestOptions(
-      attemptObserver: (attempt, send) async {
-        attempts.add(attempt);
-        final statusCode = await send(headers: headers);
-        statusCodes?.add(statusCode);
-      },
+      attemptObservers: [
+        (attempt, send) async {
+          attempts.add(attempt);
+          final statusCode = await send(headers: headers);
+          statusCodes?.add(statusCode);
+        },
+      ],
     );
 
     test('sees the method, the redacted URL and the status code', () async {
@@ -684,14 +689,16 @@ void main() {
           operation: PostgrestTableOperation.insert,
           payload: {'title': 'a'},
           options: PostgrestRequestOptions(
-            attemptObserver: (attempt, send) async {
-              try {
-                await send();
-              } catch (error) {
-                seen = error;
-                rethrow;
-              }
-            },
+            attemptObservers: [
+              (attempt, send) async {
+                try {
+                  await send();
+                } catch (error) {
+                  seen = error;
+                  rethrow;
+                }
+              },
+            ],
           ),
         ),
       );
@@ -706,10 +713,12 @@ void main() {
           table: Books.table,
           operation: PostgrestTableOperation.select,
           options: PostgrestRequestOptions(
-            attemptObserver: (attempt, send) async {
-              await send();
-              throw StateError('observer bug');
-            },
+            attemptObservers: [
+              (attempt, send) async {
+                await send();
+                throw StateError('observer bug');
+              },
+            ],
           ),
         ),
       );
@@ -723,14 +732,87 @@ void main() {
           table: Books.table,
           operation: PostgrestTableOperation.select,
           options: PostgrestRequestOptions(
-            attemptObserver: (attempt, send) async =>
-                throw StateError('observer bug'),
+            attemptObservers: [
+              (attempt, send) => throw StateError('observer bug'),
+            ],
           ),
         ),
       );
 
       expect(result.data, bookRows);
       expect(httpClient.requests, hasLength(1));
+    });
+
+    test('does not wait for the observer once the attempt settled', () async {
+      final result = await PostgrestHttpTableExecutor(client).execute(
+        PostgrestTableRequest(
+          table: Books.table,
+          operation: PostgrestTableOperation.select,
+          options: PostgrestRequestOptions(
+            attemptObservers: [
+              (attempt, send) async {
+                await send();
+                await Completer<void>().future;
+              },
+            ],
+          ),
+        ),
+      );
+
+      expect(result.data, bookRows);
+    });
+
+    test('passes the attempt through every observer in order', () async {
+      final calls = <String>[];
+      PostgrestAttemptObserver named(String name) => (attempt, send) async {
+        calls.add('$name before');
+        await send(headers: {'x-$name': 'yes'});
+        calls.add('$name after');
+      };
+
+      await PostgrestHttpTableExecutor(client).execute(
+        PostgrestTableRequest(
+          table: Books.table,
+          operation: PostgrestTableOperation.select,
+          options: PostgrestRequestOptions(
+            attemptObservers: [named('outer'), named('inner')],
+          ),
+        ),
+      );
+
+      expect(calls, [
+        'outer before',
+        'inner before',
+        'inner after',
+        'outer after',
+      ]);
+      final headers = httpClient.requests.single.headers;
+      expect(headers['x-outer'], 'yes');
+      expect(headers['x-inner'], 'yes');
+    });
+
+    test('keeps the status code of an inner observer when an outer one '
+        'fails', () async {
+      var statusCode = 0;
+
+      final result = await PostgrestHttpTableExecutor(client).execute(
+        PostgrestTableRequest(
+          table: Books.table,
+          operation: PostgrestTableOperation.select,
+          options: PostgrestRequestOptions(
+            attemptObservers: [
+              (attempt, send) async {
+                await send();
+                throw StateError('observer bug');
+              },
+              (attempt, send) async => statusCode = await send(),
+            ],
+          ),
+        ),
+      );
+
+      expect(result.data, bookRows);
+      expect(statusCode, 200);
     });
 
     test('is set by an executor wrapping the HTTP executor', () async {

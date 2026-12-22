@@ -108,8 +108,9 @@ final class PostgrestRequestOptions {
     this.retryEnabled,
     this.requestTimeout,
     this.abortSignal,
-    this.attemptObserver,
-  }) : headers = Map.unmodifiable(headers);
+    List<PostgrestAttemptObserver> attemptObservers = const [],
+  }) : headers = Map.unmodifiable(headers),
+       attemptObservers = List.unmodifiable(attemptObservers);
 
   /// The headers sent on top of the ones the request produces, see
   /// [PostgrestBuilder.setHeader].
@@ -130,12 +131,13 @@ final class PostgrestRequestOptions {
   /// on the request leaves it out of the key.
   final Future<void>? abortSignal;
 
-  /// Observes each HTTP attempt [PostgrestHttpTableExecutor] sends for the
+  /// Observe each HTTP attempt [PostgrestHttpTableExecutor] sends for the
   /// request, for example to record it as a client span.
   ///
-  /// An executor that sets it wraps the observer already set, if any, so
-  /// that every executor in the chain observes the attempt.
-  final PostgrestAttemptObserver? attemptObserver;
+  /// The first observer sees the attempt first and the last one is closest
+  /// to the wire. An executor adds its observer to the list rather than
+  /// replacing it, so that every executor in the chain observes the attempt.
+  final List<PostgrestAttemptObserver> attemptObservers;
 
   /// A copy with the given fields replaced.
   PostgrestRequestOptions copyWith({
@@ -143,13 +145,13 @@ final class PostgrestRequestOptions {
     bool? retryEnabled,
     Duration? requestTimeout,
     Future<void>? abortSignal,
-    PostgrestAttemptObserver? attemptObserver,
+    List<PostgrestAttemptObserver>? attemptObservers,
   }) => PostgrestRequestOptions(
     headers: headers ?? this.headers,
     retryEnabled: retryEnabled ?? this.retryEnabled,
     requestTimeout: requestTimeout ?? this.requestTimeout,
     abortSignal: abortSignal ?? this.abortSignal,
-    attemptObserver: attemptObserver ?? this.attemptObserver,
+    attemptObservers: attemptObservers ?? this.attemptObservers,
   );
 }
 
