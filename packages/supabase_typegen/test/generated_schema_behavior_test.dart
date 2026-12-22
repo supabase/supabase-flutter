@@ -849,7 +849,7 @@ void main() {
       expect(row.blobs, [
         [72, 105],
       ]);
-      expect(row.moods, [hostile.String$.plain]);
+      expect(row.moods, [hostile.String$$.plain]);
       expect(row.spans, [
         const PostgresRange.closedOpen(1, 3),
         const PostgresRange<int>.empty(),
@@ -888,7 +888,9 @@ void main() {
           .select()
           .where(
             hostile.PostgrestTable$.days.contains([PostgresDate(2026, 1, 1)]) &
-                hostile.PostgrestTable$.moods.overlaps([hostile.String$.plain]),
+                hostile.PostgrestTable$.moods.overlaps([
+                  hostile.String$$.plain,
+                ]),
           );
 
       final parameters = httpClient.requests.last.queryParameters;
@@ -1306,8 +1308,8 @@ void main() {
         },
       ]);
 
-      final rows = await client.table(hostile.String$$.table).selectOnly([
-        hostile.String$$.document,
+      final rows = await client.table(hostile.String$.table).selectOnly([
+        hostile.String$.document,
       ]);
 
       final hostile.StringDocument document = rows.single.document;

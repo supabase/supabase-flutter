@@ -18,7 +18,7 @@ import 'dart:typed_data';
 import 'package:postgrest/postgrest.dart';
 
 /// Postgres enum `public.string`.
-enum String$ implements PostgresValue {
+enum String$$ implements PostgresValue {
   itSATrap('it\'s \$a\u{2028}trap'),
   plain('plain'),
 
@@ -26,7 +26,7 @@ enum String$ implements PostgresValue {
   /// Sending it throws an [ArgumentError].
   unknown(null);
 
-  const String$(this._wireName);
+  const String$$(this._wireName);
 
   final String? _wireName;
 
@@ -38,7 +38,7 @@ enum String$ implements PostgresValue {
       (throw ArgumentError.value(
         this,
         'value',
-        'An unknown String\$ value cannot be sent',
+        'An unknown String\$\$ value cannot be sent',
       ));
 
   @override
@@ -46,13 +46,13 @@ enum String$ implements PostgresValue {
 
   /// Parses the database representation of the enum, reading a
   /// label this code does not know as [unknown].
-  static String$ fromWire(String wireName) => values.firstWhere(
+  static String$$ fromWire(String wireName) => values.firstWhere(
     (value) => value._wireName == wireName,
     orElse: () => unknown,
   );
 
   @override
-  String toString() => _wireName ?? 'String\$.unknown';
+  String toString() => _wireName ?? 'String\$\$.unknown';
 }
 
 /// Postgres enum `public.big_int`.
@@ -269,9 +269,9 @@ extension type const PostgrestTableRow(Map<String, dynamic> _json)
     implements Object {
   /// says "hi" \ and $more
   String get quoteNameTail => _json['quote\'name\u{2029}tail'] as String;
-  String$? get mood => switch (_json['mood']) {
+  String$$? get mood => switch (_json['mood']) {
     null => null,
-    final Object value => String$.fromWire(value as String),
+    final Object value => String$$.fromWire(value as String),
   };
   List<double> get samples => (_json['samples'] as List<dynamic>)
       .map((element) => _doubleFromJson(element))
@@ -303,8 +303,8 @@ extension type const PostgrestTableRow(Map<String, dynamic> _json)
   };
   List<String>? get embeddings =>
       (_json['embeddings'] as List<dynamic>?)?.cast();
-  List<String$>? get moods => (_json['moods'] as List<dynamic>?)
-      ?.map((element) => String$.fromWire(element as String))
+  List<String$$>? get moods => (_json['moods'] as List<dynamic>?)
+      ?.map((element) => String$$.fromWire(element as String))
       .toList();
   List<PostgresRange<int>>? get spans => (_json['spans'] as List<dynamic>?)
       ?.map((element) => PostgresRange.parse(element as String, int.parse))
@@ -334,7 +334,7 @@ extension type const PostgrestTableInsert._(Map<String, dynamic> _json)
     implements Object {
   factory PostgrestTableInsert({
     required String quoteNameTail,
-    String$? mood,
+    String$$? mood,
     required List<double> samples,
     List<PostgresDate>? days,
     required Uint8List postgresBytea$,
@@ -347,7 +347,7 @@ extension type const PostgrestTableInsert._(Map<String, dynamic> _json)
     required List<double> postgresVector$,
     List<double>? halfEmbedding,
     List<String>? embeddings,
-    List<String$>? moods,
+    List<String$$>? moods,
     List<PostgresRange<int>>? spans,
     List<DateTime>? stamps,
     List<PostgresRange<DateTime>>? shifts,
@@ -357,7 +357,7 @@ extension type const PostgrestTableInsert._(Map<String, dynamic> _json)
   /// its current value, and `null` writes SQL NULL.
   PostgrestTableInsert Function({
     String quoteNameTail,
-    String$? mood,
+    String$$? mood,
     List<double> samples,
     List<PostgresDate>? days,
     Uint8List postgresBytea$,
@@ -370,7 +370,7 @@ extension type const PostgrestTableInsert._(Map<String, dynamic> _json)
     List<double> postgresVector$,
     List<double>? halfEmbedding,
     List<String>? embeddings,
-    List<String$>? moods,
+    List<String$$>? moods,
     List<PostgresRange<int>>? spans,
     List<DateTime>? stamps,
     List<PostgresRange<DateTime>>? shifts,
@@ -399,7 +399,7 @@ extension type const PostgrestTableInsert._(Map<String, dynamic> _json)
         ..._json,
         if (quoteNameTail is! _Omitted)
           'quote\'name\u{2029}tail': quoteNameTail,
-        if (mood is! _Omitted) 'mood': (mood as String$?)?.wireName,
+        if (mood is! _Omitted) 'mood': (mood as String$$?)?.wireName,
         if (samples is! _Omitted) 'samples': samples,
         if (days is! _Omitted)
           'days': (days as List<Object?>?)
@@ -438,7 +438,7 @@ extension type const PostgrestTableInsert._(Map<String, dynamic> _json)
         if (embeddings is! _Omitted) 'embeddings': embeddings,
         if (moods is! _Omitted)
           'moods': (moods as List<Object?>?)
-              ?.cast<String$>()
+              ?.cast<String$$>()
               .map((element) => element.wireName)
               .toList(),
         if (spans is! _Omitted)
@@ -487,7 +487,7 @@ extension type const _PostgrestTableInsert._(Map<String, dynamic> _json)
     Object? shifts = const _Omitted(),
   }) : _json = {
          'quote\'name\u{2029}tail': quoteNameTail,
-         if (mood is! _Omitted) 'mood': (mood as String$?)?.wireName,
+         if (mood is! _Omitted) 'mood': (mood as String$$?)?.wireName,
          'samples': samples,
          if (days is! _Omitted)
            'days': (days as List<Object?>?)
@@ -522,7 +522,7 @@ extension type const _PostgrestTableInsert._(Map<String, dynamic> _json)
          if (embeddings is! _Omitted) 'embeddings': embeddings,
          if (moods is! _Omitted)
            'moods': (moods as List<Object?>?)
-               ?.cast<String$>()
+               ?.cast<String$$>()
                .map((element) => element.wireName)
                .toList(),
          if (spans is! _Omitted)
@@ -549,7 +549,7 @@ extension type const PostgrestTableUpdate._(Map<String, dynamic> _json)
     implements Object {
   factory PostgrestTableUpdate({
     String quoteNameTail,
-    String$? mood,
+    String$$? mood,
     List<double> samples,
     List<PostgresDate>? days,
     Uint8List postgresBytea$,
@@ -562,7 +562,7 @@ extension type const PostgrestTableUpdate._(Map<String, dynamic> _json)
     List<double> postgresVector$,
     List<double>? halfEmbedding,
     List<String>? embeddings,
-    List<String$>? moods,
+    List<String$$>? moods,
     List<PostgresRange<int>>? spans,
     List<DateTime>? stamps,
     List<PostgresRange<DateTime>>? shifts,
@@ -572,7 +572,7 @@ extension type const PostgrestTableUpdate._(Map<String, dynamic> _json)
   /// its current value, and `null` writes SQL NULL.
   PostgrestTableUpdate Function({
     String quoteNameTail,
-    String$? mood,
+    String$$? mood,
     List<double> samples,
     List<PostgresDate>? days,
     Uint8List postgresBytea$,
@@ -585,7 +585,7 @@ extension type const PostgrestTableUpdate._(Map<String, dynamic> _json)
     List<double> postgresVector$,
     List<double>? halfEmbedding,
     List<String>? embeddings,
-    List<String$>? moods,
+    List<String$$>? moods,
     List<PostgresRange<int>>? spans,
     List<DateTime>? stamps,
     List<PostgresRange<DateTime>>? shifts,
@@ -614,7 +614,7 @@ extension type const PostgrestTableUpdate._(Map<String, dynamic> _json)
         ..._json,
         if (quoteNameTail is! _Omitted)
           'quote\'name\u{2029}tail': quoteNameTail,
-        if (mood is! _Omitted) 'mood': (mood as String$?)?.wireName,
+        if (mood is! _Omitted) 'mood': (mood as String$$?)?.wireName,
         if (samples is! _Omitted) 'samples': samples,
         if (days is! _Omitted)
           'days': (days as List<Object?>?)
@@ -653,7 +653,7 @@ extension type const PostgrestTableUpdate._(Map<String, dynamic> _json)
         if (embeddings is! _Omitted) 'embeddings': embeddings,
         if (moods is! _Omitted)
           'moods': (moods as List<Object?>?)
-              ?.cast<String$>()
+              ?.cast<String$$>()
               .map((element) => element.wireName)
               .toList(),
         if (spans is! _Omitted)
@@ -703,7 +703,7 @@ extension type const _PostgrestTableUpdate._(Map<String, dynamic> _json)
   }) : _json = {
          if (quoteNameTail is! _Omitted)
            'quote\'name\u{2029}tail': quoteNameTail,
-         if (mood is! _Omitted) 'mood': (mood as String$?)?.wireName,
+         if (mood is! _Omitted) 'mood': (mood as String$$?)?.wireName,
          if (samples is! _Omitted) 'samples': samples,
          if (days is! _Omitted)
            'days': (days as List<Object?>?)
@@ -744,7 +744,7 @@ extension type const _PostgrestTableUpdate._(Map<String, dynamic> _json)
          if (embeddings is! _Omitted) 'embeddings': embeddings,
          if (moods is! _Omitted)
            'moods': (moods as List<Object?>?)
-               ?.cast<String$>()
+               ?.cast<String$$>()
                .map((element) => element.wireName)
                .toList(),
          if (spans is! _Omitted)
@@ -793,7 +793,7 @@ class PostgrestTable$ {
   static const quoteNameTail = PostgrestColumn<PostgrestTableRow, String>(
     'quote\'name\u{2029}tail',
   );
-  static const mood = PostgrestNullableColumn<PostgrestTableRow, String$>(
+  static const mood = PostgrestNullableColumn<PostgrestTableRow, String$$>(
     'mood',
     fromJson: _stringFromJson,
   );
@@ -846,7 +846,7 @@ class PostgrestTable$ {
         fromJson: _stringListFromJson,
       );
   static const moods =
-      PostgrestNullableColumn<PostgrestTableRow, List<String$>>(
+      PostgrestNullableColumn<PostgrestTableRow, List<String$$>>(
         'moods',
         fromJson: _stringListFromJson$,
       );
@@ -885,7 +885,7 @@ class PostgrestTable$ {
   /// The `moods_by_weight` computed field, selected by name; `select()` leaves
   /// it out.
   static const moodsByWeight =
-      PostgrestComputedField<PostgrestTableRow, List<String$>>(
+      PostgrestComputedField<PostgrestTableRow, List<String$$>>(
         'moods_by_weight',
         fromJson: _stringListFromJson$,
       );
@@ -3709,8 +3709,8 @@ extension type const _StringUpdate._(Map<String, dynamic> _json)
 }
 
 /// Typed access to the `string` table.
-class String$$ {
-  const String$$._();
+class String$ {
+  const String$._();
 
   /// Table definition for [PostgrestClient.table].
   static const table = PostgrestTable<StringRow, StringInsert, StringUpdate>(
@@ -3748,9 +3748,9 @@ class Operator {
 
 /// A row returned by the `class` function.
 extension type const ClassRow(Map<String, dynamic> _json) implements Object {
-  String$? get string => switch (_json['string']) {
+  String$$? get string => switch (_json['string']) {
     null => null,
-    final Object value => String$.fromWire(value as String),
+    final Object value => String$$.fromWire(value as String),
   };
 
   /// The row as decoded from the response.
@@ -3762,7 +3762,7 @@ extension type const ClassRow(Map<String, dynamic> _json) implements Object {
 class Class {
   const Class._();
 
-  static const string = PostgrestNullableColumn<ClassRow, String$>(
+  static const string = PostgrestNullableColumn<ClassRow, String$$>(
     'string',
     fromJson: _stringFromJson,
   );
@@ -3836,7 +3836,7 @@ extension DatabaseFunctions on PostgrestRpc {
   /// retried and may write.
   PostgrestTypedBuilder<List<List<double>?>> Function({
     required PostgresRange<int> rows$,
-    required String$ value$,
+    required String$$ value$,
     Uint8List? postgresBytea$,
     bool get,
   })
@@ -3844,7 +3844,7 @@ extension DatabaseFunctions on PostgrestRpc {
       ({
         Object? postgresBytea$ = const _Omitted(),
         required PostgresRange<int> rows$,
-        required String$ value$,
+        required String$$ value$,
         bool get = false,
       }) => value(
         'rows',
@@ -3943,7 +3943,7 @@ extension DatabaseFunctions on PostgrestRpc {
 extension PostgrestTablePartialRow on PostgrestPartialRow<PostgrestTableRow> {
   /// says "hi" \ and $more
   String get quoteNameTail => read(PostgrestTable$.quoteNameTail);
-  String$? get mood => read(PostgrestTable$.mood);
+  String$$? get mood => read(PostgrestTable$.mood);
   List<double> get samples => read(PostgrestTable$.samples);
   List<PostgresDate>? get days => read(PostgrestTable$.days);
   Uint8List get postgresBytea$ => read(PostgrestTable$.postgresBytea$);
@@ -3956,14 +3956,14 @@ extension PostgrestTablePartialRow on PostgrestPartialRow<PostgrestTableRow> {
   List<double> get postgresVector$ => read(PostgrestTable$.postgresVector$);
   List<double>? get halfEmbedding => read(PostgrestTable$.halfEmbedding);
   List<String>? get embeddings => read(PostgrestTable$.embeddings);
-  List<String$>? get moods => read(PostgrestTable$.moods);
+  List<String$$>? get moods => read(PostgrestTable$.moods);
   List<PostgresRange<int>>? get spans => read(PostgrestTable$.spans);
   List<DateTime>? get stamps => read(PostgrestTable$.stamps);
   List<PostgresRange<DateTime>>? get shifts => read(PostgrestTable$.shifts);
   String? get class$ => read(PostgrestTable$.class$);
   bool? get table => read(PostgrestTable$.table$);
   int? get quoteNameTail$ => read(PostgrestTable$.quoteNameTail$);
-  List<String$>? get moodsByWeight => read(PostgrestTable$.moodsByWeight);
+  List<String$$>? get moodsByWeight => read(PostgrestTable$.moodsByWeight);
   Uint8List? get thumbnail => read(PostgrestTable$.thumbnail);
 
   /// The `map` row referenced by `mood`.
@@ -4222,9 +4222,9 @@ extension NoteReplyPartialRow on PostgrestPartialRow<NoteReplyRow> {
 /// getter throws a [StateError] when the `select` list did not ask for its
 /// entry.
 extension StringPartialRow on PostgrestPartialRow<StringRow> {
-  int get id => read(String$$.id);
-  StringValue get value => read(String$$.value);
-  StringDocument get document => read(String$$.document) as StringDocument;
+  int get id => read(String$.id);
+  StringValue get value => read(String$.value);
+  StringDocument get document => read(String$.document) as StringDocument;
 }
 
 BigInt _bigIntFromJson(Object json) => BigInt.parse(json as String);
@@ -4352,12 +4352,12 @@ PostgresRange<PostgresDate> _postgresRangeOfPostgresDateFromJson(Object json) =>
 PostgresTime _postgresTimeFromJson(Object json) =>
     PostgresTime.parse(json as String);
 
-String$ _stringFromJson(Object json) => String$.fromWire(json as String);
+String$$ _stringFromJson(Object json) => String$$.fromWire(json as String);
 
 List<String> _stringListFromJson(Object json) => (json as List<dynamic>).cast();
 
-List<String$> _stringListFromJson$(Object json) => (json as List<dynamic>)
-    .map((element) => String$.fromWire(element as String))
+List<String$$> _stringListFromJson$(Object json) => (json as List<dynamic>)
+    .map((element) => String$$.fromWire(element as String))
     .toList();
 
 StringValue _stringValueFromJson(Object json) =>
