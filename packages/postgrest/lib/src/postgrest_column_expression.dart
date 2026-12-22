@@ -416,7 +416,7 @@ sealed class PostgrestStoredColumn<Row, Value extends Object>
   final Value Function(Object json)? _fromJson;
 
   @override
-  String get expression => name;
+  String get expression => _identifier(name);
 
   @override
   String get responseKey => name;
@@ -445,19 +445,19 @@ sealed class PostgrestStoredColumn<Row, Value extends Object>
 
   @override
   PostgrestJsonPath<Row, String> jsonText(String key) =>
-      PostgrestJsonPath._('$name->>${_quoted(key)}', encodesJson: false);
+      PostgrestJsonPath._('$expression->>${_quoted(key)}', encodesJson: false);
 
   @override
   PostgrestJsonPath<Row, String> jsonTextAt(int index) =>
-      PostgrestJsonPath._('$name->>$index', encodesJson: false);
+      PostgrestJsonPath._('$expression->>$index', encodesJson: false);
 
   @override
   PostgrestJsonPath<Row, PostgrestJson> jsonObject(String key) =>
-      PostgrestJsonPath._('$name->${_quoted(key)}', encodesJson: true);
+      PostgrestJsonPath._('$expression->${_quoted(key)}', encodesJson: true);
 
   @override
   PostgrestJsonPath<Row, PostgrestJson> jsonObjectAt(int index) =>
-      PostgrestJsonPath._('$name->$index', encodesJson: true);
+      PostgrestJsonPath._('$expression->$index', encodesJson: true);
 }
 
 /// A stored `NOT NULL` column, see [PostgrestStoredColumn].
@@ -553,26 +553,26 @@ final class PostgrestComputedField<Row, Value extends Object>
   final Value Function(Object json)? _fromJson;
 
   @override
-  String get expression => name;
+  String get expression => _identifier(name);
 
   @override
   String get responseKey => name;
 
   @override
   PostgrestJsonPath<Row, String> jsonText(String key) =>
-      PostgrestJsonPath._('$name->>${_quoted(key)}', encodesJson: false);
+      PostgrestJsonPath._('$expression->>${_quoted(key)}', encodesJson: false);
 
   @override
   PostgrestJsonPath<Row, String> jsonTextAt(int index) =>
-      PostgrestJsonPath._('$name->>$index', encodesJson: false);
+      PostgrestJsonPath._('$expression->>$index', encodesJson: false);
 
   @override
   PostgrestJsonPath<Row, PostgrestJson> jsonObject(String key) =>
-      PostgrestJsonPath._('$name->${_quoted(key)}', encodesJson: true);
+      PostgrestJsonPath._('$expression->${_quoted(key)}', encodesJson: true);
 
   @override
   PostgrestJsonPath<Row, PostgrestJson> jsonObjectAt(int index) =>
-      PostgrestJsonPath._('$name->$index', encodesJson: true);
+      PostgrestJsonPath._('$expression->$index', encodesJson: true);
 
   @override
   Value? _read(Object? json, _NestedSelection nested) => switch (json) {

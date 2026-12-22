@@ -254,3 +254,11 @@ String _aliased(String expression) =>
 /// and stops a bare one at a `.`.
 String _quoted(String text) =>
     '"${text.replaceAllMapped(RegExp(r'["\\]'), (match) => '\\${match[0]}')}"';
+
+/// [name] as PostgREST reads a column or relation name: bare when it is
+/// letters, digits, `_` and `$` only, otherwise double-quoted, which keeps a
+/// space, `,`, `.` or `:` part of the name.
+String _identifier(String name) =>
+    _bareIdentifier.hasMatch(name) ? name : _quoted(name);
+
+final _bareIdentifier = RegExp(r'^[\p{L}0-9_$]+$', unicode: true);
