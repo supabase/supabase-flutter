@@ -725,6 +725,7 @@ class PostgrestBuilder<T> implements Future<T> {
     var sent = false;
     Object? sendError;
     void sendWithoutObserver(String reason, [Object? error, StackTrace? st]) {
+      sent = true;
       postgrestLogger.warning(reason, error, st);
       result.complete(send(const {}));
     }

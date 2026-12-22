@@ -302,4 +302,37 @@ void main() {
     expect(headers['traceparent'], endsWith('-01'));
     expect(headers['baggage'], 'user=alice');
   });
+
+  test('sends the request when the propagator fails', () async {
+    final propagator = OTelAPI.textMapPropagator;
+    OTelAPI.textMapPropagator = const _FailingPropagator();
+    addTearDown(() => OTelAPI.textMapPropagator = propagator);
+
+    await supabase.table(_table('books')).select();
+
+    expect(httpClient.requests, hasLength(1));
+    expect(onlySpan().attributes.getInt('http.response.status_code'), 200);
+  });
+}
+
+final class _FailingPropagator
+    implements TextMapPropagator<Map<String, String>, String> {
+  const _FailingPropagator();
+
+  @override
+  List<String> fields() => const [];
+
+  @override
+  void inject(
+    Context context,
+    Map<String, String> carrier,
+    TextMapSetter<String> setter,
+  ) => throw StateError('propagator bug');
+
+  @override
+  Context extract(
+    Context context,
+    Map<String, String> carrier,
+    TextMapGetter<String> getter,
+  ) => context;
 }

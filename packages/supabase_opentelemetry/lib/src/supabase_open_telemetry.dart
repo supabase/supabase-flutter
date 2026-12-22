@@ -134,13 +134,11 @@ final class SupabaseOpenTelemetry extends SupabaseClientInterceptor {
           'http.request.resend_count': attempt.resendCount,
       }),
     );
-    final headers = _traceHeaders(span);
-
     final stopwatch = Stopwatch()..start();
     int? statusCode;
     String? errorType;
     try {
-      statusCode = await send(headers: headers);
+      statusCode = await send(headers: _traceHeaders(span));
       if (statusCode >= 400) errorType = '$statusCode';
     } catch (error) {
       errorType = _errorType(error);
@@ -170,13 +168,20 @@ final class SupabaseOpenTelemetry extends SupabaseClientInterceptor {
   /// The trace context of [span] as the global propagator writes it, without
   /// `tracestate` and `baggage` when the span is not sampled, the same way
   /// the client withholds them by default.
+  ///
+  /// A propagator that fails leaves the attempt without trace headers rather
+  /// than failing it.
   static Map<String, String> _traceHeaders(APISpan span) {
     final headers = <String, String>{};
-    OTelAPI.textMapPropagator.inject(
-      Context.current.withSpan(span),
-      headers,
-      _MapSetter(headers),
-    );
+    try {
+      OTelAPI.textMapPropagator.inject(
+        Context.current.withSpan(span),
+        headers,
+        _MapSetter(headers),
+      );
+    } on Object {
+      return const {};
+    }
     if (!span.spanContext.traceFlags.isSampled) {
       headers.removeWhere(
         (key, _) => const {'tracestate', 'baggage'}.contains(key.toLowerCase()),

@@ -743,6 +743,32 @@ void main() {
       expect(httpClient.requests, hasLength(1));
     });
 
+    test('does not send twice when the observer sends after failing', () async {
+      final late = Completer<Object>();
+
+      final result = await PostgrestHttpTableExecutor(client).execute(
+        PostgrestTableRequest(
+          table: Books.table,
+          operation: PostgrestTableOperation.insert,
+          payload: {'title': 'a'},
+          options: PostgrestRequestOptions(
+            attemptObservers: [
+              (attempt, send) {
+                Timer.run(
+                  () => send().then(late.complete, onError: late.complete),
+                );
+                throw StateError('observer bug');
+              },
+            ],
+          ),
+        ),
+      );
+
+      expect(result, isA<PostgrestTableResult>());
+      expect(await late.future, isA<StateError>());
+      expect(httpClient.requests, hasLength(1));
+    });
+
     test('does not wait for the observer once the attempt settled', () async {
       final result = await PostgrestHttpTableExecutor(client).execute(
         PostgrestTableRequest(
