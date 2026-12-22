@@ -1,3 +1,10 @@
+## 0.12.0
+
+> Note: This release has breaking changes.
+
+ - **BREAKING** **FIX**(supabase_typegen): give a colliding type name to the object that owns it ([#2413](https://github.com/supabase/supabase-flutter/issues/2413)). ([2581b08d](https://github.com/supabase/supabase-flutter/commit/2581b08d413a236581650505ed174a3f4a8e0e4b))
+ - **BREAKING** **FIX**(supabase_typegen): read a JSON column as PostgrestJson on the full row ([#2390](https://github.com/supabase/supabase-flutter/issues/2390)). ([568048fe](https://github.com/supabase/supabase-flutter/commit/568048fe278d9295abc81d97b3a79077688e7555))
+
 ## 0.11.0
 
 > Note: This release has breaking changes.

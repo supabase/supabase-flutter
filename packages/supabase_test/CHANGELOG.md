@@ -1,3 +1,7 @@
+## 0.10.1
+
+ - **FEAT**(storage): support the abortIncompleteMultipartUpload lifecycle action ([#2402](https://github.com/supabase/supabase-flutter/issues/2402)). ([f773a869](https://github.com/supabase/supabase-flutter/commit/f773a869908fe2af1dc8d495240488cee29ce938))
+
 ## 0.10.0
 
 > Note: This release has breaking changes.

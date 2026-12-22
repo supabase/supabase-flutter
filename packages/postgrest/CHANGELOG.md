@@ -1,3 +1,11 @@
+## 3.0.0-dev.23
+
+> Note: This release has breaking changes.
+
+ - **FIX**(postgrest): quote an embed null check on a relation keyed as a request option ([#2409](https://github.com/supabase/supabase-flutter/issues/2409)). ([6947e0aa](https://github.com/supabase/supabase-flutter/commit/6947e0aa26361fb6249e9da8ccba2bc823437988))
+ - **FIX**(postgrest): quote a filter column that PostgREST reads as a request option ([#2405](https://github.com/supabase/supabase-flutter/issues/2405)). ([eee0d33a](https://github.com/supabase/supabase-flutter/commit/eee0d33a2a7b608b81dfdce95c33f61c0265ec50))
+ - **BREAKING** **FIX**(supabase_typegen): read a JSON column as PostgrestJson on the full row ([#2390](https://github.com/supabase/supabase-flutter/issues/2390)). ([568048fe](https://github.com/supabase/supabase-flutter/commit/568048fe278d9295abc81d97b3a79077688e7555))
+
 ## 3.0.0-dev.22
 
 > Note: This release has breaking changes.

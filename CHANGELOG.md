@@ -3,6 +3,79 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## 2026-12-22
+
+### Changes
+
+---
+
+Packages with breaking changes:
+
+ - [`postgrest` - `v3.0.0-dev.23`](#postgrest---v300-dev23)
+ - [`supabase` - `v3.0.0-dev.23`](#supabase---v300-dev23)
+ - [`supabase_flutter` - `v3.0.0-dev.23`](#supabase_flutter---v300-dev23)
+ - [`supabase_realtime` - `v3.0.0-dev.21`](#supabase_realtime---v300-dev21)
+ - [`supabase_typegen` - `v0.12.0`](#supabase_typegen---v0120)
+
+Packages with other changes:
+
+ - [`supabase_auth` - `v3.0.0-dev.20`](#supabase_auth---v300-dev20)
+ - [`supabase_storage` - `v3.0.0-dev.20`](#supabase_storage---v300-dev20)
+ - [`supabase_test` - `v0.10.1`](#supabase_test---v0101)
+ - [`supabase_flutter_web_auth` - `v0.4.3`](#supabase_flutter_web_auth---v043)
+
+Packages with dependency updates only:
+
+> Packages listed below depend on other packages in this workspace that have had changes. Their versions have been incremented to bump the minimum dependency versions of the packages they depend upon in this project.
+
+ - `supabase_flutter_web_auth` - `v0.4.3`
+
+---
+
+#### `postgrest` - `v3.0.0-dev.23`
+
+ - **FIX**(postgrest): quote an embed null check on a relation keyed as a request option ([#2409](https://github.com/supabase/supabase-flutter/issues/2409)). ([6947e0aa](https://github.com/supabase/supabase-flutter/commit/6947e0aa26361fb6249e9da8ccba2bc823437988))
+ - **FIX**(postgrest): quote a filter column that PostgREST reads as a request option ([#2405](https://github.com/supabase/supabase-flutter/issues/2405)). ([eee0d33a](https://github.com/supabase/supabase-flutter/commit/eee0d33a2a7b608b81dfdce95c33f61c0265ec50))
+ - **BREAKING** **FIX**(supabase_typegen): read a JSON column as PostgrestJson on the full row ([#2390](https://github.com/supabase/supabase-flutter/issues/2390)). ([568048fe](https://github.com/supabase/supabase-flutter/commit/568048fe278d9295abc81d97b3a79077688e7555))
+
+#### `supabase` - `v3.0.0-dev.23`
+
+ - **DOCS**: drop the typegen null note from the migration guide ([#2391](https://github.com/supabase/supabase-flutter/issues/2391)). ([48a12ae7](https://github.com/supabase/supabase-flutter/commit/48a12ae7942ad3fa8c62f83ceed5f98c8eb7c997))
+ - **DOCS**: state the minimum Dart and Flutter versions for the v3 migration ([#2389](https://github.com/supabase/supabase-flutter/issues/2389)). ([cfca334d](https://github.com/supabase/supabase-flutter/commit/cfca334d938c165b0e8c31eb20c49bd14feee4c7))
+ - **BREAKING** **FIX**(realtime): keep postgres changes values as the server sent them ([#2406](https://github.com/supabase/supabase-flutter/issues/2406)). ([4e5a4f7d](https://github.com/supabase/supabase-flutter/commit/4e5a4f7d4b66d1c3e34488637faa620c9af69824))
+ - **BREAKING** **FIX**(supabase_typegen): read a JSON column as PostgrestJson on the full row ([#2390](https://github.com/supabase/supabase-flutter/issues/2390)). ([568048fe](https://github.com/supabase/supabase-flutter/commit/568048fe278d9295abc81d97b3a79077688e7555))
+
+#### `supabase_flutter` - `v3.0.0-dev.23`
+
+ - **DOCS**: drop the typegen null note from the migration guide ([#2391](https://github.com/supabase/supabase-flutter/issues/2391)). ([48a12ae7](https://github.com/supabase/supabase-flutter/commit/48a12ae7942ad3fa8c62f83ceed5f98c8eb7c997))
+ - **DOCS**: state the minimum Dart and Flutter versions for the v3 migration ([#2389](https://github.com/supabase/supabase-flutter/issues/2389)). ([cfca334d](https://github.com/supabase/supabase-flutter/commit/cfca334d938c165b0e8c31eb20c49bd14feee4c7))
+ - **BREAKING** **FIX**(realtime): keep postgres changes values as the server sent them ([#2406](https://github.com/supabase/supabase-flutter/issues/2406)). ([4e5a4f7d](https://github.com/supabase/supabase-flutter/commit/4e5a4f7d4b66d1c3e34488637faa620c9af69824))
+ - **BREAKING** **FIX**(supabase_typegen): read a JSON column as PostgrestJson on the full row ([#2390](https://github.com/supabase/supabase-flutter/issues/2390)). ([568048fe](https://github.com/supabase/supabase-flutter/commit/568048fe278d9295abc81d97b3a79077688e7555))
+
+#### `supabase_realtime` - `v3.0.0-dev.21`
+
+ - **BREAKING** **FIX**(realtime): keep postgres changes values as the server sent them ([#2406](https://github.com/supabase/supabase-flutter/issues/2406)). ([4e5a4f7d](https://github.com/supabase/supabase-flutter/commit/4e5a4f7d4b66d1c3e34488637faa620c9af69824))
+
+#### `supabase_typegen` - `v0.12.0`
+
+ - **BREAKING** **FIX**(supabase_typegen): give a colliding type name to the object that owns it ([#2413](https://github.com/supabase/supabase-flutter/issues/2413)). ([2581b08d](https://github.com/supabase/supabase-flutter/commit/2581b08d413a236581650505ed174a3f4a8e0e4b))
+ - **BREAKING** **FIX**(supabase_typegen): read a JSON column as PostgrestJson on the full row ([#2390](https://github.com/supabase/supabase-flutter/issues/2390)). ([568048fe](https://github.com/supabase/supabase-flutter/commit/568048fe278d9295abc81d97b3a79077688e7555))
+
+#### `supabase_auth` - `v3.0.0-dev.20`
+
+ - **FIX**(auth): send verifyOTP fields as given instead of dropping them for recovery ([#2414](https://github.com/supabase/supabase-flutter/issues/2414)). ([961f0f87](https://github.com/supabase/supabase-flutter/commit/961f0f879fd0e3381f5991b797c283cd3eb36468))
+ - **FIX**(auth): keep the session when removing a spent PKCE verifier fails ([#2408](https://github.com/supabase/supabase-flutter/issues/2408)). ([64d3f244](https://github.com/supabase/supabase-flutter/commit/64d3f244ab471d9c318bd4dd3cf10508f1213e4b))
+
+#### `supabase_storage` - `v3.0.0-dev.20`
+
+ - **FIX**(storage): accept any Cache-Control value in FileOptions.cacheControl ([#2415](https://github.com/supabase/supabase-flutter/issues/2415)). ([a975c044](https://github.com/supabase/supabase-flutter/commit/a975c044c774c3991bfc47949abd2dacddea2064))
+ - **FEAT**(storage): support the abortIncompleteMultipartUpload lifecycle action ([#2402](https://github.com/supabase/supabase-flutter/issues/2402)). ([f773a869](https://github.com/supabase/supabase-flutter/commit/f773a869908fe2af1dc8d495240488cee29ce938))
+
+#### `supabase_test` - `v0.10.1`
+
+ - **FEAT**(storage): support the abortIncompleteMultipartUpload lifecycle action ([#2402](https://github.com/supabase/supabase-flutter/issues/2402)). ([f773a869](https://github.com/supabase/supabase-flutter/commit/f773a869908fe2af1dc8d495240488cee29ce938))
+
+
 ## 2026-12-17
 
 ### Changes
