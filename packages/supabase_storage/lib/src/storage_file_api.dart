@@ -87,6 +87,7 @@ class StorageFileApi {
       id: data.field<String?>('Id'),
       path: cleanPath,
       fullPath: data.field<String>('Key'),
+      versionId: data.field<String?>('version'),
     );
   }
 

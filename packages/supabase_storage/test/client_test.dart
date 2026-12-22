@@ -1166,9 +1166,12 @@ void main() {
     versionedTest(
       'keeps the previous version of an overwritten file',
       () async {
-        await storage.from(bucketName).uploadBinary(path, firstBytes);
+        final uploaded = await storage
+            .from(bucketName)
+            .uploadBinary(path, firstBytes);
         firstVersion =
             (await storage.from(bucketName).getMetadata(path)).version;
+        expect(uploaded.versionId, firstVersion);
         await storage
             .from(bucketName)
             .uploadBinary(

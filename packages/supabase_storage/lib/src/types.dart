@@ -870,9 +870,9 @@ class UploadResponse {
   /// The path of the object prefixed with the bucket id.
   final String fullPath;
 
-  /// The identifier of the version the upload stored.
-  ///
-  /// Only a resumable upload reports it, so it is `null` for the others.
+  /// The identifier of the version the upload stored, as
+  /// [ListedFile.version] reports it. `null` on servers without object
+  /// versioning.
   final String? versionId;
 
   @override
