@@ -275,6 +275,156 @@ void main() {
     expect(httpClient.requestsTo('/rest/v1/todos'), hasLength(1));
   });
 
+  test(
+    'an update that moves a visible row out of the limit refills it',
+    () async {
+      httpClient.stubTable(
+        'todos',
+        rows: [
+          {'id': 1, 'priority': 1},
+        ],
+      );
+      final snapshots = <SupabaseStreamEvent>[];
+      final refilled = Completer<SupabaseStreamEvent>();
+      final subscription = supabase
+          .from('todos')
+          .stream(primaryKey: ['id'])
+          .order('priority', ascending: true)
+          .limit(1)
+          .listen((rows) {
+            snapshots.add(rows);
+            if (snapshots.length == 3) refilled.complete(rows);
+          });
+      addTearDown(subscription.cancel);
+      await waitFor(
+        () => realtime.joinedTopics.isNotEmpty && snapshots.isNotEmpty,
+      );
+
+      httpClient.stubTable(
+        'todos',
+        rows: [
+          {'id': 2, 'priority': 2},
+        ],
+      );
+      realtime.emitPostgresChange(
+        table: 'todos',
+        event: PostgresChangeEvent.update,
+        newRecord: {'id': 1, 'priority': 9},
+        oldRecord: {'id': 1},
+      );
+
+      expect(await refilled.future.timeout(const Duration(seconds: 5)), [
+        {'id': 2, 'priority': 2},
+      ]);
+    },
+  );
+
+  test(
+    'an update that keeps a row inside the limit does not refetch',
+    () async {
+      httpClient.stubTable(
+        'todos',
+        rows: [
+          {'id': 1, 'priority': 1},
+          {'id': 2, 'priority': 2},
+          {'id': 3, 'priority': 5},
+        ],
+      );
+      final snapshots = <SupabaseStreamEvent>[];
+      final subscription = supabase
+          .from('todos')
+          .stream(primaryKey: ['id'])
+          .order('priority', ascending: true)
+          .limit(3)
+          .listen(snapshots.add);
+      addTearDown(subscription.cancel);
+      await waitFor(
+        () => realtime.joinedTopics.isNotEmpty && snapshots.isNotEmpty,
+      );
+
+      realtime.emitPostgresChange(
+        table: 'todos',
+        event: PostgresChangeEvent.update,
+        newRecord: {'id': 1, 'priority': 4},
+        oldRecord: {'id': 1},
+      );
+      await waitFor(() => snapshots.length == 2);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      expect(snapshots.last, [
+        {'id': 2, 'priority': 2},
+        {'id': 1, 'priority': 4},
+        {'id': 3, 'priority': 5},
+      ]);
+      expect(httpClient.requestsTo('/rest/v1/todos'), hasLength(1));
+    },
+  );
+
+  test(
+    'a buffered update that moves a row out of the limit refills it',
+    () async {
+      httpClient
+        ..stubTable(
+          'todos',
+          rows: [
+            {'id': 2, 'priority': 2},
+          ],
+        )
+        ..stubHandler(
+          (request) async {
+            realtime.emitPostgresChange(
+              table: 'todos',
+              event: PostgresChangeEvent.update,
+              newRecord: {'id': 1, 'priority': 9},
+              oldRecord: {'id': 1},
+            );
+            await Future<void>.delayed(const Duration(milliseconds: 50));
+            return jsonResponse([
+              {'id': 1, 'priority': 1},
+            ]);
+          },
+          path: '/rest/v1/todos',
+          times: 1,
+        );
+
+      final snapshots = await supabase
+          .from('todos')
+          .stream(primaryKey: ['id'])
+          .order('priority', ascending: true)
+          .limit(1)
+          .take(2)
+          .toList()
+          .timeout(const Duration(seconds: 5));
+      expect(snapshots.last, [
+        {'id': 2, 'priority': 2},
+      ]);
+    },
+  );
+
+  test('a stream limited to no rows ignores changes', () async {
+    httpClient.stubTable('todos', rows: []);
+    final snapshots = <SupabaseStreamEvent>[];
+    final subscription = supabase
+        .from('todos')
+        .stream(primaryKey: ['id'])
+        .order('priority', ascending: true)
+        .limit(0)
+        .listen(snapshots.add);
+    addTearDown(subscription.cancel);
+    await waitFor(
+      () => realtime.joinedTopics.isNotEmpty && snapshots.isNotEmpty,
+    );
+
+    realtime.emitPostgresChange(
+      table: 'todos',
+      event: PostgresChangeEvent.insert,
+      newRecord: {'id': 1, 'priority': 1},
+    );
+    await waitFor(() => snapshots.length == 2);
+
+    expect(snapshots.last, isEmpty);
+  });
+
   test('a failed refill keeps buffered deletions visible', () async {
     httpClient.stubTable(
       'todos',
@@ -469,10 +619,7 @@ void main() {
         _Todos.priority.nullsFirst(),
         isNot(isA<PostgrestColumnOrdering<_Todo>>()),
       );
-      expect(
-        _Todos.label.desc(),
-        isNot(isA<PostgrestColumnOrdering<_Todo>>()),
-      );
+      expect(_Todos.label.desc(), isNot(isA<PostgrestColumnOrdering<_Todo>>()));
     });
   });
 }
