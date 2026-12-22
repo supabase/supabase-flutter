@@ -364,20 +364,35 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
       return;
     }
     final limit = _limit;
-    final removesVisibleRow =
-        payload.eventType == PostgresChangeEvent.delete &&
-        limit != null &&
-        _streamData.length >= limit &&
+    final lastVisibleRow = limit != null && _streamData.length >= limit
+        ? _streamData[limit - 1]
+        : null;
+    final changesVisibleRow =
+        lastVisibleRow != null &&
         _streamData
-            .take(limit)
+            .take(limit!)
             .any((record) => _isTargetRecord(record: record, payload: payload));
     if (_hasSnapshot && _applyChange(payload)) {
       _addStream();
-      if (removesVisibleRow) {
+      if (changesVisibleRow && _leavesWindow(payload, lastVisibleRow)) {
         _requestRefetch();
       }
     }
   }
+
+  /// Whether [change] to a visible row removes it or moves it after
+  /// [lastVisibleRow], so a row that is not loaded may take its place.
+  bool _leavesWindow(
+    PostgresChangePayload change,
+    Map<String, dynamic> lastVisibleRow,
+  ) => switch (change.eventType) {
+    PostgresChangeEvent.delete => true,
+    PostgresChangeEvent.update =>
+      _orderBy != null && _compareRows(change.newRecord, lastVisibleRow) > 0,
+    PostgresChangeEvent.insert ||
+    PostgresChangeEvent.all ||
+    PostgresChangeEvent.unknown => false,
+  };
 
   /// Fetches a new snapshot once the one in flight or the pending retry is
   /// done, so that a burst of changes causes one fetch.
@@ -505,18 +520,18 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
     _streamData = SupabaseStreamEvent.of(data);
     final pendingChanges = _pendingChanges ?? const [];
     _pendingChanges = null;
-    final removedFromFullSnapshot =
+    final leftFullSnapshot =
         data.length == _limit &&
         pendingChanges.any(
           (change) =>
-              change.eventType == PostgresChangeEvent.delete &&
               data.any(
                 (record) => _isTargetRecord(record: record, payload: change),
-              ),
+              ) &&
+              _leavesWindow(change, data.last),
         );
     pendingChanges.forEach(_applyChange);
     _addStream();
-    if (_refetchRequested || removedFromFullSnapshot) {
+    if (_refetchRequested || leftFullSnapshot) {
       unawaited(_fetchSnapshot());
     }
   }
@@ -533,25 +548,25 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
     );
   }
 
-  void _sortData() {
-    final orderModifier = _orderBy!.ascending ? 1 : -1;
-    _streamData.sort((a, b) {
-      final columnA = a[_orderBy!.column];
-      final columnB = b[_orderBy!.column];
+  void _sortData() => _streamData.sort(_compareRows);
 
-      if (columnA == null) {
-        return columnB == null ? 0 : orderModifier;
-      } else if (columnB == null) {
-        return -orderModifier;
-      } else if (columnA is num && columnB is num) {
-        return orderModifier * columnA.compareTo(columnB);
-      } else if (columnA is String && columnB is String) {
-        return orderModifier * columnA.compareTo(columnB);
-      } else if (columnA is bool && columnB is bool) {
-        return orderModifier * (columnA ? 1 : 0).compareTo(columnB ? 1 : 0);
-      }
-      return 0;
-    });
+  int _compareRows(Map<String, dynamic> a, Map<String, dynamic> b) {
+    final orderModifier = _orderBy!.ascending ? 1 : -1;
+    final columnA = a[_orderBy!.column];
+    final columnB = b[_orderBy!.column];
+
+    if (columnA == null) {
+      return columnB == null ? 0 : orderModifier;
+    } else if (columnB == null) {
+      return -orderModifier;
+    } else if (columnA is num && columnB is num) {
+      return orderModifier * columnA.compareTo(columnB);
+    } else if (columnA is String && columnB is String) {
+      return orderModifier * columnA.compareTo(columnB);
+    } else if (columnA is bool && columnB is bool) {
+      return orderModifier * (columnA ? 1 : 0).compareTo(columnB ? 1 : 0);
+    }
+    return 0;
   }
 
   /// Will add new data to the stream if streamController is not closed
