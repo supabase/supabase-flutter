@@ -264,8 +264,9 @@ String _typeBaseName(String schema, String name) =>
     schema == 'public' ? pascalCase(name) : pascalCase('${schema}_$name');
 
 /// The order in which a table or enum claims its type names, lowest first,
-/// so a name goes to the object that naturally owns it and adding a schema,
-/// table or column never renames an existing type.
+/// so a name goes to the object that naturally owns it, whichever schema
+/// objects are generated. An object claiming earlier takes the name from one
+/// claiming later, which then gets `\$`.
 ///
 /// Objects of `public` come before those of other schemas, objects with a
 /// lowercase name before quoted ones, tables before enums, and check
