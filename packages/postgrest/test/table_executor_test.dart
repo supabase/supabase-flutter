@@ -769,6 +769,36 @@ void main() {
       expect(httpClient.requests, hasLength(1));
     });
 
+    test('sends the attempt when the observer waits before sending', () async {
+      final ready = Completer<void>();
+      Object? late;
+
+      final result = await PostgrestHttpTableExecutor(client).execute(
+        PostgrestTableRequest(
+          table: Books.table,
+          operation: PostgrestTableOperation.select,
+          options: PostgrestRequestOptions(
+            attemptObservers: [
+              (attempt, send) async {
+                await ready.future;
+                try {
+                  await send();
+                } catch (error) {
+                  late = error;
+                }
+              },
+            ],
+          ),
+        ),
+      );
+      ready.complete();
+      await pumpEventQueue();
+
+      expect(result.data, bookRows);
+      expect(late, isA<StateError>());
+      expect(httpClient.requests, hasLength(1));
+    });
+
     test('does not wait for the observer once the attempt settled', () async {
       final result = await PostgrestHttpTableExecutor(client).execute(
         PostgrestTableRequest(

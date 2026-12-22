@@ -5,16 +5,16 @@ import 'package:supabase_common/supabase_common.dart';
 /// [PostgrestHttpTableExecutor] sends, for example to record it as a client
 /// span.
 ///
-/// The observer calls [send] exactly once to send the attempt, and may pass
-/// headers to add to it, a `traceparent` for example. [send] completes with
-/// the status code of the response, or with the error the attempt failed
-/// with, so the observer awaits it.
+/// The observer calls [send] exactly once, before its first `await`, to send
+/// the attempt, and may pass headers to add to it, a `traceparent` for
+/// example. [send] completes with the status code of the response, or with
+/// the error the attempt failed with, so the observer awaits it.
 ///
 /// The request goes on with what [send] produced as soon as the attempt
 /// settles, without waiting for the observer to complete. An error the
 /// observer throws is logged rather than failing the request, and an
-/// observer that completes or fails without calling [send] has the attempt
-/// sent without it.
+/// observer that has not called [send] by the time it returns its future
+/// has the attempt sent without it.
 ///
 /// A request that is retried calls the observer once for each attempt.
 @experimental

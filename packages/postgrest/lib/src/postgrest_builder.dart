@@ -714,29 +714,23 @@ class PostgrestBuilder<T> implements Future<T> {
 
   /// Sends one attempt through [observer] and completes with what the
   /// attempt produced as soon as it settles, without waiting for the
-  /// observer. An observer that fails or completes without sending the
-  /// attempt is logged, and the attempt is sent without it.
+  /// observer.
+  ///
+  /// An observer that has not sent the attempt by the time it returns, or
+  /// that throws before sending it, is logged and the attempt is sent
+  /// without it, so a pending observer never holds the request back.
   static Future<http.Response> _observeAttempt(
     PostgrestAttemptObserver observer,
     PostgrestAttempt attempt,
     Future<http.Response> Function(Map<String, String> headers) send,
   ) {
-    final result = Completer<http.Response>();
-    var sent = false;
+    Future<http.Response>? sent;
     Object? sendError;
-    void sendWithoutObserver(String reason, [Object? error, StackTrace? st]) {
-      sent = true;
-      postgrestLogger.warning(reason, error, st);
-      result.complete(send(const {}));
-    }
-
     Future<void> observed;
     try {
       observed = observer(attempt, ({headers = const {}}) async {
-        if (sent) throw StateError('An attempt is sent once');
-        sent = true;
-        final response = send(headers);
-        result.complete(response);
+        if (sent != null) throw StateError('An attempt is sent once');
+        final response = sent = send(headers);
         try {
           return (await response).statusCode;
         } catch (error) {
@@ -747,23 +741,17 @@ class PostgrestBuilder<T> implements Future<T> {
     } catch (error, stackTrace) {
       observed = Future.error(error, stackTrace);
     }
+    if (sent == null) {
+      sent = send(const {});
+      postgrestLogger.warning(
+        'The attempt observer did not send the attempt before returning',
+      );
+    }
     unawaited(
       observed.then(
-        (_) {
-          if (!sent) {
-            sendWithoutObserver(
-              'The attempt observer did not send the attempt',
-            );
-          }
-        },
+        (_) {},
         onError: (Object error, StackTrace stackTrace) {
-          if (!sent) {
-            sendWithoutObserver(
-              'The attempt observer failed',
-              error,
-              stackTrace,
-            );
-          } else if (!identical(error, sendError)) {
+          if (!identical(error, sendError)) {
             postgrestLogger.warning(
               'The attempt observer failed',
               error,
@@ -773,7 +761,7 @@ class PostgrestBuilder<T> implements Future<T> {
         },
       ),
     );
-    return result.future;
+    return sent!;
   }
 
   static const _retryPolicy = FullJitterRetryPolicy(
