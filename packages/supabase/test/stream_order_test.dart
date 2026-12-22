@@ -401,6 +401,30 @@ void main() {
     },
   );
 
+  test('a stream limited to no rows ignores changes', () async {
+    httpClient.stubTable('todos', rows: []);
+    final snapshots = <SupabaseStreamEvent>[];
+    final subscription = supabase
+        .from('todos')
+        .stream(primaryKey: ['id'])
+        .order('priority', ascending: true)
+        .limit(0)
+        .listen(snapshots.add);
+    addTearDown(subscription.cancel);
+    await waitFor(
+      () => realtime.joinedTopics.isNotEmpty && snapshots.isNotEmpty,
+    );
+
+    realtime.emitPostgresChange(
+      table: 'todos',
+      event: PostgresChangeEvent.insert,
+      newRecord: {'id': 1, 'priority': 1},
+    );
+    await waitFor(() => snapshots.length == 2);
+
+    expect(snapshots.last, isEmpty);
+  });
+
   test('a failed refill keeps buffered deletions visible', () async {
     httpClient.stubTable(
       'todos',

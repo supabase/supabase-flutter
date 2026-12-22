@@ -364,7 +364,8 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
       return;
     }
     final limit = _limit;
-    final lastVisibleRow = limit != null && _streamData.length >= limit
+    final lastVisibleRow =
+        limit != null && limit > 0 && _streamData.length >= limit
         ? _streamData[limit - 1]
         : null;
     final changesVisibleRow =
