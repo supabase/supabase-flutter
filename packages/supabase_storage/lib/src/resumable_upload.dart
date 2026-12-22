@@ -965,7 +965,7 @@ class ResumableUpload {
       'bucketName ${encode(bucketId)}',
       'objectName ${encode(path)}',
       'contentType ${encode(_contentType)}',
-      'cacheControl ${encode(_cacheControl)}',
+      'cacheControl ${encode(_cacheControlMetadata(_cacheControl))}',
       if (metadata != null) 'metadata ${encode(jsonEncode(metadata))}',
     ].join(',');
   }
@@ -1147,3 +1147,8 @@ class ResumableUpload {
     );
   }
 }
+
+final _maxAge = RegExp(r'^max-age=(\d+)$', caseSensitive: false);
+
+String _cacheControlMetadata(String cacheControl) =>
+    _maxAge.firstMatch(cacheControl)?.group(1) ?? cacheControl;

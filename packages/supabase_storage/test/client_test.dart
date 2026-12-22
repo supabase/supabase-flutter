@@ -599,6 +599,28 @@ void main() {
     });
   });
 
+  group('cacheControl', () {
+    for (final (cacheControl, stored) in [
+      ('60', 'max-age=60'),
+      ('max-age=60', 'max-age=60'),
+      ('no-store', 'no-store'),
+    ]) {
+      test('stores a cacheControl of $cacheControl as $stored', () async {
+        final bucket = await findOrCreateBucket(newBucketName);
+        final path = 'cache-control/$cacheControl.txt';
+        final bucketApi = storage.from(bucket);
+
+        await bucketApi.uploadBinary(
+          path,
+          Uint8List.fromList([1]),
+          fileOptions: FileOptions(cacheControl: cacheControl, upsert: true),
+        );
+
+        expect((await bucketApi.getMetadata(path)).cacheControl, stored);
+      });
+    }
+  });
+
   group('file operations', () {
     test('copy completes successfully', () async {
       final client = SupabaseStorageClient(localStackStorageUrl, {

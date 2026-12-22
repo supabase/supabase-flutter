@@ -527,9 +527,12 @@ class FileOptions {
     this.headers,
   });
 
-  /// The number of seconds the asset is cached in the browser and
-  /// in the Supabase CDN. This is set in the `Cache-Control: max-age=<seconds>`
-  /// header.
+  /// The `Cache-Control` the file is served with: a number of seconds, sent
+  /// as `max-age=<seconds>`, or any other `Cache-Control` value, such as
+  /// `no-store`, sent as given.
+  ///
+  /// A resumable upload currently stores any value other than a number of
+  /// seconds or `max-age=<seconds>` as `no-cache`.
   ///
   /// Defaults to `3600`.
   final String cacheControl;

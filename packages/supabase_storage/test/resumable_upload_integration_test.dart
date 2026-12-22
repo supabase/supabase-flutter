@@ -72,6 +72,25 @@ void main() {
     expect(await storage.from(bucketId).download('empty.txt'), isEmpty);
   });
 
+  for (final (cacheControl, stored) in [
+    ('max-age=60', 'max-age=60'),
+    ('no-store', 'no-cache'),
+  ]) {
+    test('stores a cacheControl of $cacheControl as $stored', () async {
+      await storage
+          .from(bucketId)
+          .resumableUploadBinary(
+            'cached.txt',
+            bytes(1),
+            fileOptions: FileOptions(cacheControl: cacheControl),
+          )
+          .done;
+
+      final info = await storage.from(bucketId).getMetadata('cached.txt');
+      expect(info.cacheControl, stored);
+    });
+  }
+
   test('continues a paused upload after a restart', () async {
     final data = bytes(ResumableUploadOptions.defaultChunkSize * 2 + 1000);
     final upload = storage

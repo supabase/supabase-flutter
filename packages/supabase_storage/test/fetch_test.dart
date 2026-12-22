@@ -99,6 +99,33 @@ void main() {
       },
     );
 
+    for (final (cacheControl, sent) in [
+      ('60', 'max-age=60'),
+      ('max-age=60', 'max-age=60'),
+      ('no-store', 'no-store'),
+      ('private, max-age=0', 'private, max-age=0'),
+    ]) {
+      test('sends a cacheControl of $cacheControl as $sent', () async {
+        final mockClient = MockSupabaseHttpClient();
+        mockClient.stub({'Key': 'bucket/a.txt'});
+        final client = SupabaseStorageClient(
+          storageUrl,
+          headers,
+          httpClient: mockClient,
+        );
+
+        await client
+            .from('bucket')
+            .uploadBinary(
+              'a.txt',
+              Uint8List.fromList([1, 2, 3]),
+              fileOptions: FileOptions(cacheControl: cacheControl),
+            );
+
+        expect(mockClient.requests.single.headers['cache-control'], sent);
+      });
+    }
+
     test('sends no x-metadata header without metadata', () async {
       final mockClient = MockSupabaseHttpClient();
       mockClient.stub({'Key': 'bucket/a.txt'});
