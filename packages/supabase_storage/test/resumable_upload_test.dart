@@ -207,6 +207,7 @@ void main() {
   for (final (cacheControl, sent) in [
     ('60', '60'),
     ('max-age=60', '60'),
+    ('Max-Age=60', '60'),
     ('no-store', 'no-store'),
   ]) {
     test('sends a cacheControl of $cacheControl as $sent', () async {

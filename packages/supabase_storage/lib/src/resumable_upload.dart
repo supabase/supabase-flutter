@@ -1148,7 +1148,7 @@ class ResumableUpload {
   }
 }
 
-final _maxAge = RegExp(r'^max-age=(\d+)$');
+final _maxAge = RegExp(r'^max-age=(\d+)$', caseSensitive: false);
 
 String _cacheControlMetadata(String cacheControl) =>
     _maxAge.firstMatch(cacheControl)?.group(1) ?? cacheControl;
