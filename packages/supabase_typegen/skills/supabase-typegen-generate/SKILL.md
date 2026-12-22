@@ -153,7 +153,11 @@ constants but no insert or update type, so writes to them do not compile.
   member `table` of a table definition, gets `$`. So does a member named
   like a reserved word, such as `class`, like `await`, `yield` or `dynamic`,
   or like a member of `Object`, such as `hashCode`. Other keywords, such as
-  `type`, are kept as they are.
+  `type`, are kept as they are. Of two schema objects with the same type
+  name, the other gets `$`: an object of `public` keeps the name over one of
+  another schema, a lowercase name over a quoted one, and a table over an
+  enum, and a check constraint enum or JSON Schema object yields to all of
+  them.
 - **A function has no method.** The doc comment of the `DatabaseFunctions`
   extension lists it with the reason. Call it untyped with
   `supabase.rpc('fn', params: {...})`.
