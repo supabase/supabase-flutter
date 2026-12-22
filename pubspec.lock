@@ -305,6 +305,22 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.1.14"
+  dartastic_opentelemetry:
+    dependency: transitive
+    description:
+      name: dartastic_opentelemetry
+      sha256: "35d9e6f69d3da6ab188103cdf2445f92b9c56e5bd1fd68e8d79ede23b1241d64"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.12.0"
+  dartastic_opentelemetry_api:
+    dependency: transitive
+    description:
+      name: dartastic_opentelemetry_api
+      sha256: "4e3958bd6b2e8440755ba9e63633a17b1ffb66224eb8086580857e7fab7dd494"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.12.0"
   desktop_webview_window:
     dependency: transitive
     description:
@@ -455,6 +471,30 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.1.3"
+  google_cloud:
+    dependency: transitive
+    description:
+      name: google_cloud
+      sha256: b385e20726ef5315d302c5933bfb728103116c5be2d3d17094b01a82da538c1f
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.5.0"
+  google_identity_services_web:
+    dependency: transitive
+    description:
+      name: google_identity_services_web
+      sha256: "5d187c46dc59e02646e10fe82665fc3884a9b71bc1c90c2b8b749316d33ee454"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.3.3+1"
+  googleapis_auth:
+    dependency: transitive
+    description:
+      name: googleapis_auth
+      sha256: "2456534364fe2be73edb694a550daed1d29e9b88ebba2dae05e196c96db1e691"
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.4.0"
   graphs:
     dependency: transitive
     description:
@@ -463,6 +503,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.3.2"
+  grpc:
+    dependency: transitive
+    description:
+      name: grpc
+      sha256: b33a44dec7c764b83a0a797ab07515800e5262b33bd13f2688cc03defbda07f8
+      url: "https://pub.dev"
+    source: hosted
+    version: "5.2.1"
   hooks:
     dependency: transitive
     description:
@@ -479,6 +527,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.7.0"
+  http2:
+    dependency: transitive
+    description:
+      name: http2
+      sha256: b53a9c7593fa2303ee84b9bf56a333994878b12f21853a211664163606cbc823
+      url: "https://pub.dev"
+    source: hosted
+    version: "3.2.1"
   http_multi_server:
     dependency: transitive
     description:
@@ -1105,6 +1161,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.3.1"
+  synchronized:
+    dependency: transitive
+    description:
+      name: synchronized
+      sha256: "3a36b5dba31187941b52b68e13311f0d8c1b638b2864af50eaf2f91d249d072a"
+      url: "https://pub.dev"
+    source: hosted
+    version: "3.6.1+3"
   term_glyph:
     dependency: transitive
     description:

@@ -1220,6 +1220,25 @@ Future<void> initialize() async {
 }
 ```
 
+#### Client spans
+
+To also record each database request as an OpenTelemetry client span with a request duration
+metric, add [`supabase_opentelemetry`](https://pub.dev/packages/supabase_opentelemetry) and pass
+its interceptor. The request then carries the trace context of its own span:
+
+```dart file
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:supabase_opentelemetry/supabase_opentelemetry.dart';
+
+Future<void> initialize() async {
+  await Supabase.initialize(
+    url: 'https://your-project.supabase.co',
+    publishableKey: 'your-publishable-key',
+    interceptors: [SupabaseOpenTelemetry()],
+  );
+}
+```
+
 #### Other tracing tools
 
 For a tool that exposes the ids of the active span rather than a W3C header,

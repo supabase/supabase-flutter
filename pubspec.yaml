@@ -19,6 +19,7 @@ workspace:
   - packages/supabase_flutter_web_auth
   - packages/supabase_flutter_web_auth/example
   - packages/supabase_common
+  - packages/supabase_opentelemetry
   - packages/supabase_lints
   - packages/supabase_test
   - packages/spec_test
