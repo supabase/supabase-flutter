@@ -120,7 +120,7 @@ final class PostgrestHttpTableExecutor implements PostgrestTableExecutor {
         return _query(request).upsert(
           request.payload!,
           onConflict: request.onConflict
-              ?.map((column) => column.name)
+              ?.map((column) => column.expression)
               .join(','),
           ignoreDuplicates: request.ignoreDuplicates,
           defaultToNull: request.payload is! List,

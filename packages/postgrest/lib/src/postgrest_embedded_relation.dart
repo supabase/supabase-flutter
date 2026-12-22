@@ -93,11 +93,18 @@ sealed class PostgrestRelation<Row, Target> {
   ];
 
   /// How the embed is spelled in the `select` list.
-  String get _selectName => alias == null ? name : '$alias:$name';
+  String get _selectName => switch (alias) {
+    null => _hintedName,
+    final renamed => '${_identifier(renamed)}:$_hintedName',
+  };
+
+  /// [name] with the table or function name and each foreign key hint
+  /// quoted as needed.
+  String get _hintedName => name.split('!').map(_identifier).join('!');
 
   /// How the embed is addressed outside the `select` list, where PostgREST
   /// matches the alias or the table name but not a foreign key hint.
-  String get _reference => key;
+  String get _reference => _identifier(key);
 
   /// The columns of this table the relation joins on; empty for a computed
   /// relationship.
@@ -318,7 +325,7 @@ final class PostgrestEmbeddedCount<Row> extends PostgrestSelectable<Row>
   final PostgrestToManyRelation<Row, Object?> relation;
 
   @override
-  String get expression => '${relation.name}(count)';
+  String get expression => '${relation._hintedName}(count)';
 
   @override
   String get responseKey => _expressionKey('${relation.key}(count)');
