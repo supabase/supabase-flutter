@@ -725,11 +725,18 @@ class PostgrestBuilder<T> implements Future<T> {
     Future<http.Response> Function(Map<String, String> headers) send,
   ) {
     Future<http.Response>? sent;
+    var reserved = false;
+    bool reserve() {
+      if (reserved) return false;
+      reserved = true;
+      return true;
+    }
+
     Object? sendError;
     Future<void> observed;
     try {
       observed = observer(attempt, ({headers = const {}}) async {
-        if (sent != null) throw StateError('An attempt is sent once');
+        if (!reserve()) throw StateError('An attempt is sent once');
         final response = sent = send(headers);
         try {
           return (await response).statusCode;
@@ -741,7 +748,7 @@ class PostgrestBuilder<T> implements Future<T> {
     } catch (error, stackTrace) {
       observed = Future.error(error, stackTrace);
     }
-    if (sent == null) {
+    if (reserve()) {
       sent = send(const {});
       postgrestLogger.warning(
         'The attempt observer did not send the attempt before returning',

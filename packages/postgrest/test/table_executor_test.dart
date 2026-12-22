@@ -799,6 +799,39 @@ void main() {
       expect(httpClient.requests, hasLength(1));
     });
 
+    test('does not send twice when an inner observer reenters', () async {
+      PostgrestAttemptSend? outerSend;
+      Object? reentry;
+
+      await PostgrestHttpTableExecutor(client).execute(
+        PostgrestTableRequest(
+          table: Books.table,
+          operation: PostgrestTableOperation.insert,
+          payload: {'title': 'a'},
+          options: PostgrestRequestOptions(
+            attemptObservers: [
+              (attempt, send) async {
+                outerSend = send;
+                await send();
+              },
+              (attempt, send) async {
+                final again = outerSend!().then<void>(
+                  (_) {},
+                  onError: (Object error) => reentry = error,
+                );
+                await send();
+                await again;
+              },
+            ],
+          ),
+        ),
+      );
+      await pumpEventQueue();
+
+      expect(reentry, isA<StateError>());
+      expect(httpClient.requests, hasLength(1));
+    });
+
     test('does not wait for the observer once the attempt settled', () async {
       final result = await PostgrestHttpTableExecutor(client).execute(
         PostgrestTableRequest(
