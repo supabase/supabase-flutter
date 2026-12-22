@@ -113,7 +113,10 @@ its `condition` enum `InventoryCondition`.
 A name the generated code itself uses, such as `String`, gets `$`. When
 several columns or enum labels convert to the same Dart name, the one in
 lowercase keeps it and the others get `$` and their own spelling, `name` and
-`name$Name`.
+`name$Name`. When several schema objects convert to the same type name, an
+object of `public` keeps it over one of another schema, then one with a
+lowercase name over a quoted one, then a table over an enum. Names derived
+from a column, of a check constraint enum or a JSON Schema object, come last.
 
 ## Usage
 

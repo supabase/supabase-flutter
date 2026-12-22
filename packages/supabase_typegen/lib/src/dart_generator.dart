@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:dart_style/dart_style.dart';
 import 'package:pub_semver/pub_semver.dart';
 
@@ -101,14 +102,47 @@ String generateDartCode(
   final decoders = _DecoderRegistry();
   final omitted = _OmittedSentinel();
 
+  final tables = [
+    for (final table in database.tables)
+      if (table.columns.isNotEmpty) table,
+  ];
+  final tableNames = <(String, String), _TableNames>{};
+  final claims = [
+    for (final table in tables)
+      (
+        rank: _claimRank(table.schema, table.name),
+        claim: () => tableNames[(table.schema, table.name)] = _TableNames.claim(
+          table,
+          typeNames,
+        ),
+      ),
+    for (final enumDescription in database.enums)
+      (
+        rank: _claimRank(
+          enumDescription.schema,
+          enumDescription.name,
+          isEnum: true,
+          isDerived: enumDescription.checkedColumn != null,
+        ),
+        claim: () =>
+            schemaTypeNames.enums[_enumKey(enumDescription)] = typeNames.claim(
+              _typeBaseName(enumDescription.schema, enumDescription.name),
+            ),
+      ),
+  ];
+  for (final (:claim, rank: _) in claims.sortedByCompare(
+    (entry) => entry.rank,
+    (a, b) => a.compareTo(b),
+  )) {
+    claim();
+  }
+
   for (final enumDescription in database.enums) {
-    final baseName = _typeBaseName(
-      enumDescription.schema,
-      enumDescription.name,
+    _writeEnum(
+      buffer,
+      enumDescription,
+      schemaTypeNames.enums[_enumKey(enumDescription)]!,
     );
-    final typeName = typeNames.claim(baseName);
-    schemaTypeNames.enums[_enumKey(enumDescription)] = typeName;
-    _writeEnum(buffer, enumDescription, typeName);
   }
 
   for (final table in database.tables) {
@@ -126,14 +160,6 @@ String generateDartCode(
     }
   }
 
-  final tables = [
-    for (final table in database.tables)
-      if (table.columns.isNotEmpty) table,
-  ];
-  final tableNames = {
-    for (final table in tables)
-      (table.schema, table.name): _TableNames.claim(table, typeNames),
-  };
   final tableMembers = {
     for (final table in tables)
       (table.schema, table.name): _TableMembers.claim(
@@ -236,6 +262,25 @@ String generateDartCode(
 /// alone for `public`, prefixed with the schema for any other schema.
 String _typeBaseName(String schema, String name) =>
     schema == 'public' ? pascalCase(name) : pascalCase('${schema}_$name');
+
+/// The order in which a table or enum claims its type names, lowest first,
+/// so a name goes to the object that naturally owns it and adding a schema,
+/// table or column never renames an existing type.
+///
+/// Objects of `public` come before those of other schemas, objects with a
+/// lowercase name before quoted ones, tables before enums, and check
+/// constraint enums, named after their table and column, after all of them.
+/// JSON Schema objects claim their names after every rank.
+int _claimRank(
+  String schema,
+  String name, {
+  bool isEnum = false,
+  bool isDerived = false,
+}) =>
+    (isDerived ? 8 : 0) +
+    (schema == 'public' ? 0 : 4) +
+    (_lowercaseName.hasMatch(name) ? 0 : 2) +
+    (isEnum ? 1 : 0);
 
 /// The name a schema object is referred to by in documentation: bare for
 /// `public`, schema-qualified otherwise, with line terminators replaced so

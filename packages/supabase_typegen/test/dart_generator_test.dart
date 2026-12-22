@@ -382,7 +382,7 @@ void main() {
     expect(compact, contains("List<String>_stringListFromJson(Objectjson)"));
     expect(
       compact,
-      contains("List<String\$>_stringListFromJson\$(Objectjson)"),
+      contains("List<String\$\$>_stringListFromJson\$(Objectjson)"),
     );
   });
 
@@ -1282,8 +1282,8 @@ void main() {
       ),
     );
 
-    expect(code, contains('enum Function\$ '));
-    expect(code, contains('class Function\$\$ '));
+    expect(code, contains('class Function\$ '));
+    expect(code, contains('enum Function\$\$ '));
     expect(code, isNot(contains('class Function ')));
     expect(code, isNot(contains('enum Function ')));
   });
@@ -1418,14 +1418,14 @@ void main() {
     expect(
       compact,
       contains(
-        "List<String\$>?getmoods=>(_json['moods']asList<dynamic>?)"
-        "?.map((element)=>String\$.fromWire(elementasString)).toList();",
+        "List<String\$\$>?getmoods=>(_json['moods']asList<dynamic>?)"
+        "?.map((element)=>String\$\$.fromWire(elementasString)).toList();",
       ),
     );
     expect(
       compact,
       contains(
-        "'moods':(moodsasList<Object?>?)?.cast<String\$>()"
+        "'moods':(moodsasList<Object?>?)?.cast<String\$\$>()"
         ".map((element)=>element.wireName).toList(),",
       ),
     );
@@ -1722,7 +1722,7 @@ void main() {
       compact,
       contains(
         "staticconstmoodsByWeight=PostgrestComputedField<PostgrestTableRow,"
-        "List<String\$>>('moods_by_weight',fromJson:_stringListFromJson\$,);",
+        "List<String\$\$>>('moods_by_weight',fromJson:_stringListFromJson\$,);",
       ),
     );
     expect(
@@ -1733,7 +1733,7 @@ void main() {
       ),
     );
     expect(
-      'List<String\$>_stringListFromJson\$(Objectjson)'.allMatches(compact),
+      'List<String\$\$>_stringListFromJson\$(Objectjson)'.allMatches(compact),
       hasLength(1),
     );
     expect(
@@ -2003,6 +2003,85 @@ void main() {
 
       expect(code, contains("get createdAt => _json['created_at']"));
       expect(code, contains(r"get createdAt$CreatedAt => _json['CreatedAt']"));
+    });
+
+    test('a table of another schema does not take a public name', () {
+      final code = generate(
+        tables: [
+          table('inventory_books'),
+          TableDescription(
+            schema: 'inventory',
+            name: 'books',
+            columns: [textColumn('id')],
+          ),
+        ],
+      );
+
+      final compact = _normalize(code).replaceAll(' ', '');
+
+      expect(compact, contains("PostgrestTable<InventoryBooksRow,"));
+      expect(compact, contains(">('inventory_books',InventoryBooksRow.new,"));
+      expect(compact, contains(r">('books',InventoryBooksRow$.new,"));
+    });
+
+    test('a check constraint enum does not take a table type name', () {
+      final code = generate(
+        tables: [
+          table('books', ['insert']),
+        ],
+        enums: const [
+          EnumDescription(
+            schema: 'public',
+            name: 'books_insert',
+            values: ['a'],
+            checkedColumn: ('books', 'insert'),
+          ),
+        ],
+      );
+
+      expect(code, contains('extension type const BooksInsert._('));
+      expect(code, contains(r'enum BooksInsert$ '));
+    });
+
+    test('a JSON Schema object does not take a table type name', () {
+      final code = generate(
+        tables: [
+          TableDescription(
+            schema: 'public',
+            name: 'books',
+            columns: [
+              textColumn('id'),
+              const ColumnDescription(
+                name: 'row',
+                postgresFormat: 'jsonb',
+                typeKind: ColumnTypeKind.json,
+                isRequired: false,
+                hasDefault: false,
+                isNullable: true,
+                jsonSchema: JsonSchemaObject([
+                  JsonSchemaProperty(
+                    name: 'title',
+                    type: JsonSchemaScalar(JsonSchemaScalarKind.string),
+                    isRequired: true,
+                  ),
+                ]),
+              ),
+            ],
+          ),
+        ],
+      );
+
+      expect(code, contains('extension type const BooksRow('));
+      expect(code, contains(r'extension type const BooksRow$.fromJson('));
+    });
+
+    test('a quoted table name does not take the lowercase one', () {
+      final code = generate(tables: [table('Books'), table('books')]);
+
+      final compact = _normalize(code).replaceAll(' ', '');
+
+      expect(compact, contains(">('books',BooksRow.new,"));
+      expect(compact, contains(r">('Books',BooksRow$.new,"));
     });
 
     test('a label named unknown keeps its name', () {
