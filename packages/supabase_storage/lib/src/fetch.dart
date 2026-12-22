@@ -329,7 +329,7 @@ class Fetch {
     final headers = {
       ...?options?.headers,
       HttpHeader.contentType: contentType,
-      'Cache-Control': 'max-age=${fileOptions.cacheControl}',
+      'Cache-Control': _cacheControlHeader(fileOptions.cacheControl),
       'x-upsert': fileOptions.upsert.toString(),
       if (fileOptions.metadata != null)
         'x-metadata': base64.encode(
@@ -841,3 +841,8 @@ final class _DownloadProgress with _CallbackFailure {
   void _report(int receivedBytes) =>
       guardCallback(() => _onProgress(receivedBytes, _totalBytes));
 }
+
+final _seconds = RegExp(r'^\d+$');
+
+String _cacheControlHeader(String cacheControl) =>
+    _seconds.hasMatch(cacheControl) ? 'max-age=$cacheControl' : cacheControl;

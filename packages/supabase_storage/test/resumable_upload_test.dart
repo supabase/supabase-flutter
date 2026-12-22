@@ -204,6 +204,33 @@ void main() {
     expect(await storage.resumableUploads(), isEmpty);
   });
 
+  for (final (cacheControl, sent) in [
+    ('60', '60'),
+    ('max-age=60', '60'),
+    ('no-store', 'no-store'),
+  ]) {
+    test('sends a cacheControl of $cacheControl as $sent', () async {
+      await storage
+          .from('docs')
+          .resumableUploadBinary(
+            'notes.txt',
+            data,
+            fileOptions: FileOptions(cacheControl: cacheControl),
+          )
+          .done;
+
+      final create = httpClient
+          .requestsTo('/upload/resumable', method: HttpMethod.post)
+          .single;
+      expect(
+        decodeUploadMetadata(
+          create.headers['upload-metadata']!,
+        )['cacheControl'],
+        sent,
+      );
+    });
+  }
+
   test('streams a file from disk', () async {
     final directory = Directory.systemTemp.createTempSync('resumable_upload');
     addTearDown(() => directory.deleteSync(recursive: true));
