@@ -1361,34 +1361,22 @@ class AuthClient {
     String? captchaToken,
     String? tokenHash,
   }) async {
-    final isRecoveryWithTokenHash =
-        type == OtpType.recovery && tokenHash != null;
-
-    if (!isRecoveryWithTokenHash) {
-      assert(
-        ((email != null && phone == null) ||
-                (email == null && phone != null)) ||
-            (tokenHash != null),
-        '`email` or `phone` needs to be specified.',
-      );
-      assert(
-        token != null || tokenHash != null,
-        '`token` or `tokenHash` needs to be specified.',
-      );
-    } else {
-      assert(
-        email == null && phone == null,
-        'For recovery type with tokenHash, only tokenHash and type should be '
-        'provided.',
-      );
-    }
+    assert(
+      ((email != null && phone == null) || (email == null && phone != null)) ||
+          (tokenHash != null),
+      '`email` or `phone` needs to be specified.',
+    );
+    assert(
+      token != null || tokenHash != null,
+      '`token` or `tokenHash` needs to be specified.',
+    );
 
     final body = {
-      if (!isRecoveryWithTokenHash && email != null) 'email': email,
-      if (!isRecoveryWithTokenHash && phone != null) 'phone': phone,
+      'email': ?email,
+      'phone': ?phone,
       'token': ?token,
       'type': type.snakeCase,
-      'redirect_to': redirectTo,
+      'redirect_to': ?redirectTo,
       'gotrue_meta_security': {'captcha_token': captchaToken},
       'token_hash': ?tokenHash,
     };
@@ -1599,9 +1587,7 @@ class AuthClient {
     final accessToken = await _userAccessToken();
 
     final pkceFlow = attributes.email != null
-        ? await _startPKCEFlow(
-            purpose: AuthRedirectType.emailChange,
-          )
+        ? await _startPKCEFlow(purpose: AuthRedirectType.emailChange)
         : null;
 
     final body = {
@@ -1643,10 +1629,7 @@ class AuthClient {
   /// If [accessToken] is provided and not yet expired, the session is restored
   /// directly from the supplied tokens, skipping the `/token` refresh
   /// round-trip.
-  Future<Session> setSession(
-    String refreshToken, {
-    String? accessToken,
-  }) async {
+  Future<Session> setSession(String refreshToken, {String? accessToken}) async {
     if (refreshToken.isEmpty) {
       throw AuthSessionMissingException(
         message: 'Refresh token cannot be empty',
@@ -2230,10 +2213,7 @@ class AuthClient {
         final response = await _fetch.request(
           authorizeUrl.url.toString(),
           HttpMethod.get,
-          options: AuthRequestOptions(
-            headers: _headers,
-            jwt: accessToken,
-          ),
+          options: AuthRequestOptions(headers: _headers, jwt: accessToken),
         );
         return OAuthResponse(
           provider: provider,
