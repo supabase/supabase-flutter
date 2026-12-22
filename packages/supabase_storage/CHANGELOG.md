@@ -1,3 +1,8 @@
+## 3.0.0-dev.20
+
+ - **FIX**(storage): accept any Cache-Control value in FileOptions.cacheControl ([#2415](https://github.com/supabase/supabase-flutter/issues/2415)). ([a975c044](https://github.com/supabase/supabase-flutter/commit/a975c044c774c3991bfc47949abd2dacddea2064))
+ - **FEAT**(storage): support the abortIncompleteMultipartUpload lifecycle action ([#2402](https://github.com/supabase/supabase-flutter/issues/2402)). ([f773a869](https://github.com/supabase/supabase-flutter/commit/f773a869908fe2af1dc8d495240488cee29ce938))
+
 ## 3.0.0-dev.19
 
 > Note: This release has breaking changes.

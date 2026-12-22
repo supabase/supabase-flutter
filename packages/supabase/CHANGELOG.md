@@ -1,3 +1,12 @@
+## 3.0.0-dev.23
+
+> Note: This release has breaking changes.
+
+ - **DOCS**: drop the typegen null note from the migration guide ([#2391](https://github.com/supabase/supabase-flutter/issues/2391)). ([48a12ae7](https://github.com/supabase/supabase-flutter/commit/48a12ae7942ad3fa8c62f83ceed5f98c8eb7c997))
+ - **DOCS**: state the minimum Dart and Flutter versions for the v3 migration ([#2389](https://github.com/supabase/supabase-flutter/issues/2389)). ([cfca334d](https://github.com/supabase/supabase-flutter/commit/cfca334d938c165b0e8c31eb20c49bd14feee4c7))
+ - **BREAKING** **FIX**(realtime): keep postgres changes values as the server sent them ([#2406](https://github.com/supabase/supabase-flutter/issues/2406)). ([4e5a4f7d](https://github.com/supabase/supabase-flutter/commit/4e5a4f7d4b66d1c3e34488637faa620c9af69824))
+ - **BREAKING** **FIX**(supabase_typegen): read a JSON column as PostgrestJson on the full row ([#2390](https://github.com/supabase/supabase-flutter/issues/2390)). ([568048fe](https://github.com/supabase/supabase-flutter/commit/568048fe278d9295abc81d97b3a79077688e7555))
+
 ## 3.0.0-dev.22
 
 > Note: This release has breaking changes.
