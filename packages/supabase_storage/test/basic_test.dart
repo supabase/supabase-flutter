@@ -381,12 +381,14 @@ void main() {
       customHttpClient.stub({
         'Id': 'e668cf46-2f9b-4a89-8889-9d95f2653c78',
         'Key': 'public/a.txt',
+        'version': 'version-1',
       });
 
       final response = await client.from('public').upload('a.txt', file);
       expect(response.id, 'e668cf46-2f9b-4a89-8889-9d95f2653c78');
       expect(response.path, 'a.txt');
       expect(response.fullPath, 'public/a.txt');
+      expect(response.versionId, 'version-1');
     });
 
     test('should update file', () async {
@@ -396,12 +398,14 @@ void main() {
       customHttpClient.stub({
         'Id': 'e668cf46-2f9b-4a89-8889-9d95f2653c78',
         'Key': 'public/a.txt',
+        'version': 'version-1',
       });
 
       final response = await client.from('public').update('a.txt', file);
       expect(response.id, 'e668cf46-2f9b-4a89-8889-9d95f2653c78');
       expect(response.path, 'a.txt');
       expect(response.fullPath, 'public/a.txt');
+      expect(response.versionId, 'version-1');
     });
 
     test('should move file', () async {
@@ -1408,6 +1412,17 @@ void main() {
         expect(body['destinationKey'], 'a.txt');
       });
 
+      test('uploadToSignedUrl returns the stored version', () async {
+        customHttpClient.stub({'Key': 'public/a.txt', 'version': 'version-1'});
+
+        final response = await client
+            .from('public')
+            .uploadBinaryToSignedUrl('a.txt', 'token', Uint8List.fromList([1]));
+
+        expect(response.fullPath, 'public/a.txt');
+        expect(response.versionId, 'version-1');
+      });
+
       test('copy returns where the copy was stored', () async {
         customHttpClient.stub({
           'Id': 'copy-id',
@@ -1422,7 +1437,7 @@ void main() {
         expect(response.id, 'copy-id');
         expect(response.path, 'folder/b.txt');
         expect(response.fullPath, 'other/folder/b.txt');
-        expect(response.versionId, isNull);
+        expect(response.versionId, 'version-2');
       });
 
       test('copy omits the source version by default', () async {
