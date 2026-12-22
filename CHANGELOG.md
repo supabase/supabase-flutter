@@ -3,6 +3,36 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## 2026-12-22
+
+### Changes
+
+---
+
+Packages with breaking changes:
+
+ - There are no breaking changes in this release.
+
+Packages with other changes:
+
+ - [`gotrue` - `v2.27.4`](#gotrue---v2274)
+ - [`supabase` - `v2.16.7`](#supabase---v2167)
+ - [`supabase_flutter` - `v2.18.6`](#supabase_flutter---v2186)
+
+Packages with dependency updates only:
+
+> Packages listed below depend on other packages in this workspace that have had changes. Their versions have been incremented to bump the minimum dependency versions of the packages they depend upon in this project.
+
+ - `supabase` - `v2.16.7`
+ - `supabase_flutter` - `v2.18.6`
+
+---
+
+#### `gotrue` - `v2.27.4`
+
+ - **FIX**(gotrue): verify ES256, ES384 and ES512 tokens locally in getClaims ([#2395](https://github.com/supabase/supabase-flutter/issues/2395)). ([ed6549c7](https://github.com/supabase/supabase-flutter/commit/ed6549c778825ff8e0e8bc6173ab3923285b3018))
+
+
 ## 2026-12-11
 
 ### Changes

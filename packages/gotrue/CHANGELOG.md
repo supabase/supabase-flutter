@@ -1,3 +1,7 @@
+## 2.27.4
+
+ - **FIX**(gotrue): verify ES256, ES384 and ES512 tokens locally in getClaims ([#2395](https://github.com/supabase/supabase-flutter/issues/2395)). ([ed6549c7](https://github.com/supabase/supabase-flutter/commit/ed6549c778825ff8e0e8bc6173ab3923285b3018))
+
 ## 2.27.3
 
  - **FIX**(gotrue): only apply an updateUser response to the session of the same user ([#1937](https://github.com/supabase/supabase-flutter/issues/1937)). ([f79f1e25](https://github.com/supabase/supabase-flutter/commit/f79f1e25db818aa91ce8f82005275794aba19d5a))
