@@ -13,7 +13,7 @@ resolution: workspace
 dependencies:
   flutter:
     sdk: flutter
-  supabase_flutter: ^2.18.5
+  supabase_flutter: ^2.18.6
 
 dev_dependencies:
   flutter_test:
