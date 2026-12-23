@@ -13,7 +13,7 @@ jobs:
     uses: supabase/sdk/.github/workflows/sync-sdk-compliance.yml@37fb43d87d60b35abad0395f6c16a0119dc2e0ee # capability-matrix/v4.0.0
     with:
       spec-tests-config: packages/spec_test/spec_tests.yaml
-      spec-tests-version: 0.1.1
+      spec-tests-version: 0.2.0
     secrets:
       client-id: ${{ vars.GH_APP_CLIENT_ID }}
       private-key: ${{ secrets.PRIVATE_KEY }}

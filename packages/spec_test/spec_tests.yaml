@@ -6,6 +6,9 @@ generator:
 reader:
   command: [dart, run, "spec_test:read_spec_tests"]
 
+formatter:
+  command: [dart, run, "spec_test:format_spec_tests"]
+
 output:
   auth: ../supabase_auth/test/spec
   # client: ../supabase/test/spec

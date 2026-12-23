@@ -1,8 +1,8 @@
 name: Spec tests setup
 description: >-
-  Installs what the spec test sync needs for the Dart generator and reader of
-  packages/spec_test. The shared workflow of supabase/sdk uses this action
-  before it runs the sync, see sync-compliance.yml.
+  Installs what the spec test sync needs for the Dart generator, reader and
+  formatter of packages/spec_test. The shared workflow of supabase/sdk uses
+  this action before it runs the sync, see sync-compliance.yml.
 
 runs:
   using: composite

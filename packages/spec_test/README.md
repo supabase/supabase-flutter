@@ -23,6 +23,8 @@ The following components are used:
 | [`bin/generate_spec_tests.dart`](bin/generate_spec_tests.dart) | The generator as a Dart program the orchestrator runs                                             |
 | [`lib/src/reader.dart`](lib/src/reader.dart)                   | The reader: convert existing test files into metadata that `@supabase/sdk-spec-test-sync` can use |
 | [`bin/read_spec_tests.dart`](bin/read_spec_tests.dart)         | The reader as the program the orchestrator runs                                                   |
+| [`lib/src/formatter.dart`](lib/src/formatter.dart)             | The formatter: wrap the comments the orchestrator writes longer than the lint allows              |
+| [`bin/format_spec_tests.dart`](bin/format_spec_tests.dart)     | `dart format` and the formatter, as the program the orchestrator runs on the files it wrote       |
 
 ## Setup
 
@@ -38,10 +40,10 @@ From the root of this repository:
 
 ```bash
 # sync: bring the test files in line with the specs
-npx @supabase/sdk-spec-test-sync@0.1.1 sync \
+npx @supabase/sdk-spec-test-sync@0.2.0 sync \
   --specs <sdk_repo_branch_or_commit> --config <path_from_root_to_spec_tests.yaml>
 # check: compare them with the specs, write nothing
-npx @supabase/sdk-spec-test-sync@0.1.1 check \
+npx @supabase/sdk-spec-test-sync@0.2.0 check \
   --specs <sdk_repo_branch_or_commit> --config <path_from_root_to_spec_tests.yaml>
 ```
 
@@ -188,7 +190,7 @@ with the shared workflow of supabase/sdk. Its pull request holds the new capabil
   pin and the version together: specs that are newer than the tool can need a newer tool.
 - The shared workflow has Node and nothing else. Before the sync it uses the action in
   [`.github/actions/spec-tests-setup`](../../.github/actions/spec-tests-setup/action.yml),
-  which installs Flutter and resolves the workspace, for the two Dart programs. It resolves
+  which installs Flutter and resolves the workspace, for the three Dart programs. It resolves
   with `--enforce-lockfile`: the job commits every change in the repository, so `pubspec.lock`
   has to stay as it is.
 - Every run replaces the branch of that pull request. Write the bodies in pull requests of
@@ -198,9 +200,9 @@ with the shared workflow of supabase/sdk. Its pull request holds the new capabil
 
 [`lib/src/generator.dart`](lib/src/generator.dart) decides the file name and the form of a
 stub: a capability becomes a file, and a scenario or a row of a scenario template becomes a
-stub. Nothing formats what it returns, so its text has to pass `dart format -l 80` and
-`dart analyze --fatal-infos` as it is. After a change to it, run both on a file the sync
-created.
+stub. The formatter runs on what it returns, so its text has to pass
+`dart analyze --fatal-infos` after `dart format`. After a change to it, run the analyzer on a
+file the sync created.
 
 [`lib/src/reader.dart`](lib/src/reader.dart) finds the spec tests in a Dart file by their
 `specTest` calls. The sync sees the tests of this repository only through it. A change to the
@@ -230,6 +232,29 @@ Each prints one JSON document. The README of the package in supabase/sdk has the
 both. The sync checks them against each other on every run: each stub the generator wrote has
 to read back through the reader, once, as not implemented.
 [`test/generator_test.dart`](test/generator_test.dart) holds the same check.
+
+### The formatter
+
+When syncing tests, the generated code might not respect the current formatting rules set
+forth in the repo. So after files are written, a formatter task is run on them:
+
+```bash
+dart run spec_test:format_spec_tests <path of a test file>...
+```
+
+It runs `dart format` on the files, then wraps each `//` or `///` comment that starts its line
+and is still longer than 80 columns. `dart format` never wraps a comment.
+
+- **A comment that is a single word stays long.** The lint allows a comment that is only a
+  URL, such as the link above each test, and the tool needs that link whole on its line.
+- **It finds comments with the analyzer.** A string that holds `//`, or a comment after code,
+  stays as it is.
+- **The code of an example stays as it is.** A fenced or an indented code block in a comment
+  is not wrapped.
+- **The sync checks the result, not this program.** `@supabase/sdk-spec-test-sync` reads each
+  file back after the formatter ran. It fails the run, and puts the files back as they were,
+  when the reader finds other tests, or a link, the line that marks a retired test or the
+  insertion marker broke.
 
 ### The version of the analyzer
 
