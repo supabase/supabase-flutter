@@ -235,9 +235,8 @@ to read back through the reader, once, as not implemented.
 
 ### The formatter
 
-The tool writes some lines the same way in every SDK, and a few are longer than the 80
-columns that `lines_longer_than_80_chars` allows, such as the line that marks a retired test.
-So after it writes, it runs the formatter on the files it wrote:
+When syncing tests, the generated code might not respect the current formatting rules set
+forth in the repo. So after files are written, a formatter task is run on them:
 
 ```bash
 dart run spec_test:format_spec_tests <path of a test file>...
