@@ -486,5 +486,32 @@ void main() {
       expect(leave.key, 'bob');
       expect(channel.presenceState(), isEmpty);
     });
+
+    test('emitPresenceDiff untracks a presence of the latest state', () async {
+      final alice = {
+        'alice': [
+          {'status': 'online'},
+        ],
+      };
+      final firstVisit = supabase.channel('room')
+        ..onPresenceSync.listen((_) {});
+      await subscribed(firstVisit);
+      realtime.emitPresenceState('room', alice);
+      await pumpEventQueue();
+      expect(firstVisit.presenceState().single.key, 'alice');
+      await supabase.removeChannel(firstVisit);
+
+      final secondVisit = supabase.channel('room')
+        ..onPresenceSync.listen((_) {});
+      await subscribed(secondVisit);
+      realtime.emitPresenceState('room', alice);
+      await pumpEventQueue();
+      expect(secondVisit.presenceState().single.key, 'alice');
+
+      realtime.emitPresenceDiff('room', leaves: alice);
+      await pumpEventQueue();
+
+      expect(secondVisit.presenceState(), isEmpty);
+    });
   });
 }
