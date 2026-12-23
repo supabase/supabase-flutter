@@ -1865,8 +1865,7 @@ features:
       - UploadResponse.fullPath
       - UploadResponse.toString
   storage.file_buckets.transfer_progress:
-    status: partially_implemented
-    note: "On the web the browser takes the whole upload body before it sends any of it, so upload progress reaches the total right away and only download progress is reported as it happens."
+    status: implemented
     symbols:
       - StorageFileApi.upload
       - StorageFileApi.uploadBinary
