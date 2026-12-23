@@ -548,7 +548,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L792
+  // spec-test-retired: auth.session.sign_out.global_refresh_429 was retired on 2026-12-21 and replaced by auth.session.sign_out.global_refresh_rate_limited. Delete this test.
   specTest(
     'auth.session.sign_out.global_refresh_429',
     mock: true,
@@ -568,7 +568,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L808
+  // spec-test-retired: auth.session.sign_out.others_refresh_429 was retired on 2026-12-21 and replaced by auth.session.sign_out.others_refresh_rate_limited. Delete this test.
   specTest(
     'auth.session.sign_out.others_refresh_429',
     mock: true,
@@ -578,7 +578,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L822
+  // spec-test-retired: auth.session.sign_out.global_refresh_500 was retired on 2026-12-22 and replaced by auth.session.sign_out.global_refresh_500_keeps_session. Delete this test.
   specTest(
     'auth.session.sign_out.global_refresh_500',
     mock: true,
@@ -588,7 +588,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L823
+  // spec-test-retired: auth.session.sign_out.global_refresh_network_failure was retired on 2026-12-22 and replaced by auth.session.sign_out.global_refresh_network_failure_keeps_session. Delete this test.
   specTest(
     'auth.session.sign_out.global_refresh_network_failure',
     mock: true,
@@ -598,7 +598,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L824
+  // spec-test-retired: auth.session.sign_out.others_refresh_500 was retired on 2026-12-22 and replaced by auth.session.sign_out.others_refresh_500_keeps_session. Delete this test.
   specTest(
     'auth.session.sign_out.others_refresh_500',
     mock: true,
@@ -608,7 +608,7 @@ void main() {
     },
   );
 
-  // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L825
+  // spec-test-retired: auth.session.sign_out.others_refresh_network_failure was retired on 2026-12-22 and replaced by auth.session.sign_out.others_refresh_network_failure_keeps_session. Delete this test.
   specTest(
     'auth.session.sign_out.others_refresh_network_failure',
     mock: true,
@@ -666,6 +666,66 @@ void main() {
   // https://github.com/supabase/sdk/blob/7a6f2fabf08cbb4a1e80174521d01985a92d01fd/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L866
   specTest(
     'auth.session.sign_out.others_ends_every_other_session',
+    skip: SpecSkip.notImplemented,
+    () async {
+      specTestNotImplemented();
+    },
+  );
+
+  // https://github.com/supabase/sdk/blob/37fb43d87d60b35abad0395f6c16a0119dc2e0ee/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L850
+  specTest(
+    'auth.session.sign_out.global_refresh_rate_limited',
+    mock: true,
+    skip: SpecSkip.notImplemented,
+    () async {
+      specTestNotImplemented();
+    },
+  );
+
+  // https://github.com/supabase/sdk/blob/37fb43d87d60b35abad0395f6c16a0119dc2e0ee/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L851
+  specTest(
+    'auth.session.sign_out.global_refresh_500_keeps_session',
+    mock: true,
+    skip: SpecSkip.notImplemented,
+    () async {
+      specTestNotImplemented();
+    },
+  );
+
+  // https://github.com/supabase/sdk/blob/37fb43d87d60b35abad0395f6c16a0119dc2e0ee/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L852
+  specTest(
+    'auth.session.sign_out.global_refresh_network_failure_keeps_session',
+    mock: true,
+    skip: SpecSkip.notImplemented,
+    () async {
+      specTestNotImplemented();
+    },
+  );
+
+  // https://github.com/supabase/sdk/blob/37fb43d87d60b35abad0395f6c16a0119dc2e0ee/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L853
+  specTest(
+    'auth.session.sign_out.others_refresh_rate_limited',
+    mock: true,
+    skip: SpecSkip.notImplemented,
+    () async {
+      specTestNotImplemented();
+    },
+  );
+
+  // https://github.com/supabase/sdk/blob/37fb43d87d60b35abad0395f6c16a0119dc2e0ee/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L854
+  specTest(
+    'auth.session.sign_out.others_refresh_500_keeps_session',
+    mock: true,
+    skip: SpecSkip.notImplemented,
+    () async {
+      specTestNotImplemented();
+    },
+  );
+
+  // https://github.com/supabase/sdk/blob/37fb43d87d60b35abad0395f6c16a0119dc2e0ee/packages/capability-matrix/specs/auth/session/sign_out.md?plain=1#L855
+  specTest(
+    'auth.session.sign_out.others_refresh_network_failure_keeps_session',
+    mock: true,
     skip: SpecSkip.notImplemented,
     () async {
       specTestNotImplemented();
