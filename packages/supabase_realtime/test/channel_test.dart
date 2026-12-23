@@ -1714,7 +1714,7 @@ void main() {
       final sendFuture = channel.httpSend(
         event: 'test',
         payload: {'data': 'test'},
-      );
+      )..ignore();
 
       final request = await requestFuture;
       request.response.statusCode = 500;
@@ -1752,7 +1752,7 @@ void main() {
       final sendFuture = channel.httpSend(
         event: 'test',
         payload: {'data': 'test'},
-      );
+      )..ignore();
 
       final request = await requestFuture;
       request.response.statusCode = 503;
@@ -1799,7 +1799,7 @@ void main() {
       final sendFuture = channel.httpSend(
         event: 'test',
         payload: {'data': 'test'},
-      );
+      )..ignore();
 
       final request = await requestFuture;
       request.response.statusCode = 404;
@@ -1827,7 +1827,7 @@ void main() {
       final sendFuture = channel.httpSend(
         event: 'test',
         payload: {'data': 'test'},
-      );
+      )..ignore();
 
       final request = await requestFuture;
       request.response.statusCode = 404;
