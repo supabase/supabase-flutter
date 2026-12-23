@@ -6,7 +6,7 @@ import 'package:supabase_typegen/src/version.dart';
 import 'package:supabase_typegen/supabase_typegen.dart';
 import 'package:test/test.dart';
 
-import 'goldens/hostile_fixture.dart';
+import 'fixtures/hostile_fixture.dart';
 
 final _whitespace = RegExp(r'\s+');
 final _headerVersion = RegExp(r'supabase_typegen \S+ from');
@@ -342,21 +342,21 @@ void main() {
     expect(
       compact,
       contains(
-        'DateTime_dateTimeFromJson(Objectjson)=>'
+        'DateTime_dateTimeFromJson(Object?json)=>'
         'postgresTimestamp.decode(jsonasString);',
       ),
     );
     expect(
       compact,
-      contains("Mood_moodFromJson(Objectjson)=>Mood.fromWire(jsonasString);"),
+      contains("Mood_moodFromJson(Object?json)=>Mood.fromWire(jsonasString);"),
     );
     expect(
       compact,
       contains(
-        "List<int>_intListFromJson(Objectjson)=>(jsonasList<dynamic>).cast();",
+        "List<int>_intListFromJson(Object?json)=>(jsonasList<dynamic>).cast();",
       ),
     );
-    expect(compact.split('_dateTimeFromJson(Objectjson)'), hasLength(2));
+    expect(compact.split('_dateTimeFromJson(Object?json)'), hasLength(2));
   });
 
   test('array and range decoders are named after their type', () {
@@ -367,7 +367,7 @@ void main() {
     expect(
       compact,
       contains(
-        "List<PostgresRange<int>>_postgresRangeOfIntListFromJson(Objectjson)"
+        "List<PostgresRange<int>>_postgresRangeOfIntListFromJson(Object?json)"
         "=>(jsonasList<dynamic>).map((element)=>PostgresRange.parse("
         "elementasString,int.parse)).toList();",
       ),
@@ -375,14 +375,14 @@ void main() {
     expect(
       compact,
       contains(
-        "List<double>_doubleListFromJson(Objectjson)=>(jsonasList<dynamic>)"
+        "List<double>_doubleListFromJson(Object?json)=>(jsonasList<dynamic>)"
         ".map((element)=>_doubleFromJson(element)).toList();",
       ),
     );
-    expect(compact, contains("List<String>_stringListFromJson(Objectjson)"));
+    expect(compact, contains("List<String>_stringListFromJson(Object?json)"));
     expect(
       compact,
-      contains("List<String\$\$>_stringListFromJson\$(Objectjson)"),
+      contains("List<String\$\$>_stringListFromJson\$(Object?json)"),
     );
   });
 
@@ -1733,11 +1733,11 @@ void main() {
       ),
     );
     expect(
-      'List<String\$\$>_stringListFromJson\$(Objectjson)'.allMatches(compact),
+      'List<String\$\$>_stringListFromJson\$(Object?json)'.allMatches(compact),
       hasLength(1),
     );
     expect(
-      'Uint8List_uint8ListFromJson(Objectjson)'.allMatches(compact),
+      'Uint8List_uint8ListFromJson(Object?json)'.allMatches(compact),
       hasLength(1),
     );
   });

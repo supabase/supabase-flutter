@@ -242,6 +242,7 @@ String generateDartCode(
     ..writeln()
     ..writeln('// The typed table access API is still experimental.')
     ..writeln('// ignore_for_file: experimental_member_use')
+    ..writeln('// ignore_for_file: type=lint')
     ..writeln();
   if (usesBinaryColumns) {
     header
@@ -1436,7 +1437,7 @@ class _DecoderRegistry {
       ..sort((a, b) => a.value.compareTo(b.value));
     for (final MapEntry(key: (type, body), value: name) in entries) {
       buffer
-        ..writeln('$type $name(Object json) => $body;')
+        ..writeln('$type $name(Object? json) => $body;')
         ..writeln();
     }
   }
