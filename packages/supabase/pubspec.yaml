@@ -18,6 +18,7 @@ environment:
 resolution: workspace
 
 dependencies:
+  collection: ^1.19.0
   http: ^1.6.0
   meta: ^1.7.0
   postgrest: 3.0.0-dev.23

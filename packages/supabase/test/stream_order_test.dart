@@ -545,6 +545,28 @@ void main() {
     ]);
   });
 
+  test('a change does not reorder rows with the same order value', () async {
+    httpClient.stubTable(
+      'todos',
+      rows: [
+        for (var id = 1; id <= 40; id++) {'id': id, 'priority': 1},
+      ],
+    );
+    final snapshots = await listenToTodosByPriority(ascending: true);
+    final ids = [for (var id = 1; id <= 40; id++) id];
+    expect(snapshots.last.map((row) => row['id']), ids);
+
+    realtime.emitPostgresChange(
+      table: 'todos',
+      event: PostgresChangeEvent.update,
+      newRecord: {'id': 5, 'priority': 1, 'done': true},
+      oldRecord: {'id': 5},
+    );
+
+    await waitFor(() => snapshots.length == 2);
+    expect(snapshots.last.map((row) => row['id']), ids);
+  });
+
   group('typed order', () {
     Future<List<List<_Todo>>> listenToTypedTodos(
       PostgrestColumnOrdering<_Todo> ordering,
