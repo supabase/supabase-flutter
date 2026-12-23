@@ -550,8 +550,6 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
     );
   }
 
-  /// Keeps rows with the same order value in the order they are in, which
-  /// [List.sort] does not guarantee.
   void _sortData() => mergeSort(_streamData, compare: _compareRows);
 
   int _compareRows(Map<String, dynamic> a, Map<String, dynamic> b) {
