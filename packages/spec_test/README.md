@@ -40,10 +40,10 @@ From the root of this repository:
 
 ```bash
 # sync: bring the test files in line with the specs
-npx @supabase/sdk-spec-test-sync@0.1.1 sync \
+npx @supabase/sdk-spec-test-sync@0.2.0 sync \
   --specs <sdk_repo_branch_or_commit> --config <path_from_root_to_spec_tests.yaml>
 # check: compare them with the specs, write nothing
-npx @supabase/sdk-spec-test-sync@0.1.1 check \
+npx @supabase/sdk-spec-test-sync@0.2.0 check \
   --specs <sdk_repo_branch_or_commit> --config <path_from_root_to_spec_tests.yaml>
 ```
 
