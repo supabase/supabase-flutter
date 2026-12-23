@@ -28,6 +28,7 @@ body:
         - supabase_realtime
         - supabase_storage
         - supabase_functions
+        - supabase_opentelemetry
         - yet_another_json_isolate
         - unsure/all/other
     validations:

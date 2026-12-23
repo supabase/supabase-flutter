@@ -35,6 +35,7 @@ jobs:
           "functions_client": "functions",
           "supabase_functions": "functions",
           "auth_ui": "auth-ui",
+          "supabase_opentelemetry": "postgrest",
           "supabase": "supabase",
           "supabase_flutter": "supabase_flutter"
         }

@@ -30,6 +30,8 @@ The repository follows a layered dependency structure:
 - **supabase_storage**: File storage client that retries reads
 - **iceberg**: Apache Iceberg REST Catalog client used by storage analytics buckets
 - **supabase_functions**: Edge functions invocation client
+- **supabase_opentelemetry**: OpenTelemetry client spans and request duration metrics for the
+  typed database requests, as an interceptor
 - **yet_another_json_isolate**: JSON parsing in separate isolate for performance
 
 Key architectural patterns:

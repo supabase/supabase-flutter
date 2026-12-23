@@ -1823,7 +1823,21 @@ features:
       - PostgresTimestamp
 
   database.observability.client_spans:
-    status: not_implemented
+    status: implemented
+    note: "Ships as the separate supabase_opentelemetry package, an interceptor built on the OpenTelemetry API of dartastic_opentelemetry_api, since Dart has no tracing API in its standard library. It records the typed table API and the typed function calls only, through an attempt observer that PostgrestHttpTableExecutor calls for each HTTP attempt."
+    symbols:
+      - SupabaseOpenTelemetry
+      - SupabaseOpenTelemetry.SupabaseOpenTelemetry
+      - SupabaseOpenTelemetry.wrapTableExecutor
+    supporting_symbols:
+      - PostgrestAttempt
+      - PostgrestAttempt.PostgrestAttempt
+      - PostgrestAttempt.method
+      - PostgrestAttempt.url
+      - PostgrestAttempt.resendCount
+      - PostgrestAttemptObserver
+      - PostgrestAttemptSend
+      - PostgrestRequestOptions.attemptObservers
 
   # storage — file buckets
   storage.file_buckets.access_bucket:

@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/http.dart';
 import 'package:postgrest/src/abortable_timeout.dart';
 import 'package:postgrest/src/logger.dart';
+import 'package:postgrest/src/postgrest_attempt.dart' show redactPostgrestUrl;
 import 'package:postgrest/src/postgrest_typed_builder.dart'
     show
         checkPostgrestHeadArguments,
@@ -49,6 +50,7 @@ class _RequestConfig {
     required this.autoRetry,
     this.requestTimeout,
     this.abortSignal,
+    this.attemptObservers = const [],
   });
 
   final Uri url;
@@ -68,6 +70,7 @@ class _RequestConfig {
   final bool autoRetry;
   final Duration? requestTimeout;
   final Future<void>? abortSignal;
+  final List<PostgrestAttemptObserver> attemptObservers;
 
   _RequestConfig copyWith({
     Uri? url,
@@ -84,6 +87,7 @@ class _RequestConfig {
     bool? autoRetry,
     Duration? requestTimeout,
     Future<void>? abortSignal,
+    List<PostgrestAttemptObserver>? attemptObservers,
   }) {
     return _RequestConfig(
       url: url ?? this.url,
@@ -100,9 +104,21 @@ class _RequestConfig {
       autoRetry: autoRetry ?? this.autoRetry,
       requestTimeout: requestTimeout ?? this.requestTimeout,
       abortSignal: abortSignal ?? this.abortSignal,
+      attemptObservers: attemptObservers ?? this.attemptObservers,
     );
   }
 }
+
+/// [builder] with [observers] called for each HTTP attempt it sends, the
+/// first one outermost.
+@internal
+PostgrestBuilder<T> withPostgrestAttemptObservers<T>(
+  PostgrestBuilder<T> builder,
+  List<PostgrestAttemptObserver> observers,
+) => PostgrestBuilder._(
+  config: builder._config.copyWith(attemptObservers: observers),
+  decode: builder._decode,
+);
 
 /// PostgREST only honors `nulls=stripped` on its own array and object media
 /// types, so a plain JSON request is upgraded to the array media type. Any
@@ -616,7 +632,7 @@ class PostgrestBuilder<T> implements Future<T> {
 
     final requestTimeout = _requestTimeout;
 
-    Future<http.Response> send() async {
+    Future<http.Response> send(Map<String, String> extraHeaders) async {
       final idleTimeout = IdleTimeout(requestTimeout);
       final request = idleTimeout.request(
         method.value,
@@ -624,6 +640,9 @@ class PostgrestBuilder<T> implements Future<T> {
         abortSignal: _abortSignal,
       );
       request.headers.addAll(execHeaders);
+      for (final MapEntry(:key, :value) in extraHeaders.entries) {
+        request.headers.putIfAbsent(key, () => value);
+      }
       switch (method) {
         case HttpMethod.post || HttpMethod.put || HttpMethod.patch:
           request.bodyBytes = bodyBytes!;
@@ -669,8 +688,87 @@ class PostgrestBuilder<T> implements Future<T> {
       }
     }
 
-    final response = await _executeWithRetry(send, method, execHeaders);
+    Future<http.Response> sendAttempt(int resendCount) {
+      final observers = _config.attemptObservers;
+      if (observers.isEmpty) return send(const {});
+      final attempt = PostgrestAttempt(
+        method: method,
+        url: redactPostgrestUrl(_url),
+        resendCount: resendCount,
+      );
+      var sendObserved = send;
+      for (final observer in observers.reversed) {
+        final inner = sendObserved;
+        sendObserved = (headers) => _observeAttempt(
+          observer,
+          attempt,
+          (added) => inner({...headers, ...added}),
+        );
+      }
+      return sendObserved(const {});
+    }
+
+    final response = await _executeWithRetry(sendAttempt, method, execHeaders);
     return await _parseResponse(response, method);
+  }
+
+  /// Sends one attempt through [observer] and completes with what the
+  /// attempt produced as soon as it settles, without waiting for the
+  /// observer.
+  ///
+  /// An observer that has not sent the attempt by the time it returns, or
+  /// that throws before sending it, is logged and the attempt is sent
+  /// without it, so a pending observer never holds the request back.
+  static Future<http.Response> _observeAttempt(
+    PostgrestAttemptObserver observer,
+    PostgrestAttempt attempt,
+    Future<http.Response> Function(Map<String, String> headers) send,
+  ) {
+    Future<http.Response>? sent;
+    var reserved = false;
+    bool reserve() {
+      if (reserved) return false;
+      reserved = true;
+      return true;
+    }
+
+    Object? sendError;
+    Future<void> observed;
+    try {
+      observed = observer(attempt, ({headers = const {}}) async {
+        if (!reserve()) throw StateError('An attempt is sent once');
+        final response = sent = send(headers);
+        try {
+          return (await response).statusCode;
+        } catch (error) {
+          sendError = error;
+          rethrow;
+        }
+      });
+    } catch (error, stackTrace) {
+      observed = Future.error(error, stackTrace);
+    }
+    if (reserve()) {
+      sent = send(const {});
+      postgrestLogger.warning(
+        'The attempt observer did not send the attempt before returning',
+      );
+    }
+    unawaited(
+      observed.then(
+        (_) {},
+        onError: (Object error, StackTrace stackTrace) {
+          if (!identical(error, sendError)) {
+            postgrestLogger.warning(
+              'The attempt observer failed',
+              error,
+              stackTrace,
+            );
+          }
+        },
+      ),
+    );
+    return sent!;
   }
 
   static const _retryPolicy = FullJitterRetryPolicy(
@@ -680,14 +778,14 @@ class PostgrestBuilder<T> implements Future<T> {
   );
 
   Future<http.Response> _executeWithRetry(
-    Future<http.Response> Function() send,
+    Future<http.Response> Function(int resendCount) send,
     HttpMethod method,
     Map<String, String> execHeaders,
   ) {
     final isRetryableMethod =
         method == HttpMethod.get || method == HttpMethod.head;
     if (!isRetryableMethod || !_config.autoRetry) {
-      return send();
+      return send(0);
     }
 
     var attempt = 0;
@@ -696,8 +794,7 @@ class PostgrestBuilder<T> implements Future<T> {
         if (attempt > 0) {
           execHeaders[HttpHeader.retryCount] = attempt.toString();
         }
-        attempt++;
-        return send();
+        return send(attempt++);
       },
       options: _retryPolicy,
       retryIf: (error) =>

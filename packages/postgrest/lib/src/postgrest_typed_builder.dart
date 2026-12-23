@@ -8,7 +8,8 @@ import 'package:crypto/crypto.dart' show sha256;
 import 'package:meta/meta.dart';
 import 'package:postgrest/postgrest.dart';
 import 'package:postgrest/src/abortable_timeout.dart';
-import 'package:postgrest/src/postgrest_builder.dart' show withPostgrestHeader;
+import 'package:postgrest/src/postgrest_builder.dart'
+    show withPostgrestAttemptObservers, withPostgrestHeader;
 import 'package:supabase_common/supabase_common.dart'
     show ClientInfoFeature, JsonFields, SortDirection, postgresTimestampLiteral;
 

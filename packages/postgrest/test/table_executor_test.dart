@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:postgrest/postgrest.dart';
+import 'package:supabase_common/supabase_common.dart' show runWithRetryJitter;
 import 'package:supabase_test/supabase_test.dart';
 import 'package:test/test.dart';
 
@@ -82,6 +83,26 @@ class _FailingExecutor implements PostgrestTableExecutor {
   @override
   Future<PostgrestTableResult> execute(PostgrestTableRequest request) async =>
       throw StateError('offline');
+}
+
+class _ObservingExecutor implements PostgrestTableExecutor {
+  const _ObservingExecutor(this.inner, this.options);
+
+  final PostgrestTableExecutor inner;
+  final PostgrestRequestOptions options;
+
+  @override
+  Future<PostgrestTableResult> execute(PostgrestTableRequest request) =>
+      inner.execute(
+        request.copyWith(
+          options: request.options.copyWith(
+            attemptObservers: [
+              ...request.options.attemptObservers,
+              ...options.attemptObservers,
+            ],
+          ),
+        ),
+      );
 }
 
 void main() {
@@ -544,6 +565,360 @@ void main() {
       expect(request.method, 'HEAD');
       expect(request.headers['Prefer'], contains('count=exact'));
       expect(count, 2);
+    });
+  });
+
+  group('attempt observer', () {
+    PostgrestRequestOptions observing(
+      List<PostgrestAttempt> attempts, {
+      List<int>? statusCodes,
+      Map<String, String> headers = const {},
+    }) => PostgrestRequestOptions(
+      attemptObservers: [
+        (attempt, send) async {
+          attempts.add(attempt);
+          final statusCode = await send(headers: headers);
+          statusCodes?.add(statusCode);
+        },
+      ],
+    );
+
+    test('sees the method, the redacted URL and the status code', () async {
+      final attempts = <PostgrestAttempt>[];
+      final statusCodes = <int>[];
+
+      await PostgrestHttpTableExecutor(client).execute(
+        PostgrestTableRequest(
+          table: Books.table,
+          operation: PostgrestTableOperation.select,
+          columns: [Books.id, Books.title],
+          filter: Books.title.eq('secret'),
+          orderings: [Books.id.asc()],
+          limit: 10,
+          offset: 20,
+          options: observing(attempts, statusCodes: statusCodes),
+        ),
+      );
+
+      final attempt = attempts.single;
+      expect(attempt.method, HttpMethod.get);
+      expect(attempt.resendCount, 0);
+      expect(attempt.url.path, '/rest/v1/books');
+      expect(attempt.url.queryParameters, {
+        'select': 'id,title',
+        'title': 'REDACTED',
+        'order': 'id.asc',
+        'limit': '10',
+        'offset': '20',
+      });
+      expect(statusCodes, [200]);
+      expect(
+        httpClient.requests.single.queryParameters['title'],
+        'eq.secret',
+      );
+    });
+
+    test('redacts the arguments of a read-only function call', () async {
+      final attempts = <PostgrestAttempt>[];
+      const scores = PostgrestTable<Book, Never, Never>(
+        'get_scores',
+        Book.new,
+        primaryKey: [],
+      );
+
+      await PostgrestHttpTableExecutor(client).execute(
+        PostgrestTableRequest(
+          table: scores,
+          operation: PostgrestTableOperation.rpc,
+          payload: {'player': 'alice'},
+          readOnly: true,
+          options: observing(attempts),
+        ),
+      );
+
+      final attempt = attempts.single;
+      expect(attempt.method, HttpMethod.get);
+      expect(attempt.url.path, '/rest/v1/rpc/get_scores');
+      expect(attempt.url.queryParameters, {'player': 'REDACTED'});
+    });
+
+    test('adds the headers the observer sends without replacing any', () async {
+      await PostgrestHttpTableExecutor(client).execute(
+        PostgrestTableRequest(
+          table: Books.table,
+          operation: PostgrestTableOperation.select,
+          options: observing(
+            [],
+            headers: {'traceparent': 'trace', 'Accept-Profile': 'other'},
+          ).copyWith(headers: {'Accept-Profile': 'library'}),
+        ),
+      );
+
+      final headers = httpClient.requests.single.headers;
+      expect(headers['traceparent'], 'trace');
+      expect(headers['Accept-Profile'], 'library');
+    });
+
+    test(
+      'is called once for each attempt of a retried request',
+      () => runWithRetryJitter(0, () async {
+        httpClient.stubStatuses([503, 200], body: bookRows);
+        final attempts = <PostgrestAttempt>[];
+        final statusCodes = <int>[];
+
+        await PostgrestHttpTableExecutor(client).execute(
+          PostgrestTableRequest(
+            table: Books.table,
+            operation: PostgrestTableOperation.select,
+            options: observing(attempts, statusCodes: statusCodes),
+          ),
+        );
+
+        expect(attempts.map((attempt) => attempt.resendCount), [0, 1]);
+        expect(statusCodes, [503, 200]);
+      }),
+    );
+
+    test('sees the error of an attempt that fails', () async {
+      httpClient.stubError(Exception('offline'));
+      Object? seen;
+
+      final result = PostgrestHttpTableExecutor(client).execute(
+        PostgrestTableRequest(
+          table: Books.table,
+          operation: PostgrestTableOperation.insert,
+          payload: {'title': 'a'},
+          options: PostgrestRequestOptions(
+            attemptObservers: [
+              (attempt, send) async {
+                try {
+                  await send();
+                } catch (error) {
+                  seen = error;
+                  rethrow;
+                }
+              },
+            ],
+          ),
+        ),
+      );
+
+      await expectLater(result, throwsA(isA<PostgrestTransportException>()));
+      expect(seen, isA<PostgrestTransportException>());
+    });
+
+    test('cannot fail a request by throwing after sending it', () async {
+      final result = await PostgrestHttpTableExecutor(client).execute(
+        PostgrestTableRequest(
+          table: Books.table,
+          operation: PostgrestTableOperation.select,
+          options: PostgrestRequestOptions(
+            attemptObservers: [
+              (attempt, send) async {
+                await send();
+                throw StateError('observer bug');
+              },
+            ],
+          ),
+        ),
+      );
+
+      expect(result.data, bookRows);
+    });
+
+    test('sends the attempt itself when the observer does not', () async {
+      final result = await PostgrestHttpTableExecutor(client).execute(
+        PostgrestTableRequest(
+          table: Books.table,
+          operation: PostgrestTableOperation.select,
+          options: PostgrestRequestOptions(
+            attemptObservers: [
+              (attempt, send) => throw StateError('observer bug'),
+            ],
+          ),
+        ),
+      );
+
+      expect(result.data, bookRows);
+      expect(httpClient.requests, hasLength(1));
+    });
+
+    test('does not send twice when the observer sends after failing', () async {
+      final late = Completer<Object>();
+
+      final result = await PostgrestHttpTableExecutor(client).execute(
+        PostgrestTableRequest(
+          table: Books.table,
+          operation: PostgrestTableOperation.insert,
+          payload: {'title': 'a'},
+          options: PostgrestRequestOptions(
+            attemptObservers: [
+              (attempt, send) {
+                Timer.run(
+                  () => send().then(late.complete, onError: late.complete),
+                );
+                throw StateError('observer bug');
+              },
+            ],
+          ),
+        ),
+      );
+
+      expect(result, isA<PostgrestTableResult>());
+      expect(await late.future, isA<StateError>());
+      expect(httpClient.requests, hasLength(1));
+    });
+
+    test('sends the attempt when the observer waits before sending', () async {
+      final ready = Completer<void>();
+      Object? late;
+
+      final result = await PostgrestHttpTableExecutor(client).execute(
+        PostgrestTableRequest(
+          table: Books.table,
+          operation: PostgrestTableOperation.select,
+          options: PostgrestRequestOptions(
+            attemptObservers: [
+              (attempt, send) async {
+                await ready.future;
+                try {
+                  await send();
+                } catch (error) {
+                  late = error;
+                }
+              },
+            ],
+          ),
+        ),
+      );
+      ready.complete();
+      await pumpEventQueue();
+
+      expect(result.data, bookRows);
+      expect(late, isA<StateError>());
+      expect(httpClient.requests, hasLength(1));
+    });
+
+    test('does not send twice when an inner observer reenters', () async {
+      PostgrestAttemptSend? outerSend;
+      Object? reentry;
+
+      await PostgrestHttpTableExecutor(client).execute(
+        PostgrestTableRequest(
+          table: Books.table,
+          operation: PostgrestTableOperation.insert,
+          payload: {'title': 'a'},
+          options: PostgrestRequestOptions(
+            attemptObservers: [
+              (attempt, send) async {
+                outerSend = send;
+                await send();
+              },
+              (attempt, send) async {
+                final again = outerSend!().then<void>(
+                  (_) {},
+                  onError: (Object error) => reentry = error,
+                );
+                await send();
+                await again;
+              },
+            ],
+          ),
+        ),
+      );
+      await pumpEventQueue();
+
+      expect(reentry, isA<StateError>());
+      expect(httpClient.requests, hasLength(1));
+    });
+
+    test('does not wait for the observer once the attempt settled', () async {
+      final result = await PostgrestHttpTableExecutor(client).execute(
+        PostgrestTableRequest(
+          table: Books.table,
+          operation: PostgrestTableOperation.select,
+          options: PostgrestRequestOptions(
+            attemptObservers: [
+              (attempt, send) async {
+                await send();
+                await Completer<void>().future;
+              },
+            ],
+          ),
+        ),
+      );
+
+      expect(result.data, bookRows);
+    });
+
+    test('passes the attempt through every observer in order', () async {
+      final calls = <String>[];
+      PostgrestAttemptObserver named(String name) => (attempt, send) async {
+        calls.add('$name before');
+        await send(headers: {'x-$name': 'yes'});
+        calls.add('$name after');
+      };
+
+      await PostgrestHttpTableExecutor(client).execute(
+        PostgrestTableRequest(
+          table: Books.table,
+          operation: PostgrestTableOperation.select,
+          options: PostgrestRequestOptions(
+            attemptObservers: [named('outer'), named('inner')],
+          ),
+        ),
+      );
+
+      expect(calls, [
+        'outer before',
+        'inner before',
+        'inner after',
+        'outer after',
+      ]);
+      final headers = httpClient.requests.single.headers;
+      expect(headers['x-outer'], 'yes');
+      expect(headers['x-inner'], 'yes');
+    });
+
+    test('keeps the status code of an inner observer when an outer one '
+        'fails', () async {
+      var statusCode = 0;
+
+      final result = await PostgrestHttpTableExecutor(client).execute(
+        PostgrestTableRequest(
+          table: Books.table,
+          operation: PostgrestTableOperation.select,
+          options: PostgrestRequestOptions(
+            attemptObservers: [
+              (attempt, send) async {
+                await send();
+                throw StateError('observer bug');
+              },
+              (attempt, send) async => statusCode = await send(),
+            ],
+          ),
+        ),
+      );
+
+      expect(result.data, bookRows);
+      expect(statusCode, 200);
+    });
+
+    test('is set by an executor wrapping the HTTP executor', () async {
+      final attempts = <PostgrestAttempt>[];
+
+      await client
+          .table(
+            Books.table,
+            executor: _ObservingExecutor(
+              PostgrestHttpTableExecutor(client),
+              observing(attempts),
+            ),
+          )
+          .select()
+          .where(Books.id.eq(1));
+
+      expect(attempts.single.url.queryParameters['id'], 'REDACTED');
     });
   });
 }
