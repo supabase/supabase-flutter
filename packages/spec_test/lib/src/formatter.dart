@@ -18,7 +18,7 @@ const lineLength = 80;
 /// when it holds more than one word. A comment that is a single word, such
 /// as the link above a spec test, stays as it is: the lint allows a comment
 /// that is only a URL to be long. So a line it changes is one that the lint
-/// fails.
+/// fails. The code of an example, fenced or indented, stays as it is too.
 ///
 /// Throws a [FormatException] when [text] does not parse.
 String wrapLongComments(String text) {
@@ -30,31 +30,48 @@ String wrapLongComments(String text) {
   }
   final wrapped = StringBuffer();
   var copied = 0;
-  for (final comment in _comments(parsed.unit.beginToken)) {
-    final lineStart = parsed.lineInfo.getOffsetOfLine(
-      parsed.lineInfo.getLocation(comment.offset).lineNumber - 1,
-    );
-    final indent = text.substring(lineStart, comment.offset);
-    final lines = indent.trim().isEmpty ? _wrap(indent, comment.lexeme) : null;
-    if (lines == null) continue;
-    wrapped
-      ..write(text.substring(copied, lineStart))
-      ..write(lines.join('\n'));
-    copied = comment.end;
+  for (final comments in _commentsByToken(parsed.unit.beginToken)) {
+    var inFence = false;
+    for (final comment in comments) {
+      if (_fence.hasMatch(comment.lexeme)) inFence = !inFence;
+      if (inFence || _code.hasMatch(comment.lexeme)) continue;
+      final lineStart = parsed.lineInfo.getOffsetOfLine(
+        parsed.lineInfo.getLocation(comment.offset).lineNumber - 1,
+      );
+      final indent = text.substring(lineStart, comment.offset);
+      final lines = indent.trim().isEmpty
+          ? _wrap(indent, comment.lexeme)
+          : null;
+      if (lines == null) continue;
+      wrapped
+        ..write(text.substring(copied, lineStart))
+        ..write(lines.join('\n'));
+      copied = comment.end;
+    }
   }
   return (wrapped..write(text.substring(copied))).toString();
 }
 
-/// The comments of the tokens from [token] on, in the order of the file.
-Iterable<Token> _comments(Token token) sync* {
+/// The line that opens or closes a fenced code block in a comment.
+final _fence = RegExp(r'^///?\s*(```|~~~)');
+
+/// A line of an indented code block in a comment.
+final _code = RegExp(r'^///? {5,}\S');
+
+/// The comments of the tokens from [token] on, in the order of the file:
+/// one list for each token that has comments before it, such as the lines
+/// of one doc comment.
+Iterable<List<Token>> _commentsByToken(Token token) sync* {
   for (Token? next = token; next != null; next = next.next) {
-    for (
-      Token? comment = next.precedingComments;
-      comment != null && comment.offset < next.offset;
-      comment = comment.next
-    ) {
-      yield comment;
-    }
+    final comments = [
+      for (
+        Token? comment = next.precedingComments;
+        comment != null && comment.offset < next.offset;
+        comment = comment.next
+      )
+        comment,
+    ];
+    if (comments.isNotEmpty) yield comments;
     if (next.isEof) return;
   }
 }

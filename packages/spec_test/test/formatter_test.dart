@@ -92,6 +92,35 @@ void main() {
       );
     });
 
+    test('leaves the code of an example as it is', () {
+      final code = "print('${List.filled(20, 'word').join(' ')}');";
+      final text =
+          '/// An example:\n'
+          '///\n'
+          '/// ```dart\n'
+          '/// $code\n'
+          '/// ```\n'
+          '///\n'
+          '///     $code\n'
+          'void main() {}\n';
+
+      expect(wrapLongComments(text), text);
+    });
+
+    test('wraps the prose after an example', () {
+      final example = '/// ```dart\n/// print(1);\n/// ```\n';
+
+      expect(
+        wrapLongComments(
+          '$example/// ${List.filled(20, 'word').join(' ')}\n'
+          'void main() {}\n',
+        ),
+        '$example/// ${List.filled(15, 'word').join(' ')}\n'
+        '/// ${List.filled(5, 'word').join(' ')}\n'
+        'void main() {}\n',
+      );
+    });
+
     test('puts a word longer than a line on a line of its own', () {
       final text = '// See $_link for the scenario.\nvoid main() {}\n';
 

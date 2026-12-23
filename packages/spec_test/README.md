@@ -249,9 +249,12 @@ and is still longer than 80 columns. `dart format` never wraps a comment.
   URL, such as the link above each test, and the tool needs that link whole on its line.
 - **It finds comments with the analyzer.** A string that holds `//`, or a comment after code,
   stays as it is.
-- **The tool checks the result.** It reads each file back and fails the run when the reader
-  finds other tests, or a link, the line that marks a retired test or the insertion marker
-  broke.
+- **The code of an example stays as it is.** A fenced or an indented code block in a comment
+  is not wrapped.
+- **The sync checks the result, not this program.** `@supabase/sdk-spec-test-sync` reads each
+  file back after the formatter ran. It fails the run, and puts the files back as they were,
+  when the reader finds other tests, or a link, the line that marks a retired test or the
+  insertion marker broke.
 
 ### The version of the analyzer
 
