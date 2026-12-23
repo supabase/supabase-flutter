@@ -4,7 +4,7 @@ import 'package:pub_semver/pub_semver.dart';
 import 'package:supabase_typegen/supabase_typegen.dart';
 import 'package:test/test.dart';
 
-import 'goldens/hostile_fixture.dart';
+import 'fixtures/hostile_fixture.dart';
 
 void main() {
   late Directory directory;

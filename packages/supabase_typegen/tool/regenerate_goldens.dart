@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:supabase_typegen/supabase_typegen.dart';
 
-import '../test/goldens/hostile_fixture.dart';
+import '../test/fixtures/hostile_fixture.dart';
 
 /// Regenerates the golden files under `test/goldens` from the fixtures, and
 /// the generated code in `example/README.md` from its metadata.
