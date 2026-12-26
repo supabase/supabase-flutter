@@ -2134,6 +2134,11 @@ Iterable<_TypeShape> _functionShapes(FunctionDescription function) sync* {
 /// generated method bodies refer to.
 const _rpcMembers = {'call', 'rows', 'value'};
 
+/// The `@internal` members of [PostgrestRpc], which a generated method may not
+/// be named like either. A parameter may, since no generated method body
+/// refers to them.
+const _rpcInternalMembers = {'withExecutor'};
+
 /// The top-level codecs the generated conversions call unqualified.
 const _codecs = {'postgresBytea', 'postgresTimestamp', 'postgresVector'};
 
@@ -2178,7 +2183,7 @@ List<_FunctionMethod> _functionMethods(
   List<FunctionDescription> functions, {
   required Set<String> reserved,
 }) {
-  final used = {..._rpcMembers, ...reserved};
+  final used = {..._rpcMembers, ..._rpcInternalMembers, ...reserved};
   final methods = <_FunctionMethod>[];
   for (final function in functions) {
     final callable = [
