@@ -538,17 +538,27 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
     }
   }
 
+  /// Whether [payload] changes [record].
+  ///
+  /// An update that changes the primary key matches the row by its old key, or
+  /// by its new one when the row was fetched after the update.
   bool _isTargetRecord({
     required Map<String, dynamic> record,
     required PostgresChangePayload payload,
-  }) {
-    final targetRecord = payload.eventType == PostgresChangeEvent.delete
-        ? payload.oldRecord
-        : payload.newRecord;
-    return _uniqueColumns.every(
-      (column) => record[column] == targetRecord[column],
-    );
-  }
+  }) => switch (payload.eventType) {
+    PostgresChangeEvent.delete => _hasKeyOf(payload.oldRecord, record),
+    PostgresChangeEvent.update =>
+      _hasKeyOf(payload.newRecord, record) ||
+          (_uniqueColumns.every(payload.oldRecord.containsKey) &&
+              _hasKeyOf(payload.oldRecord, record)),
+    PostgresChangeEvent.insert ||
+    PostgresChangeEvent.all ||
+    PostgresChangeEvent.unknown => _hasKeyOf(payload.newRecord, record),
+  };
+
+  /// Whether [record] has the primary key of [target].
+  bool _hasKeyOf(Map<String, dynamic> target, Map<String, dynamic> record) =>
+      _uniqueColumns.every((column) => record[column] == target[column]);
 
   void _sortData() => mergeSort(_streamData, compare: _compareRows);
 

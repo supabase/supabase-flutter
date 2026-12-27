@@ -85,4 +85,76 @@ void main() {
       {'id': 2, 'task': 'Test it'},
     ]);
   });
+
+  test('an update of the primary key replaces the row', () async {
+    httpClient.stubTable(
+      'todos',
+      rows: [
+        {'id': 1, 'task': 'Ship it'},
+        {'id': 2, 'task': 'Test it'},
+      ],
+    );
+    final snapshots = await listenToTodos();
+
+    realtime.emitPostgresChange(
+      table: 'todos',
+      event: PostgresChangeEvent.update,
+      newRecord: {'id': 3, 'task': 'Ship it'},
+      oldRecord: {'id': 1},
+    );
+
+    await waitFor(() => snapshots.length == 2);
+    expect(snapshots.last, [
+      {'id': 2, 'task': 'Test it'},
+      {'id': 3, 'task': 'Ship it'},
+    ]);
+  });
+
+  test(
+    'an update of the primary key replaces a row fetched after it',
+    () async {
+      httpClient.stubTable(
+        'todos',
+        rows: [
+          {'id': 3, 'task': 'Ship it'},
+        ],
+      );
+      final snapshots = await listenToTodos();
+
+      realtime.emitPostgresChange(
+        table: 'todos',
+        event: PostgresChangeEvent.update,
+        newRecord: {'id': 3, 'task': 'Ship it'},
+        oldRecord: {'id': 1},
+      );
+
+      await waitFor(() => snapshots.length == 2);
+      expect(snapshots.last, [
+        {'id': 3, 'task': 'Ship it'},
+      ]);
+    },
+  );
+
+  test('an update without the old key columns matches the new key', () async {
+    httpClient.stubTable(
+      'todos',
+      rows: [
+        {'id': null, 'task': 'Ship it'},
+        {'id': 2, 'task': 'Test it'},
+      ],
+    );
+    final snapshots = await listenToTodos();
+
+    realtime.emitPostgresChange(
+      table: 'todos',
+      event: PostgresChangeEvent.update,
+      newRecord: {'id': 2, 'task': 'Test it twice'},
+    );
+
+    await waitFor(() => snapshots.length == 2);
+    expect(snapshots.last, [
+      {'id': 2, 'task': 'Test it twice'},
+      {'id': null, 'task': 'Ship it'},
+    ]);
+  });
 }
