@@ -135,6 +135,33 @@ void main() {
     },
   );
 
+  test(
+    'an update of the primary key keeps a row that took the old key',
+    () async {
+      httpClient.stubTable(
+        'todos',
+        rows: [
+          {'id': 1, 'task': 'Took the old key'},
+          {'id': 3, 'task': 'Ship it'},
+        ],
+      );
+      final snapshots = await listenToTodos();
+
+      realtime.emitPostgresChange(
+        table: 'todos',
+        event: PostgresChangeEvent.update,
+        newRecord: {'id': 3, 'task': 'Ship it'},
+        oldRecord: {'id': 1},
+      );
+
+      await waitFor(() => snapshots.length == 2);
+      expect(snapshots.last, [
+        {'id': 1, 'task': 'Took the old key'},
+        {'id': 3, 'task': 'Ship it'},
+      ]);
+    },
+  );
+
   test('an update without the old key columns matches the new key', () async {
     httpClient.stubTable(
       'todos',

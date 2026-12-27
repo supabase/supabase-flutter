@@ -369,11 +369,9 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
         limit != null && limit > 0 && _streamData.length >= limit
         ? _streamData[limit - 1]
         : null;
+    final targetIndex = _targetIndex(_streamData, payload);
     final changesVisibleRow =
-        lastVisibleRow != null &&
-        _streamData
-            .take(limit!)
-            .any((record) => _isTargetRecord(record: record, payload: payload));
+        lastVisibleRow != null && targetIndex >= 0 && targetIndex < limit!;
     if (_hasSnapshot && _applyChange(payload)) {
       _addStream();
       if (changesVisibleRow && _leavesWindow(payload, lastVisibleRow)) {
@@ -410,9 +408,7 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
   bool _applyChange(PostgresChangePayload payload) {
     switch (payload.eventType) {
       case PostgresChangeEvent.insert || PostgresChangeEvent.update:
-        final index = _streamData.indexWhere(
-          (element) => _isTargetRecord(record: element, payload: payload),
-        );
+        final index = _targetIndex(_streamData, payload);
 
         final record = payload.newRecord;
         if (index >= 0) {
@@ -422,9 +418,7 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
         }
         return true;
       case PostgresChangeEvent.delete:
-        final deletedIndex = _streamData.indexWhere(
-          (element) => _isTargetRecord(record: element, payload: payload),
-        );
+        final deletedIndex = _targetIndex(_streamData, payload);
         if (deletedIndex < 0) {
           return false;
         }
@@ -526,9 +520,7 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
         data.length == _limit &&
         pendingChanges.any(
           (change) =>
-              data.any(
-                (record) => _isTargetRecord(record: record, payload: change),
-              ) &&
+              _targetIndex(data, change) >= 0 &&
               _leavesWindow(change, data.last),
         );
     pendingChanges.forEach(_applyChange);
@@ -538,27 +530,34 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
     }
   }
 
-  /// Whether [payload] changes [record].
+  /// The index of the row in [records] that [payload] changes, or -1.
   ///
-  /// An update that changes the primary key matches the row by its old key, or
-  /// by its new one when the row was fetched after the update.
-  bool _isTargetRecord({
-    required Map<String, dynamic> record,
-    required PostgresChangePayload payload,
-  }) => switch (payload.eventType) {
-    PostgresChangeEvent.delete => _hasKeyOf(payload.oldRecord, record),
-    PostgresChangeEvent.update =>
-      _hasKeyOf(payload.newRecord, record) ||
-          (_uniqueColumns.every(payload.oldRecord.containsKey) &&
-              _hasKeyOf(payload.oldRecord, record)),
-    PostgresChangeEvent.insert ||
-    PostgresChangeEvent.all ||
-    PostgresChangeEvent.unknown => _hasKeyOf(payload.newRecord, record),
-  };
+  /// An update that changes the primary key matches the row by its old key,
+  /// unless a row fetched after the update already has the new one.
+  int _targetIndex(
+    List<Map<String, dynamic>> records,
+    PostgresChangePayload payload,
+  ) {
+    if (payload.eventType == PostgresChangeEvent.delete) {
+      return _indexOfKey(records, payload.oldRecord);
+    }
+    final index = _indexOfKey(records, payload.newRecord);
+    final hasOldKey =
+        payload.eventType == PostgresChangeEvent.update &&
+        _uniqueColumns.every(payload.oldRecord.containsKey);
+    return index < 0 && hasOldKey
+        ? _indexOfKey(records, payload.oldRecord)
+        : index;
+  }
 
-  /// Whether [record] has the primary key of [target].
-  bool _hasKeyOf(Map<String, dynamic> target, Map<String, dynamic> record) =>
-      _uniqueColumns.every((column) => record[column] == target[column]);
+  /// The index of the row in [records] with the primary key of [target], or -1.
+  int _indexOfKey(
+    List<Map<String, dynamic>> records,
+    Map<String, dynamic> target,
+  ) => records.indexWhere(
+    (record) =>
+        _uniqueColumns.every((column) => record[column] == target[column]),
+  );
 
   void _sortData() => mergeSort(_streamData, compare: _compareRows);
 
