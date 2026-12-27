@@ -2331,7 +2331,7 @@ void main() {
       }
     });
 
-    test('an argument named like withExecutor keeps its name', () {
+    test('an argument named like withExecutor is suffixed', () {
       final code = _normalize(
         generateDartCode(
           withFunctions([
@@ -2349,8 +2349,8 @@ void main() {
         ),
       );
 
-      expect(code, contains('required int withExecutor,'));
-      expect(code, contains("arguments: {'with_executor': withExecutor},"));
+      expect(code, contains(r'required int withExecutor$,'));
+      expect(code, contains(r"arguments: {'with_executor': withExecutor$},"));
     });
 
     test('the overload with the fewest arguments keeps the plain name', () {
