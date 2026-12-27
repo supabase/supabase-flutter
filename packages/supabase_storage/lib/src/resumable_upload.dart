@@ -905,16 +905,16 @@ class ResumableUpload {
   /// for another offset than the server holds is, once the offset is read
   /// again.
   static bool _isRetryable(Exception error, _Step step) => switch (error) {
-    StorageTransportException() => true,
+    SupabaseTransportException() => true,
     StorageApiException(statusCode: 409) =>
       step == _Step.append && !_isDuplicate(error),
-    StorageApiException() => _isTransient(error),
+    SupabaseApiException() => _isTransient(error),
     _ => false,
   };
 
   /// Whether the upload may still succeed after the server answered with
   /// [exception], so its record is worth keeping.
-  static bool _isTransient(StorageApiException exception) =>
+  static bool _isTransient(SupabaseApiException exception) =>
       switch (exception.statusCode) {
         409 when _isDuplicate(exception) => false,
         408 || 409 || 429 => true,
@@ -923,7 +923,7 @@ class ResumableUpload {
 
   /// Whether [exception] reports an object that already exists, by the code
   /// the server sends or by the `error` older servers send in its place.
-  static bool _isDuplicate(StorageApiException exception) =>
+  static bool _isDuplicate(SupabaseApiException exception) =>
       exception.errorCode == _duplicateCode ||
       exception.errorCode == _legacyDuplicateCode;
 
