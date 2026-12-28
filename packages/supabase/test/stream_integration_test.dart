@@ -520,6 +520,29 @@ void main() {
         },
       );
     });
+
+    test('an update of the primary key replaces the record', () async {
+      await _expectSnapshots(
+        stream: _supabase
+            .from('users')
+            .stream(primaryKey: ['username'])
+            .like('username', 'renamed_%'),
+        expectedSnapshots: [
+          <String>{},
+          {'renamed_before'},
+          {'renamed_after'},
+        ],
+        mutate: () async {
+          await _insertUsers([
+            (username: 'renamed_before', status: 'ONLINE'),
+          ]);
+          await _supabase
+              .from('users')
+              .update({'username': 'renamed_after'})
+              .eq('username', 'renamed_before');
+        },
+      );
+    });
   });
 
   group('stream() deletes', () {
