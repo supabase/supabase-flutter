@@ -1001,12 +1001,12 @@ class RealtimeClient {
   }
 
   /// Awaits [decoded] and every message received before it, then dispatches it
-  /// if [originConnection] is still the current one.
+  /// if [originConnection] is still the current, open connection.
   ///
   /// Never completes with an error, so that a failed decode does not stall the
-  /// messages chained after it. A message received on a connection that a
-  /// reconnect has since replaced is dropped rather than dispatched into the
-  /// new session.
+  /// messages chained after it. A message received on a connection that has
+  /// since closed, or that a reconnect has replaced, is dropped rather than
+  /// dispatched.
   Future<void> _dispatchWhenReady(
     WebSocketChannel? originConnection,
     Future<void>? previousDispatch,
@@ -1024,9 +1024,9 @@ class RealtimeClient {
       return;
     }
 
-    if (!identical(originConnection, _connection)) {
+    if (!_isCurrentOpenConnection(originConnection)) {
       realtimeLogger.finest(
-        'Dropping a decoded message from a superseded connection',
+        'Dropping a decoded message from a closed or superseded connection',
       );
       return;
     }
