@@ -2132,7 +2132,7 @@ Iterable<_TypeShape> _functionShapes(FunctionDescription function) sync* {
 /// The members of [PostgrestRpc] a generated method may not be named like,
 /// since an instance member wins over an extension member, and the names the
 /// generated method bodies refer to.
-const _rpcMembers = {'call', 'rows', 'value'};
+const _reservedRpcMembers = {'call', 'rows', 'value', 'withExecutor'};
 
 /// The top-level codecs the generated conversions call unqualified.
 const _codecs = {'postgresBytea', 'postgresTimestamp', 'postgresVector'};
@@ -2178,7 +2178,7 @@ List<_FunctionMethod> _functionMethods(
   List<FunctionDescription> functions, {
   required Set<String> reserved,
 }) {
-  final used = {..._rpcMembers, ...reserved};
+  final used = {..._reservedRpcMembers, ...reserved};
   final methods = <_FunctionMethod>[];
   for (final function in functions) {
     final callable = [
@@ -2388,7 +2388,12 @@ void _writeFunctionMethod(
   final takesGet = arguments.every(_isQueryParameter);
   final parameterNames = _uniqueMemberNames(
     [for (final argument in arguments) argument.name],
-    reserved: {...typeNames, ..._rpcMembers, ..._codecs, if (takesGet) 'get'},
+    reserved: {
+      ...typeNames,
+      ..._reservedRpcMembers,
+      ..._codecs,
+      if (takesGet) 'get',
+    },
   );
 
   String? rowTypeOf(FunctionArgumentDescription argument) =>

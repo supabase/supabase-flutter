@@ -2306,6 +2306,53 @@ void main() {
       expect(code, contains('get: get, );'));
     });
 
+    test('a function named like a member of PostgrestRpc is suffixed', () {
+      final code = _normalize(
+        generateDartCode(
+          withFunctions([
+            for (final name in ['call', 'rows', 'value', 'with_executor'])
+              FunctionDescription(
+                schema: 'public',
+                name: name,
+                overloads: [
+                  FunctionOverloadDescription(
+                    arguments: [argument('id')],
+                    result: const FunctionNoResult(),
+                  ),
+                ],
+              ),
+          ]),
+        ),
+      );
+
+      for (final member in ['call', 'rows', 'value', 'withExecutor']) {
+        expect(code, contains('PostgrestTypedBuilder<void> $member\$('));
+        expect(code, isNot(contains('PostgrestTypedBuilder<void> $member(')));
+      }
+    });
+
+    test('an argument named like withExecutor is suffixed', () {
+      final code = _normalize(
+        generateDartCode(
+          withFunctions([
+            FunctionDescription(
+              schema: 'public',
+              name: 'run',
+              overloads: [
+                FunctionOverloadDescription(
+                  arguments: [argument('with_executor')],
+                  result: const FunctionNoResult(),
+                ),
+              ],
+            ),
+          ]),
+        ),
+      );
+
+      expect(code, contains(r'required int withExecutor$,'));
+      expect(code, contains(r"arguments: {'with_executor': withExecutor$},"));
+    });
+
     test('the overload with the fewest arguments keeps the plain name', () {
       final code = _normalize(
         generateDartCode(
