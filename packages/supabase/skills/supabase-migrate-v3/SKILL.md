@@ -150,9 +150,12 @@ options and its errors.
    - Otherwise ask the user for the project ref and use
      `--remote=<ref>`.
 
-   Ask which schemas the app queries. Pass `--schema` for each schema other
-   than `public` that the app uses. Write to `lib/supabase_schema.g.dart`
-   unless the project already has a generated-code convention:
+   Ask which schemas the app queries. Without `--schema`, the CLI generates
+   `public` plus the schemas listed in `api.schemas` of
+   `supabase/config.toml`. If that misses a schema the app uses, pass
+   `--schema` once per schema, `public` included, since only the listed
+   schemas are generated. Write to `lib/supabase_schema.g.dart` unless the
+   project already has a generated-code convention:
 
    ```sh
    supabase gen types --lang dart > lib/supabase_schema.g.dart
