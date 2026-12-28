@@ -43,15 +43,15 @@ class Bucket {
 
   factory Bucket.fromJson(Map<String, dynamic> json) {
     return Bucket(
-      id: json.field<String>('id'),
-      name: json.field<String>('name'),
-      owner: json.field<String?>('owner') ?? '',
+      id: json.field('id'),
+      name: json.field('name'),
+      owner: json.field('owner') ?? '',
       createdAt: parseIso8601(json, 'created_at'),
       updatedAt: parseIso8601(json, 'updated_at'),
-      public: json.field<bool>('public'),
-      fileSizeLimit: json.field<int?>('file_size_limit'),
+      public: json.field('public'),
+      fileSizeLimit: json.field('file_size_limit'),
       allowedMimeTypes: json['allowed_mime_types'] is List
-          ? json.listOf<String>('allowed_mime_types')
+          ? json.listOf('allowed_mime_types')
           : null,
       versioningStatus: VersioningStatus._fromJson(json['versioning_status']),
     );
@@ -119,8 +119,8 @@ class NoncurrentVersionExpiration {
 
   factory NoncurrentVersionExpiration.fromJson(Map<String, dynamic> json) {
     return NoncurrentVersionExpiration(
-      noncurrentDays: json.field<int>('noncurrentDays'),
-      newerNoncurrentVersions: json.field<int?>('newerNoncurrentVersions'),
+      noncurrentDays: json.field('noncurrentDays'),
+      newerNoncurrentVersions: json.field('newerNoncurrentVersions'),
     );
   }
 
@@ -148,7 +148,7 @@ class AbortIncompleteMultipartUpload {
 
   factory AbortIncompleteMultipartUpload.fromJson(Map<String, dynamic> json) {
     return AbortIncompleteMultipartUpload(
-      daysAfterInitiation: json.field<int>('daysAfterInitiation'),
+      daysAfterInitiation: json.field('daysAfterInitiation'),
     );
   }
 
@@ -184,8 +184,8 @@ class LifecycleRule {
       'abortIncompleteMultipartUpload',
     );
     return LifecycleRule(
-      id: json.field<String?>('id'),
-      status: LifecycleRuleStatus._fromJson(json.field<String>('status')),
+      id: json.field('id'),
+      status: LifecycleRuleStatus._fromJson(json.field('status')),
       noncurrentVersionExpiration: noncurrentVersionExpiration == null
           ? null
           : NoncurrentVersionExpiration.fromJson(noncurrentVersionExpiration),
@@ -242,8 +242,8 @@ class AnalyticsBucket {
 
   factory AnalyticsBucket.fromJson(Map<String, dynamic> json) {
     return AnalyticsBucket(
-      id: json.field<String>('id'),
-      name: json.field<String>('name'),
+      id: json.field('id'),
+      name: json.field('name'),
       createdAt: parseIso8601(json, 'created_at'),
       updatedAt: parseIso8601(json, 'updated_at'),
     );
@@ -288,20 +288,20 @@ class FileObject {
     }
     final bucketsJson = json['buckets'];
     return FileObject(
-      id: json.field<String?>('id'),
-      name: json.field<String>('name'),
-      bucketId: json.field<String?>('bucket_id'),
-      owner: json.field<String?>('owner'),
+      id: json.field('id'),
+      name: json.field('name'),
+      bucketId: json.field('bucket_id'),
+      owner: json.field('owner'),
       updatedAt: tryParseIso8601(json, 'updated_at'),
       createdAt: tryParseIso8601(json, 'created_at'),
-      metadata: json.field<Map<String, dynamic>?>('metadata'),
+      metadata: json.field('metadata'),
       buckets: bucketsJson is Map<String, dynamic>
           ? Bucket.fromJson(bucketsJson)
           : null,
-      version: json.field<String?>('version'),
+      version: json.field('version'),
       archivedAt: tryParseIso8601(json, 'archived_at'),
-      isDeleteMarker: json.field<bool?>('is_delete_marker'),
-      isVersioned: json.field<bool?>('is_versioned'),
+      isDeleteMarker: json.field('is_delete_marker'),
+      isVersioned: json.field('is_versioned'),
     );
   }
 
@@ -367,21 +367,21 @@ class FileObjectV2 {
 
   factory FileObjectV2.fromJson(Map<String, dynamic> json) {
     return FileObjectV2(
-      id: json.field<String>('id'),
-      version: json.field<String>('version'),
-      name: json.field<String>('name'),
-      bucketId: json.field<String>('bucket_id'),
+      id: json.field('id'),
+      version: json.field('version'),
+      name: json.field('name'),
+      bucketId: json.field('bucket_id'),
       updatedAt: tryParseIso8601(json, 'updated_at'),
       createdAt: parseIso8601(json, 'created_at'),
-      size: json.field<int?>('size'),
-      cacheControl: json.field<String?>('cache_control'),
-      contentType: json.field<String?>('content_type'),
-      etag: json.field<String?>('etag'),
+      size: json.field('size'),
+      cacheControl: json.field('cache_control'),
+      contentType: json.field('content_type'),
+      etag: json.field('etag'),
       lastModified: tryParseIso8601(json, 'last_modified'),
-      metadata: json.field<Map<String, dynamic>?>('metadata'),
+      metadata: json.field('metadata'),
       archivedAt: tryParseIso8601(json, 'archived_at'),
-      isDeleteMarker: json.field<bool?>('is_delete_marker'),
-      isVersioned: json.field<bool?>('is_versioned'),
+      isDeleteMarker: json.field('is_delete_marker'),
+      isVersioned: json.field('is_versioned'),
     );
   }
 
@@ -685,16 +685,16 @@ class ListedFile {
 
   factory ListedFile.fromJson(Map<String, dynamic> json) {
     return ListedFile(
-      name: json.field<String>('name'),
-      key: json.field<String?>('key'),
-      id: json.field<String?>('id'),
+      name: json.field('name'),
+      key: json.field('key'),
+      id: json.field('id'),
       updatedAt: tryParseIso8601(json, 'updated_at'),
       createdAt: tryParseIso8601(json, 'created_at'),
-      metadata: json.field<Map<String, dynamic>?>('metadata'),
-      version: json.field<String?>('version'),
+      metadata: json.field('metadata'),
+      version: json.field('version'),
       archivedAt: tryParseIso8601(json, 'archived_at'),
-      isDeleteMarker: json.field<bool?>('is_delete_marker'),
-      isVersioned: json.field<bool?>('is_versioned'),
+      isDeleteMarker: json.field('is_delete_marker'),
+      isVersioned: json.field('is_versioned'),
     );
   }
 
@@ -757,8 +757,8 @@ class ListedFolder {
 
   factory ListedFolder.fromJson(Map<String, dynamic> json) {
     return ListedFolder(
-      name: json.field<String>('name'),
-      key: json.field<String?>('key'),
+      name: json.field('name'),
+      key: json.field('key'),
     );
   }
 
@@ -783,10 +783,10 @@ class ListFilesResult {
     final folders = json.listOf<Map<String, dynamic>>('folders') ?? const [];
     final objects = json.listOf<Map<String, dynamic>>('objects') ?? const [];
     return ListFilesResult(
-      hasNext: json.field<bool?>('hasNext') ?? false,
+      hasNext: json.field('hasNext') ?? false,
       folders: folders.map(ListedFolder.fromJson).toList(),
       objects: objects.map(ListedFile.fromJson).toList(),
-      nextCursor: json.field<String?>('nextCursor'),
+      nextCursor: json.field('nextCursor'),
     );
   }
 

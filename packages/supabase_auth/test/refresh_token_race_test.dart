@@ -26,7 +26,7 @@ class RefreshTokenTrackingHttpClient extends BaseClient {
   final Duration? responseDelay;
 
   /// Completer to control when the first request completes
-  Completer<void>? holdFirstRequest;
+  final Completer<void>? holdFirstRequest;
 
   /// Manually mark a token as used (to simulate race condition where
   /// another request already consumed the token)

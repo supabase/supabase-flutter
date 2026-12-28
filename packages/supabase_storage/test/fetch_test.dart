@@ -769,9 +769,9 @@ void main() {
 
     test('judges a read whose error body times out by its status', () {
       return runWithRetryJitter(0, () async {
-        final cases = <(int, Map<String, String>, int)>[
-          (503, {}, 3),
-          (400, {}, 1),
+        final cases = [
+          (503, <String, String>{}, 3),
+          (400, <String, String>{}, 1),
           (429, {'retry-after': '21'}, 1),
         ];
         for (final (status, responseHeaders, attempts) in cases) {

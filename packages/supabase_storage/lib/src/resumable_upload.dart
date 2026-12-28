@@ -191,17 +191,17 @@ class ResumableUploadRecord {
 
   factory ResumableUploadRecord._fromJson(Map<String, dynamic> json) {
     return ResumableUploadRecord._(
-      id: json.field<String>('id'),
-      bucketId: json.field<String>('bucketId'),
-      path: json.field<String>('path'),
-      totalBytes: json.field<int>('totalBytes'),
-      createdAt: DateTime.parse(json.field<String>('createdAt')),
-      uploadUrl: Uri.parse(json.field<String>('uploadUrl')),
-      upsert: json.field<bool>('upsert'),
-      contentType: json.field<String>('contentType'),
-      cacheControl: json.field<String>('cacheControl'),
-      metadata: json.field<Map<String, dynamic>?>('metadata'),
-      token: json.field<String?>('token'),
+      id: json.field('id'),
+      bucketId: json.field('bucketId'),
+      path: json.field('path'),
+      totalBytes: json.field('totalBytes'),
+      createdAt: DateTime.parse(json.field('createdAt')),
+      uploadUrl: Uri.parse(json.field('uploadUrl')),
+      upsert: json.field('upsert'),
+      contentType: json.field('contentType'),
+      cacheControl: json.field('cacheControl'),
+      metadata: json.field('metadata'),
+      token: json.field('token'),
     );
   }
 

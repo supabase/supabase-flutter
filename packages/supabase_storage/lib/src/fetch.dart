@@ -503,8 +503,8 @@ class Fetch {
         ? null
         : _DownloadProgress(onProgress, streamedResponse);
     final body = (progress?.response ?? streamedResponse).stream.transform(
-      StreamTransformer<List<int>, Uint8List>.fromHandlers(
-        handleData: (chunk, sink) =>
+      StreamTransformer.fromHandlers(
+        handleData: (List<int> chunk, EventSink<Uint8List> sink) =>
             sink.add(chunk is Uint8List ? chunk : Uint8List.fromList(chunk)),
         handleError: (error, stackTrace, sink) {
           final isPassedThrough =

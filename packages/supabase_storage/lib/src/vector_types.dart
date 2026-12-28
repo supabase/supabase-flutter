@@ -66,8 +66,8 @@ class VectorBucketEncryption {
 
   factory VectorBucketEncryption.fromJson(Map<String, dynamic> json) {
     return VectorBucketEncryption(
-      kmsKeyArn: json.field<String?>('kmsKeyArn'),
-      serverSideEncryptionType: json.field<String?>('sseType'),
+      kmsKeyArn: json.field('kmsKeyArn'),
+      serverSideEncryptionType: json.field('sseType'),
     );
   }
 
@@ -90,7 +90,7 @@ class VectorBucket {
   factory VectorBucket.fromJson(Map<String, dynamic> json) {
     final encryption = json['encryptionConfiguration'];
     return VectorBucket(
-      name: json.field<String>('vectorBucketName'),
+      name: json.field('vectorBucketName'),
       creationTime: _parseUnixSeconds(json['creationTime']),
       encryption: encryption is Map<String, dynamic>
           ? VectorBucketEncryption.fromJson(encryption)
@@ -130,8 +130,8 @@ class VectorIndex {
         ? metadataConfiguration.listOf<String>('nonFilterableMetadataKeys')
         : null;
     return VectorIndex(
-      name: json.field<String>('indexName'),
-      bucketName: json.field<String?>('vectorBucketName'),
+      name: json.field('indexName'),
+      bucketName: json.field('vectorBucketName'),
       dataType: VectorDataType.fromValue(json['dataType']),
       dimension: json.field<num?>('dimension')?.toInt(),
       distanceMetric: DistanceMetric.fromValue(json['distanceMetric']),
@@ -210,9 +210,9 @@ class VectorMatch {
 
   factory VectorMatch.fromJson(Map<String, dynamic> json) {
     return VectorMatch(
-      key: json.field<String>('key'),
+      key: json.field('key'),
       data: _parseFloat32(json['data']),
-      metadata: json.field<Map<String, dynamic>?>('metadata'),
+      metadata: json.field('metadata'),
       distance: json.field<num?>('distance')?.toDouble(),
     );
   }
@@ -244,7 +244,7 @@ class VectorBucketList {
         json.listOf<Map<String, dynamic>>('vectorBuckets') ?? const [];
     return VectorBucketList(
       buckets: buckets.map((value) => VectorBucket.fromJson(value)).toList(),
-      nextToken: json.field<String?>('nextToken'),
+      nextToken: json.field('nextToken'),
     );
   }
 
@@ -267,7 +267,7 @@ class VectorIndexList {
     final indexes = json.listOf<Map<String, dynamic>>('indexes') ?? const [];
     return VectorIndexList(
       indexes: indexes.map((value) => VectorIndex.fromJson(value)).toList(),
-      nextToken: json.field<String?>('nextToken'),
+      nextToken: json.field('nextToken'),
     );
   }
 
@@ -290,7 +290,7 @@ class VectorList {
     final vectors = json.listOf<Map<String, dynamic>>('vectors') ?? const [];
     return VectorList(
       vectors: vectors.map((value) => VectorMatch.fromJson(value)).toList(),
-      nextToken: json.field<String?>('nextToken'),
+      nextToken: json.field('nextToken'),
     );
   }
 
