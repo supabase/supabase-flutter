@@ -225,6 +225,7 @@ class MockRealtimeTransport {
     String topic,
     Map<String, List<Map<String, dynamic>>> presences,
   ) {
+    _presenceRefs.remove(_prefixed(topic));
     emit(
       RealtimeMessage(
         topic: _prefixed(topic),
