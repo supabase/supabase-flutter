@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart' show mergeSort;
 import 'package:meta/meta.dart';
 import 'package:supabase/src/logger.dart';
 import 'package:supabase/supabase.dart';
@@ -549,7 +550,7 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
     );
   }
 
-  void _sortData() => _streamData.sort(_compareRows);
+  void _sortData() => mergeSort(_streamData, compare: _compareRows);
 
   int _compareRows(Map<String, dynamic> a, Map<String, dynamic> b) {
     final orderModifier = _orderBy!.ascending ? 1 : -1;
