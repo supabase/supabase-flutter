@@ -262,8 +262,9 @@ _ResultDecoder<T> _bodyDecoder<T>() =>
 ///
 /// The JSON decoders produce `List<dynamic>` and `Map<String, dynamic>`, so a
 /// request typed as [PostgrestList], [PostgrestMap] or a list of scalars, such
-/// as the `List<int>` of a function that returns `setof int`, needs its
-/// elements re-typed, which a plain cast cannot do.
+/// as the `List<int>` of a function that returns `setof int`, or a nullable
+/// form of one of these, needs its elements re-typed, which a plain cast
+/// cannot do.
 T _bodyAs<T>(Object? body) {
   if (body == null) return body as T;
   final decode = _bodyDecoders[T];
@@ -271,20 +272,20 @@ T _bodyAs<T>(Object? body) {
 }
 
 final Map<Type, Object Function(Object body)> _bodyDecoders = {
-  PostgrestList: (body) => PostgrestList.from(body as Iterable),
-  PostgrestMap: (body) => PostgrestMap.from(body as Map),
-  _Nullable<PostgrestMap>: (body) => PostgrestMap.from(body as Map),
-  ..._scalarDecoders(postgrestJsonToDouble),
-  ..._scalarDecoders(
+  ..._decodersOf(
+    (json) => json is PostgrestMap ? json : PostgrestMap.from(json as Map),
+  ),
+  ..._decodersOf(postgrestJsonToDouble),
+  ..._decodersOf(
     (json) => json is num ? json : postgrestJsonToDouble(json),
   ),
-  ..._scalarDecoders((json) => json as int),
-  ..._scalarDecoders((json) => json as String),
-  ..._scalarDecoders((json) => json as bool),
+  ..._decodersOf((json) => json as int),
+  ..._decodersOf((json) => json as String),
+  ..._decodersOf((json) => json as bool),
 };
 
 /// The decoders of [E], a list of it, and the nullable forms of both.
-Map<Type, Object Function(Object body)> _scalarDecoders<E extends Object>(
+Map<Type, Object Function(Object body)> _decodersOf<E extends Object>(
   E Function(Object json) element,
 ) {
   List<E> list(Object body) => [

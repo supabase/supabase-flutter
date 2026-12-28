@@ -82,4 +82,31 @@ void main() {
     httpClient.stub(['a', null], path: '/rpc/titles');
     expect(await client.rpc<List<String?>?>('titles'), ['a', null]);
   });
+
+  test('rpc typed as a nullable list of rows reads null and rows', () async {
+    httpClient.stub(null, path: '/rpc/books');
+    expect(await client.rpc<PostgrestList?>('books'), isNull);
+
+    httpClient.stub([
+      {'id': 1},
+    ], path: '/rpc/books');
+    expect(await client.rpc<PostgrestList?>('books'), [
+      {'id': 1},
+    ]);
+  });
+
+  test('rpc typed as a list of nullable rows keeps null rows', () async {
+    httpClient.stub([
+      {'id': 1},
+      null,
+    ], path: '/rpc/books');
+    expect(await client.rpc<List<PostgrestMap?>>('books'), [
+      {'id': 1},
+      null,
+    ]);
+    expect(await client.rpc<List<PostgrestMap?>?>('books'), [
+      {'id': 1},
+      null,
+    ]);
+  });
 }
