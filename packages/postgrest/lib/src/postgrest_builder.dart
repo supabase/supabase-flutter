@@ -272,9 +272,9 @@ T _bodyAs<T>(Object? body) {
 }
 
 final Map<Type, Object Function(Object body)> _bodyDecoders = {
-  ..._decodersOf(
-    (json) => json is PostgrestMap ? json : PostgrestMap.from(json as Map),
-  ),
+  ..._decodersOf((json) => json as PostgrestMap),
+  PostgrestMap: (body) => PostgrestMap.from(body as Map),
+  _Nullable<PostgrestMap>: (body) => PostgrestMap.from(body as Map),
   ..._decodersOf(postgrestJsonToDouble),
   ..._decodersOf(
     (json) => json is num ? json : postgrestJsonToDouble(json),
