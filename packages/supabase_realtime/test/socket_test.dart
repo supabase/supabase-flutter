@@ -1071,14 +1071,24 @@ void main() {
           'apikey': 'secret',
           'value': counter,
         });
+        final connection = MockIOWebSocketChannel();
+        final sink = MockWebSocketSink();
+        when(() => connection.ready).thenAnswer((_) => Future.value());
+        when(() => connection.sink).thenReturn(sink);
+        when(
+          () => connection.stream,
+        ).thenAnswer((_) => StreamController<dynamic>().stream);
+        when(() => sink.close()).thenAnswer((_) => Future.value());
         final socket = RealtimeClient(
           socketEndpoint,
+          transport: (url, headers) => connection,
           decode: (_) async => RealtimeMessage(
             topic: 'realtime:room',
             event: 'broadcast',
             payload: payload,
           ),
         );
+        await socket.connect();
 
         socket.onConnectionMessage('frame');
         await pumpEventQueue();
@@ -1091,6 +1101,7 @@ void main() {
         expect(counter.count, 0);
         expect(payload.iterations, 0);
         expect(records.single, _isPayloadFreeRecord('Receive  realtime:room'));
+        await socket.disconnect();
       },
     );
 

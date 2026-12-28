@@ -499,5 +499,34 @@ void main() {
         expect(received, ['2']);
       },
     );
+
+    test(
+      'drops a pending dispatch if its connection closes before a reconnect '
+      'replaces it',
+      () async {
+        final completer = Completer<RealtimeMessage>();
+        final serverFrames = StreamController<dynamic>();
+        when(
+          () => mockedChannel.stream,
+        ).thenAnswer((_) => serverFrames.stream);
+        final client = await createClient(decode: (_) => completer.future);
+
+        final received = <String?>[];
+        client.onMessage.listen((message) => received.add(message.ref));
+
+        serverFrames.add('raw-1');
+        await pumpEventQueue();
+        await serverFrames.close();
+        await pumpEventQueue();
+
+        expect(client.connectionState, SocketState.closed);
+
+        completer.complete(messageWithRef('1'));
+        await pumpEventQueue();
+
+        expect(received, isEmpty);
+        await client.disconnect();
+      },
+    );
   });
 }
