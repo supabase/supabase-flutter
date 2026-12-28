@@ -95,6 +95,23 @@ void main() {
     expect(fakeWebAuth.capturedOptions?['httpsPath'], '/auth/callback');
   });
 
+  test('http redirectTo forwards host and path for desktop webviews', () async {
+    fakeWebAuth = FakeFlutterWebAuth2(
+      'http://localhost:3000/callback?code=my-code-verifier',
+    );
+    FlutterWebAuth2Platform.instance = fakeWebAuth;
+
+    await Supabase.instance.client.auth.signInWithOAuth(
+      OAuthProvider.github,
+      redirectTo: 'http://localhost:3000/callback',
+    );
+
+    expect(fakeWebAuth.capturedCallbackUrlScheme, 'http');
+    expect(fakeWebAuth.capturedOptions?['httpsHost'], 'localhost');
+    expect(fakeWebAuth.capturedOptions?['httpsPath'], '/callback');
+    expect(Supabase.instance.client.auth.currentUser?.email, 'fake1@email.com');
+  });
+
   test(
     'signInWithOAuth without redirectTo throws on native platforms',
     () async {
