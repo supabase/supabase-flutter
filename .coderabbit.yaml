@@ -2,7 +2,15 @@
 reviews:
   commit_status: true
   fail_commit_status: false
+  high_level_summary: false
+  path_filters:
+    - '!**/CHANGELOG.md'
   path_instructions:
+    - path: '**/*.dart'
+      instructions: >-
+        Follow AGENTS.md and CONTRIBUTING.md. Flag code that is not idiomatic
+        for Dart and its standard library. Do not comment on formatting or
+        lints, since CI covers them.
     - path: 'packages/*/lib/**'
       instructions: >-
         The package skills in skills_src/ teach coding agents this API. If the
