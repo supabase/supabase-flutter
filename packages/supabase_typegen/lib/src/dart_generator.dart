@@ -15,6 +15,7 @@ class _Binding {
     this.kind, {
     this.boundKind,
     this.element,
+    this.hasNullableElements = false,
     this.isJsonObject = false,
   });
 
@@ -28,6 +29,9 @@ class _Binding {
 
   /// The binding of the elements of a [ColumnTypeKind.array] column.
   final _Binding? element;
+
+  /// Whether the elements of a [ColumnTypeKind.array] column can be `null`.
+  final bool hasNullableElements;
 
   /// Whether [dartType] is a generated JSON Schema object of a
   /// [ColumnTypeKind.json] column.
@@ -1472,7 +1476,10 @@ class _OmittedSentinel {
 /// `_dateTimeFromJson` for `DateTime`, `_intListFromJson` for `List<int>`
 /// and `_postgresRangeOfIntFromJson` for `PostgresRange<int>`.
 String _decoderName(_Binding binding) {
-  var words = binding.dartType;
+  var words = binding.dartType.replaceAllMapped(
+    RegExp(r'([\w$]+)\?'),
+    (match) => 'Nullable${_capitalized(match[1]!)}',
+  );
   final argument = RegExp(r'<([^<>]+)>');
   while (argument.hasMatch(words)) {
     words = words.replaceAllMapped(
@@ -1508,11 +1515,7 @@ String? _decoderBody(
         'final other => num.parse(other as String) }';
   }
   if (binding.kind == ColumnTypeKind.array) {
-    final conversion = _readConversion(binding.element!, 'element', decoders);
-    final list = '($json as List<dynamic>)';
-    return conversion == null
-        ? '$list.cast()'
-        : '$list.map((element) => $conversion).toList()';
+    return _arrayRead(binding, '($json as List<dynamic>)', decoders);
   }
   return _readConversion(binding, json, decoders);
 }
@@ -1526,6 +1529,7 @@ typedef _TypeShape = ({
   ColumnTypeKind? boundTypeKind,
   EnumDescription? enumType,
   JsonSchemaObject? jsonSchema,
+  bool hasNullableElements,
 });
 
 _TypeShape _columnShape(ColumnDescription column) => (
@@ -1535,6 +1539,7 @@ _TypeShape _columnShape(ColumnDescription column) => (
   boundTypeKind: column.boundTypeKind,
   enumType: column.enumType,
   jsonSchema: column.jsonSchema,
+  hasNullableElements: column.hasNullableElements,
 );
 
 _TypeShape _computedFieldShape(ComputedFieldDescription field) => (
@@ -1544,6 +1549,7 @@ _TypeShape _computedFieldShape(ComputedFieldDescription field) => (
   boundTypeKind: field.boundTypeKind,
   enumType: field.enumType,
   jsonSchema: null,
+  hasNullableElements: true,
 );
 
 _Binding _bindingFor(
@@ -1552,10 +1558,14 @@ _Binding _bindingFor(
 ) {
   if (shape.typeKind == ColumnTypeKind.array) {
     final element = _elementBindingFor(shape, schemaTypeNames);
+    final elementType = shape.hasNullableElements
+        ? '${element.dartType}?'
+        : element.dartType;
     return _Binding(
-      'List<${element.dartType}>',
+      'List<$elementType>',
       ColumnTypeKind.array,
       element: element,
+      hasNullableElements: shape.hasNullableElements,
     );
   }
   return _scalarBindingFor(shape.typeKind, shape, schemaTypeNames);
@@ -1796,15 +1806,11 @@ String _readExpression(
     return '$access as Object?';
   }
   if (binding.kind == ColumnTypeKind.array) {
-    final conversion = _readConversion(
-      binding.element!,
-      'element',
+    return _arrayRead(
+      binding,
+      '($access as List<dynamic>$suffix)$suffix',
       decoders,
     );
-    final list = '($access as List<dynamic>$suffix)$suffix';
-    return conversion == null
-        ? '$list.cast()'
-        : '$list.map((element) => $conversion).toList()';
   }
   final conversion = _readConversion(
     binding,
@@ -1815,6 +1821,17 @@ String _readExpression(
   if (!column.isNullable) return conversion;
   return 'switch ($access) { null => null, final Object value => '
       '$conversion }';
+}
+
+/// The expression converting [list], the decoded JSON list of the array
+/// bound to [binding], into its Dart type.
+String _arrayRead(_Binding binding, String list, _DecoderRegistry decoders) {
+  final conversion = _readConversion(binding.element!, 'element', decoders);
+  if (conversion == null) return '$list.cast()';
+  final element = binding.hasNullableElements
+      ? 'element == null ? null : $conversion'
+      : conversion;
+  return '$list.map((element) => $element).toList()';
 }
 
 /// The expression converting [value], one decoded JSON value bound to
@@ -1990,9 +2007,19 @@ _Rendering? _writeConversion(_Binding binding, String value) {
     ColumnTypeKind.array => switch (_writeConversion(
       binding.element!,
       'element',
-    )?.expression) {
+    )) {
       null => null,
-      final expression => chain('.map((element) => $expression).toList()'),
+      (chained: true, expression: _) when binding.hasNullableElements => chain(
+        '.map((element) => '
+        '${_writeConversion(binding.element!, 'element?')!.expression})'
+        '.toList()',
+      ),
+      (:final expression, chained: _) when binding.hasNullableElements => chain(
+        '.map((element) => element == null ? null : $expression).toList()',
+      ),
+      (:final expression, chained: _) => chain(
+        '.map((element) => $expression).toList()',
+      ),
     },
     ColumnTypeKind.integer ||
     ColumnTypeKind.integerString ||
@@ -2103,24 +2130,29 @@ String _stringLiteral(String value) {
   return "'$escaped'";
 }
 
-_TypeShape _valueShape(String name, ValueTypeDescription type) => (
+_TypeShape _valueShape(
+  String name,
+  ValueTypeDescription type, {
+  required bool isResult,
+}) => (
   name: name,
   typeKind: type.typeKind,
   elementTypeKind: type.elementTypeKind,
   boundTypeKind: type.boundTypeKind,
   enumType: type.enumType,
   jsonSchema: null,
+  hasNullableElements: isResult,
 );
 
 /// The shapes of every argument and result type of [function].
 Iterable<_TypeShape> _functionShapes(FunctionDescription function) sync* {
   for (final overload in function.overloads) {
     for (final argument in overload.arguments) {
-      yield _valueShape(argument.name, argument.type);
+      yield _valueShape(argument.name, argument.type, isResult: false);
     }
     switch (overload.result) {
       case FunctionValueResult(:final type):
-        yield _valueShape(function.name, type);
+        yield _valueShape(function.name, type, isResult: true);
       case FunctionColumnsResult(:final columns):
         yield* columns.map(_columnShape);
       case FunctionNoResult() || FunctionTableRowsResult():
@@ -2410,7 +2442,7 @@ void _writeFunctionMethod(
   for (final argument in arguments) {
     final rowType = rowTypeOf(argument);
     final binding = _bindingFor(
-      _valueShape(argument.name, argument.type),
+      _valueShape(argument.name, argument.type, isResult: false),
       schemaTypeNames,
     );
     final dartType =
@@ -2611,7 +2643,7 @@ _FunctionCall _functionCall(
       );
     case FunctionValueResult(:final type, :final isSetReturning):
       final binding = _bindingFor(
-        _valueShape(method.function.name, type),
+        _valueShape(method.function.name, type, isResult: true),
         schemaTypeNames,
       );
       if (binding.kind == ColumnTypeKind.json) return json(isSetReturning);

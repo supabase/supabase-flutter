@@ -277,8 +277,11 @@ extension type const PostgrestTableRow(Map<String, dynamic> _json)
   List<double> get samples => (_json['samples'] as List<dynamic>)
       .map((element) => _doubleFromJson(element))
       .toList();
-  List<PostgresDate>? get days => (_json['days'] as List<dynamic>?)
-      ?.map((element) => PostgresDate.parse(element as String))
+  List<PostgresDate?>? get days => (_json['days'] as List<dynamic>?)
+      ?.map(
+        (element) =>
+            element == null ? null : PostgresDate.parse(element as String),
+      )
       .toList();
   Uint8List get postgresBytea$ =>
       postgresBytea.decode(_json['postgres_bytea'] as String);
@@ -337,7 +340,7 @@ extension type const PostgrestTableInsert._(Map<String, dynamic> _json)
     required String quoteNameTail,
     String$$? mood,
     required List<double> samples,
-    List<PostgresDate>? days,
+    List<PostgresDate?>? days,
     required Uint8List postgresBytea$,
     DateTime? postgresTimestamp$,
     String? read,
@@ -360,7 +363,7 @@ extension type const PostgrestTableInsert._(Map<String, dynamic> _json)
     String quoteNameTail,
     String$$? mood,
     List<double> samples,
-    List<PostgresDate>? days,
+    List<PostgresDate?>? days,
     Uint8List postgresBytea$,
     DateTime? postgresTimestamp$,
     String? read,
@@ -404,8 +407,8 @@ extension type const PostgrestTableInsert._(Map<String, dynamic> _json)
         if (samples is! _Omitted) 'samples': samples,
         if (days is! _Omitted)
           'days': (days as List<Object?>?)
-              ?.cast<PostgresDate>()
-              .map((element) => element.literal)
+              ?.cast<PostgresDate?>()
+              .map((element) => element?.literal)
               .toList(),
         if (postgresBytea$ is! _Omitted)
           'postgres_bytea': postgresBytea.encode((postgresBytea$ as Uint8List)),
@@ -492,8 +495,8 @@ extension type const _PostgrestTableInsert._(Map<String, dynamic> _json)
          'samples': samples,
          if (days is! _Omitted)
            'days': (days as List<Object?>?)
-               ?.cast<PostgresDate>()
-               .map((element) => element.literal)
+               ?.cast<PostgresDate?>()
+               .map((element) => element?.literal)
                .toList(),
          'postgres_bytea': postgresBytea.encode(postgresBytea$),
          if (postgresTimestamp$ is! _Omitted)
@@ -552,7 +555,7 @@ extension type const PostgrestTableUpdate._(Map<String, dynamic> _json)
     String quoteNameTail,
     String$$? mood,
     List<double> samples,
-    List<PostgresDate>? days,
+    List<PostgresDate?>? days,
     Uint8List postgresBytea$,
     DateTime? postgresTimestamp$,
     String? read,
@@ -575,7 +578,7 @@ extension type const PostgrestTableUpdate._(Map<String, dynamic> _json)
     String quoteNameTail,
     String$$? mood,
     List<double> samples,
-    List<PostgresDate>? days,
+    List<PostgresDate?>? days,
     Uint8List postgresBytea$,
     DateTime? postgresTimestamp$,
     String? read,
@@ -619,8 +622,8 @@ extension type const PostgrestTableUpdate._(Map<String, dynamic> _json)
         if (samples is! _Omitted) 'samples': samples,
         if (days is! _Omitted)
           'days': (days as List<Object?>?)
-              ?.cast<PostgresDate>()
-              .map((element) => element.literal)
+              ?.cast<PostgresDate?>()
+              .map((element) => element?.literal)
               .toList(),
         if (postgresBytea$ is! _Omitted)
           'postgres_bytea': postgresBytea.encode((postgresBytea$ as Uint8List)),
@@ -708,8 +711,8 @@ extension type const _PostgrestTableUpdate._(Map<String, dynamic> _json)
          if (samples is! _Omitted) 'samples': samples,
          if (days is! _Omitted)
            'days': (days as List<Object?>?)
-               ?.cast<PostgresDate>()
-               .map((element) => element.literal)
+               ?.cast<PostgresDate?>()
+               .map((element) => element?.literal)
                .toList(),
          if (postgresBytea$ is! _Omitted)
            'postgres_bytea': postgresBytea.encode(
@@ -803,9 +806,9 @@ class PostgrestTable$ {
     fromJson: _doubleListFromJson,
   );
   static const days =
-      PostgrestNullableColumn<PostgrestTableRow, List<PostgresDate>>(
+      PostgrestNullableColumn<PostgrestTableRow, List<PostgresDate?>>(
         'days',
-        fromJson: _postgresDateListFromJson,
+        fromJson: _nullablePostgresDateListFromJson,
       );
   static const postgresBytea$ = PostgrestColumn<PostgrestTableRow, Uint8List>(
     'postgres_bytea',
@@ -886,9 +889,9 @@ class PostgrestTable$ {
   /// The `moods_by_weight` computed field, selected by name; `select()` leaves
   /// it out.
   static const moodsByWeight =
-      PostgrestComputedField<PostgrestTableRow, List<String$$>>(
+      PostgrestComputedField<PostgrestTableRow, List<String$$?>>(
         'moods_by_weight',
-        fromJson: _stringListFromJson$,
+        fromJson: _nullableStringListFromJson,
       );
 
   /// The `thumbnail` computed field, selected by name; `select()` leaves it
@@ -3771,8 +3774,8 @@ class Class {
 
 /// A row returned by the `map` function.
 extension type const MapRow$(Map<String, dynamic> _json) implements Object {
-  List<double>? get list => (_json['list'] as List<dynamic>?)
-      ?.map((element) => _doubleFromJson(element))
+  List<double?>? get list => (_json['list'] as List<dynamic>?)
+      ?.map((element) => element == null ? null : _doubleFromJson(element))
       .toList();
 
   /// The row as decoded from the response.
@@ -3784,9 +3787,9 @@ extension type const MapRow$(Map<String, dynamic> _json) implements Object {
 class Map$$ {
   const Map$$._();
 
-  static const list = PostgrestNullableColumn<MapRow$, List<double>>(
+  static const list = PostgrestNullableColumn<MapRow$, List<double?>>(
     'list',
-    fromJson: _doubleListFromJson,
+    fromJson: _nullableDoubleListFromJson,
   );
 }
 
@@ -3946,7 +3949,7 @@ extension PostgrestTablePartialRow on PostgrestPartialRow<PostgrestTableRow> {
   String get quoteNameTail => read(PostgrestTable$.quoteNameTail);
   String$$? get mood => read(PostgrestTable$.mood);
   List<double> get samples => read(PostgrestTable$.samples);
-  List<PostgresDate>? get days => read(PostgrestTable$.days);
+  List<PostgresDate?>? get days => read(PostgrestTable$.days);
   Uint8List get postgresBytea$ => read(PostgrestTable$.postgresBytea$);
   DateTime? get postgresTimestamp$ => read(PostgrestTable$.postgresTimestamp$);
   String? get read$ => read(PostgrestTable$.read);
@@ -3964,7 +3967,7 @@ extension PostgrestTablePartialRow on PostgrestPartialRow<PostgrestTableRow> {
   String? get class$ => read(PostgrestTable$.class$);
   bool? get table => read(PostgrestTable$.table$);
   int? get quoteNameTail$ => read(PostgrestTable$.quoteNameTail$);
-  List<String$$>? get moodsByWeight => read(PostgrestTable$.moodsByWeight);
+  List<String$$?>? get moodsByWeight => read(PostgrestTable$.moodsByWeight);
   Uint8List? get thumbnail => read(PostgrestTable$.thumbnail);
 
   /// The `map` row referenced by `mood`.
@@ -4254,6 +4257,27 @@ List<int> _intListFromJson(Object? json) => (json as List<dynamic>)
     .map((element) => int.parse(element as String))
     .toList();
 
+List<double?> _nullableDoubleListFromJson(Object? json) =>
+    (json as List<dynamic>)
+        .map((element) => element == null ? null : _doubleFromJson(element))
+        .toList();
+
+List<PostgresDate?> _nullablePostgresDateListFromJson(Object? json) =>
+    (json as List<dynamic>)
+        .map(
+          (element) =>
+              element == null ? null : PostgresDate.parse(element as String),
+        )
+        .toList();
+
+List<String$$?> _nullableStringListFromJson(Object? json) =>
+    (json as List<dynamic>)
+        .map(
+          (element) =>
+              element == null ? null : String$$.fromWire(element as String),
+        )
+        .toList();
+
 num _numFromJson(Object? json) => switch (json) {
   final num number => number,
   final other => num.parse(other as String),
@@ -4267,11 +4291,6 @@ PostgresCircle _postgresCircleFromJson(Object? json) =>
 
 PostgresDate _postgresDateFromJson(Object? json) =>
     PostgresDate.parse(json as String);
-
-List<PostgresDate> _postgresDateListFromJson(Object? json) =>
-    (json as List<dynamic>)
-        .map((element) => PostgresDate.parse(element as String))
-        .toList();
 
 PostgresInterval _postgresIntervalFromJson(Object? json) =>
     PostgresInterval.parse(json as String);

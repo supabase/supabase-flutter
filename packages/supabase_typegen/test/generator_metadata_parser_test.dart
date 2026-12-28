@@ -1480,6 +1480,51 @@ void main() {
     });
   });
 
+  test('gives the array columns of views nullable elements', () {
+    Map<String, dynamic> tags(int tableId, String table) => {
+      ..._column(tableId: tableId, table: table, name: 'tags'),
+      'data_type': 'ARRAY',
+      'format': '_text',
+    };
+    final parsed = parseGeneratorMetadata({
+      'tables': [
+        {'id': 1, 'schema': 'public', 'name': 'books', 'comment': null},
+      ],
+      'views': [
+        {
+          'id': 2,
+          'schema': 'public',
+          'name': 'author_tags',
+          'is_updatable': false,
+          'comment': null,
+        },
+      ],
+      'materializedViews': [
+        {'id': 3, 'schema': 'public', 'name': 'tag_cache', 'comment': null},
+      ],
+      'columns': [
+        tags(1, 'books'),
+        tags(2, 'author_tags'),
+        tags(3, 'tag_cache'),
+        _column(tableId: 2, table: 'author_tags', name: 'author'),
+      ],
+    });
+
+    expect(
+      {
+        for (final table in parsed.tables)
+          for (final column in table.columns)
+            '${table.name}.${column.name}': column.hasNullableElements,
+      },
+      {
+        'books.tags': false,
+        'author_tags.tags': true,
+        'author_tags.author': false,
+        'tag_cache.tags': true,
+      },
+    );
+  });
+
   group('view writability flags', () {
     DatabaseDescription parseView(Map<String, dynamic> view) =>
         parseGeneratorMetadata({

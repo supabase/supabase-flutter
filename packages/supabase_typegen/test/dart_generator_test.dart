@@ -1404,15 +1404,16 @@ void main() {
     expect(
       compact,
       contains(
-        "List<PostgresDate>?getdays=>(_json['days']asList<dynamic>?)"
-        "?.map((element)=>PostgresDate.parse(elementasString)).toList();",
+        "List<PostgresDate?>?getdays=>(_json['days']asList<dynamic>?)"
+        '?.map((element)=>element==null?null:'
+        'PostgresDate.parse(elementasString),).toList();',
       ),
     );
     expect(
       compact,
       contains(
-        "'days':(daysasList<Object?>?)?.cast<PostgresDate>()"
-        ".map((element)=>element.literal).toList(),",
+        "'days':(daysasList<Object?>?)?.cast<PostgresDate?>()"
+        '.map((element)=>element?.literal).toList(),',
       ),
     );
     expect(
@@ -1469,8 +1470,8 @@ void main() {
     expect(
       compact,
       contains(
-        "PostgrestNullableColumn<PostgrestTableRow,List<PostgresDate>>"
-        "('days',fromJson:_postgresDateListFromJson",
+        "PostgrestNullableColumn<PostgrestTableRow,List<PostgresDate?>>"
+        "('days',fromJson:_nullablePostgresDateListFromJson",
       ),
     );
     expect(
@@ -1722,7 +1723,8 @@ void main() {
       compact,
       contains(
         "staticconstmoodsByWeight=PostgrestComputedField<PostgrestTableRow,"
-        "List<String\$\$>>('moods_by_weight',fromJson:_stringListFromJson\$,);",
+        "List<String\$\$?>>('moods_by_weight',"
+        'fromJson:_nullableStringListFromJson,);',
       ),
     );
     expect(
@@ -1733,7 +1735,9 @@ void main() {
       ),
     );
     expect(
-      'List<String\$\$>_stringListFromJson\$(Object?json)'.allMatches(compact),
+      'List<String\$\$?>_nullableStringListFromJson(Object?json)'.allMatches(
+        compact,
+      ),
       hasLength(1),
     );
     expect(

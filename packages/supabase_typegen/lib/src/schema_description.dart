@@ -247,6 +247,7 @@ class ColumnDescription {
     required this.hasDefault,
     required this.isNullable,
     this.isReadOnly = false,
+    this.hasNullableElements = false,
     this.elementTypeKind,
     this.boundTypeKind,
     this.enumValues,
@@ -308,6 +309,11 @@ class ColumnDescription {
 
   /// Whether the column can be `null` in query results.
   final bool isNullable;
+
+  /// Whether the elements of an array column can be `null`, as they can in
+  /// a column of a view or a function result, such as an `array_agg` of a
+  /// nullable column.
+  final bool hasNullableElements;
 
   /// Whether the column can never be written, because it is a
   /// `GENERATED ALWAYS` identity, a generated column, or a column the

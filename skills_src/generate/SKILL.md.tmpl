@@ -171,9 +171,10 @@ constants but no insert or update type, so writes to them do not compile.
   of the file with `show` has to list them.
 - **A column has an unexpected type.** `numeric` maps to `num`, `date` to
   `PostgresDate`, `interval` to `PostgresInterval`, and array elements are
-  assumed non-null. A `text` column limited by `CHECK (status IN (…))` is an
-  enum named after the table and column, `ProfilesStatus`. The full list is in
-  the [`supabase_typegen` README](https://pub.dev/packages/supabase_typegen).
+  non-null for table columns and nullable for views and function results. A
+  `text` column limited by `CHECK (status IN (…))` is an enum named after the
+  table and column, `ProfilesStatus`. The full list is in the
+  [`supabase_typegen` README](https://pub.dev/packages/supabase_typegen).
 
 ## Errors
 
