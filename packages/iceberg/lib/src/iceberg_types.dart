@@ -7,8 +7,8 @@ class TableIdentifier {
 
   factory TableIdentifier.fromJson(Map<String, dynamic> json) {
     return TableIdentifier(
-      namespace: json.requiredListOf<String>('namespace'),
-      name: json.field<String>('name'),
+      namespace: json.requiredListOf('namespace'),
+      name: json.field('name'),
     );
   }
 
@@ -137,11 +137,11 @@ class TableField {
 
   factory TableField.fromJson(Map<String, dynamic> json) {
     return TableField(
-      id: json.field<int>('id'),
-      name: json.field<String>('name'),
-      type: IcebergType.fromJson(json.field<Object>('type')),
-      required: json.field<bool>('required'),
-      documentation: json.field<String?>('doc'),
+      id: json.field('id'),
+      name: json.field('name'),
+      type: IcebergType.fromJson(json.field('type')),
+      required: json.field('required'),
+      documentation: json.field('doc'),
       initialDefault: json['initial-default'],
       writeDefault: json['write-default'],
     );
@@ -196,9 +196,9 @@ class ListType extends IcebergType {
 
   factory ListType.fromJson(Map<String, dynamic> json) {
     return ListType(
-      elementId: json.field<int>('element-id'),
-      element: IcebergType.fromJson(json.field<Object>('element')),
-      elementRequired: json.field<bool>('element-required'),
+      elementId: json.field('element-id'),
+      element: IcebergType.fromJson(json.field('element')),
+      elementRequired: json.field('element-required'),
     );
   }
   final int elementId;
@@ -226,11 +226,11 @@ class MapType extends IcebergType {
 
   factory MapType.fromJson(Map<String, dynamic> json) {
     return MapType(
-      keyId: json.field<int>('key-id'),
-      key: IcebergType.fromJson(json.field<Object>('key')),
-      valueId: json.field<int>('value-id'),
-      value: IcebergType.fromJson(json.field<Object>('value')),
-      valueRequired: json.field<bool>('value-required'),
+      keyId: json.field('key-id'),
+      key: IcebergType.fromJson(json.field('key')),
+      valueId: json.field('value-id'),
+      value: IcebergType.fromJson(json.field('value')),
+      valueRequired: json.field('value-required'),
     );
   }
   final int keyId;
@@ -264,8 +264,8 @@ class TableSchema {
           .requiredListOf<Map<String, dynamic>>('fields')
           .map(TableField.fromJson)
           .toList(),
-      schemaId: json.field<int?>('schema-id'),
-      identifierFieldIds: json.listOf<int>('identifier-field-ids'),
+      schemaId: json.field('schema-id'),
+      identifierFieldIds: json.listOf('identifier-field-ids'),
     );
   }
   final List<TableField> fields;
@@ -291,10 +291,10 @@ class PartitionField {
 
   factory PartitionField.fromJson(Map<String, dynamic> json) {
     return PartitionField(
-      sourceId: json.field<int>('source-id'),
-      fieldId: json.field<int?>('field-id'),
-      name: json.field<String>('name'),
-      transform: json.field<String>('transform'),
+      sourceId: json.field('source-id'),
+      fieldId: json.field('field-id'),
+      name: json.field('name'),
+      transform: json.field('transform'),
     );
   }
   final int sourceId;
@@ -316,7 +316,7 @@ class PartitionSpecification {
 
   factory PartitionSpecification.fromJson(Map<String, dynamic> json) {
     return PartitionSpecification(
-      specificationId: json.field<int?>('spec-id'),
+      specificationId: json.field('spec-id'),
       fields: json
           .requiredListOf<Map<String, dynamic>>('fields')
           .map(PartitionField.fromJson)
@@ -343,10 +343,10 @@ class SortField {
 
   factory SortField.fromJson(Map<String, dynamic> json) {
     return SortField(
-      sourceId: json.field<int>('source-id'),
-      transform: json.field<String>('transform'),
+      sourceId: json.field('source-id'),
+      transform: json.field('transform'),
       direction: SortDirection.fromValue(json['direction']),
-      nullOrder: NullOrder.fromValue(json.field<String>('null-order')),
+      nullOrder: NullOrder.fromValue(json.field('null-order')),
     );
   }
   final int sourceId;
@@ -388,7 +388,7 @@ class SortOrder {
 
   factory SortOrder.fromJson(Map<String, dynamic> json) {
     return SortOrder(
-      orderId: json.field<int>('order-id'),
+      orderId: json.field('order-id'),
       fields: json
           .requiredListOf<Map<String, dynamic>>('fields')
           .map(SortField.fromJson)
@@ -416,14 +416,14 @@ class SnapshotReference {
 
   factory SnapshotReference.fromJson(Map<String, dynamic> json) {
     return SnapshotReference(
-      type: SnapshotReferenceType.fromValue(json.field<String>('type')),
-      snapshotId: json.field<int>('snapshot-id'),
+      type: SnapshotReferenceType.fromValue(json.field('type')),
+      snapshotId: json.field('snapshot-id'),
       maxReferenceAge: tryParseMillisecondsDuration(json, 'max-ref-age-ms'),
       maxSnapshotAge: tryParseMillisecondsDuration(
         json,
         'max-snapshot-age-ms',
       ),
-      minSnapshotsToKeep: json.field<int?>('min-snapshots-to-keep'),
+      minSnapshotsToKeep: json.field('min-snapshots-to-keep'),
     );
   }
   final SnapshotReferenceType type;
@@ -464,13 +464,13 @@ class Snapshot {
 
   factory Snapshot.fromJson(Map<String, dynamic> json) {
     return Snapshot(
-      snapshotId: json.field<int>('snapshot-id'),
-      parentSnapshotId: json.field<int?>('parent-snapshot-id'),
-      sequenceNumber: json.field<int?>('sequence-number'),
+      snapshotId: json.field('snapshot-id'),
+      parentSnapshotId: json.field('parent-snapshot-id'),
+      sequenceNumber: json.field('sequence-number'),
       timestamp: parseUnixMilliseconds(json, 'timestamp-ms'),
-      manifestList: json.field<String>('manifest-list'),
-      summary: json.mapOf<String>('summary') ?? {},
-      schemaId: json.field<int?>('schema-id'),
+      manifestList: json.field('manifest-list'),
+      summary: json.mapOf('summary') ?? {},
+      schemaId: json.field('schema-id'),
     );
   }
   final int snapshotId;
@@ -516,27 +516,27 @@ class TableMetadata {
 
   factory TableMetadata.fromJson(Map<String, dynamic> json) {
     return TableMetadata(
-      formatVersion: json.field<int>('format-version'),
-      tableUuid: json.field<String>('table-uuid'),
-      location: json.field<String?>('location'),
+      formatVersion: json.field('format-version'),
+      tableUuid: json.field('table-uuid'),
+      location: json.field('location'),
       lastUpdated: tryParseUnixMilliseconds(json, 'last-updated-ms'),
-      lastColumnId: json.field<int?>('last-column-id'),
+      lastColumnId: json.field('last-column-id'),
       schemas: (json.listOf<Map<String, dynamic>>('schemas') ?? [])
           .map(TableSchema.fromJson)
           .toList(),
-      currentSchemaId: json.field<int>('current-schema-id'),
+      currentSchemaId: json.field('current-schema-id'),
       partitionSpecifications:
           (json.listOf<Map<String, dynamic>>('partition-specs') ?? [])
               .map(PartitionSpecification.fromJson)
               .toList(),
-      defaultSpecificationId: json.field<int?>('default-spec-id'),
+      defaultSpecificationId: json.field('default-spec-id'),
       sortOrders: (json.listOf<Map<String, dynamic>>('sort-orders') ?? [])
           .map(SortOrder.fromJson)
           .toList(),
-      defaultSortOrderId: json.field<int?>('default-sort-order-id'),
-      properties: json.mapOf<String>('properties') ?? {},
-      metadataLocation: json.field<String?>('metadata-location'),
-      currentSnapshotId: json.field<int?>('current-snapshot-id'),
+      defaultSortOrderId: json.field('default-sort-order-id'),
+      properties: json.mapOf('properties') ?? {},
+      metadataLocation: json.field('metadata-location'),
+      currentSnapshotId: json.field('current-snapshot-id'),
       snapshots: (json.listOf<Map<String, dynamic>>('snapshots') ?? [])
           .map(Snapshot.fromJson)
           .toList(),
@@ -581,8 +581,8 @@ class StorageCredential {
 
   factory StorageCredential.fromJson(Map<String, dynamic> json) {
     return StorageCredential(
-      prefix: json.field<String>('prefix'),
-      config: json.mapOf<String>('config') ?? {},
+      prefix: json.field('prefix'),
+      config: json.mapOf('config') ?? {},
     );
   }
   final String prefix;
@@ -607,10 +607,10 @@ class LoadTableResult {
   }) {
     return LoadTableResult(
       metadata: TableMetadata.fromJson(
-        json.field<Map<String, dynamic>>('metadata'),
+        json.field('metadata'),
       ),
-      metadataLocation: json.field<String?>('metadata-location'),
-      config: json.mapOf<String>('config'),
+      metadataLocation: json.field('metadata-location'),
+      config: json.mapOf('config'),
       storageCredentials: json
           .listOf<Map<String, dynamic>>('storage-credentials')
           ?.map(StorageCredential.fromJson)
@@ -683,9 +683,9 @@ class UpdateNamespacePropertiesResult {
 
   factory UpdateNamespacePropertiesResult.fromJson(Map<String, dynamic> json) {
     return UpdateNamespacePropertiesResult(
-      updated: json.listOf<String>('updated') ?? [],
-      removed: json.listOf<String>('removed') ?? [],
-      missing: json.listOf<String>('missing'),
+      updated: json.listOf('updated') ?? [],
+      removed: json.listOf('removed') ?? [],
+      missing: json.listOf('missing'),
     );
   }
   final List<String> updated;

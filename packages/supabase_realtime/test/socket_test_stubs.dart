@@ -18,7 +18,7 @@ class MockPush extends Mock implements Push {}
 class SocketWithMockedChannel extends RealtimeClient {
   SocketWithMockedChannel(super.endpoint);
 
-  Map<String, RealtimeChannel> mockedChannelLooker = {};
+  final Map<String, RealtimeChannel> mockedChannelLooker = {};
 
   @override
   RealtimeChannel channel(

@@ -8,7 +8,7 @@ class CustomHttpClient extends BaseClient {
   ///
   /// Useful for testing purposes, to check the request was constructed
   /// correctly.
-  List<BaseRequest> receivedRequests = <BaseRequest>[];
+  final List<BaseRequest> receivedRequests = <BaseRequest>[];
 
   @override
   Future<StreamedResponse> send(BaseRequest request) async {

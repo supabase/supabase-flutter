@@ -519,7 +519,7 @@ void main() {
 
     test('JWKSet.fromJson throws for missing keys', () {
       expect(
-        () => JWKSet.fromJson(<String, dynamic>{}),
+        () => JWKSet.fromJson({}),
         _throwsFormatExceptionNaming('keys'),
       );
     });

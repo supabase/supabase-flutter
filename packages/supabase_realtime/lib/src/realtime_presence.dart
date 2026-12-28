@@ -267,8 +267,8 @@ class RealtimePresence {
     PresenceOnJoinCallback? onJoin,
     PresenceOnLeaveCallback? onLeave,
   ]) {
-    final joins = _transformState(diff.field<Map<String, dynamic>>('joins'));
-    final leaves = _transformState(diff.field<Map<String, dynamic>>('leaves'));
+    final joins = _transformState(diff.field('joins'));
+    final leaves = _transformState(diff.field('leaves'));
     final changedKeys = {...joins.keys, ...leaves.keys};
     final before = {for (final key in changedKeys) key: ?state[key]};
 

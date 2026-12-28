@@ -170,14 +170,14 @@ Map<String, Map<String, dynamic>> getPayloadRecords(
   if (payload['type'] == 'INSERT' || payload['type'] == 'UPDATE') {
     records['new'] = convertChangeData(
       _columns(payload),
-      payload.field<Map<String, dynamic>>('record'),
+      payload.field('record'),
     );
   }
 
   if (payload['type'] == 'UPDATE' || payload['type'] == 'DELETE') {
     records['old'] = convertChangeData(
       _columns(payload),
-      payload.field<Map<String, dynamic>>('old_record'),
+      payload.field('old_record'),
     );
   }
 

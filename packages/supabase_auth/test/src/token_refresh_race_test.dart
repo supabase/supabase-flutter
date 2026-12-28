@@ -51,7 +51,7 @@ class _DelayedTokenMockClient extends BaseClient {
   int? tokenStatusOverride;
 
   /// The refresh token to include in the /token response.
-  String responseRefreshToken = 'new-refresh-token';
+  final String responseRefreshToken = 'new-refresh-token';
 
   @override
   Future<StreamedResponse> send(BaseRequest request) async {

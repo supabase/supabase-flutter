@@ -84,10 +84,10 @@ class StorageFileApi {
 
   UploadResponse _uploadResponse(String cleanPath, Map<String, dynamic> data) {
     return UploadResponse(
-      id: data.field<String?>('Id'),
+      id: data.field('Id'),
       path: cleanPath,
-      fullPath: data.field<String>('Key'),
-      versionId: data.field<String?>('version'),
+      fullPath: data.field('Key'),
+      versionId: data.field('version'),
     );
   }
 
@@ -820,7 +820,7 @@ class StorageFileApi {
       }
       return SignedUrlFailure(
         path: path,
-        error: entry.field<String?>('error') ?? 'Unknown error',
+        error: entry.field('error') ?? 'Unknown error',
       );
     }).toList();
   }
