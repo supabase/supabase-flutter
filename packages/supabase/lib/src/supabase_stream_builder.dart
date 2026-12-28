@@ -364,20 +364,24 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
       pendingChanges.add(payload);
       return;
     }
-    final limit = _limit;
-    final lastVisibleRow =
-        limit != null && limit > 0 && _streamData.length >= limit
-        ? _streamData[limit - 1]
-        : null;
-    final targetIndex = _targetIndex(_streamData, payload);
-    final changesVisibleRow =
-        lastVisibleRow != null && targetIndex >= 0 && targetIndex < limit!;
+    final movesVisibleRowOut = _movesVisibleRowOut(payload);
     if (_hasSnapshot && _applyChange(payload)) {
       _addStream();
-      if (changesVisibleRow && _leavesWindow(payload, lastVisibleRow)) {
+      if (movesVisibleRowOut) {
         _requestRefetch();
       }
     }
+  }
+
+  bool _movesVisibleRowOut(PostgresChangePayload change) {
+    final limit = _limit;
+    if (limit == null || limit <= 0 || _streamData.length < limit) {
+      return false;
+    }
+    final targetIndex = _targetIndex(_streamData, change);
+    return targetIndex >= 0 &&
+        targetIndex < limit &&
+        _leavesWindow(change, _streamData[limit - 1]);
   }
 
   /// Whether [change] to a visible row removes it or moves it after
@@ -516,24 +520,22 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
     _streamData = SupabaseStreamEvent.of(data);
     final pendingChanges = _pendingChanges ?? const [];
     _pendingChanges = null;
-    final leftFullSnapshot =
-        data.length == _limit &&
-        pendingChanges.any(
-          (change) =>
-              _targetIndex(data, change) >= 0 &&
-              _leavesWindow(change, data.last),
-        );
-    pendingChanges.forEach(_applyChange);
+    final isFullSnapshot = data.length == _limit;
+    var leftFullSnapshot = false;
+    for (final change in pendingChanges) {
+      if (isFullSnapshot && _movesVisibleRowOut(change)) {
+        leftFullSnapshot = true;
+      }
+      if (_applyChange(change) && _orderBy != null) {
+        _sortData();
+      }
+    }
     _addStream();
     if (_refetchRequested || leftFullSnapshot) {
       unawaited(_fetchSnapshot());
     }
   }
 
-  /// The index of the row in [records] that [payload] changes, or -1.
-  ///
-  /// An update that changes the primary key matches the row by its old key,
-  /// unless a row fetched after the update already has the new one.
   int _targetIndex(
     List<Map<String, dynamic>> records,
     PostgresChangePayload payload,
@@ -550,7 +552,6 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
         : index;
   }
 
-  /// The index of the row in [records] with the primary key of [target], or -1.
   int _indexOfKey(
     List<Map<String, dynamic>> records,
     Map<String, dynamic> target,

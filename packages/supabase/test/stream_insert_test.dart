@@ -162,6 +162,39 @@ void main() {
     },
   );
 
+  test(
+    'a buffered update of the primary key keeps a row that took the old key',
+    () async {
+      httpClient.stubHandler(
+        (request) async {
+          realtime.emitPostgresChange(
+            table: 'todos',
+            event: PostgresChangeEvent.update,
+            newRecord: {'id': 3, 'task': 'Ship it'},
+            oldRecord: {'id': 1},
+          );
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          return jsonResponse([
+            {'id': 1, 'task': 'Took the old key'},
+            {'id': 3, 'task': 'Ship it'},
+          ]);
+        },
+        path: '/rest/v1/todos',
+      );
+
+      final snapshot = await supabase
+          .from('todos')
+          .stream(primaryKey: ['id'])
+          .order('id', ascending: true)
+          .first
+          .timeout(const Duration(seconds: 5));
+      expect(snapshot, [
+        {'id': 1, 'task': 'Took the old key'},
+        {'id': 3, 'task': 'Ship it'},
+      ]);
+    },
+  );
+
   test('an update without the old key columns matches the new key', () async {
     httpClient.stubTable(
       'todos',

@@ -443,6 +443,57 @@ void main() {
     },
   );
 
+  test(
+    'buffered updates that chain a primary key out of the limit refill it',
+    () async {
+      httpClient
+        ..stubTable(
+          'todos',
+          rows: [
+            {'id': 5, 'priority': 5},
+            {'id': 6, 'priority': 6},
+          ],
+        )
+        ..stubHandler(
+          (request) async {
+            realtime
+              ..emitPostgresChange(
+                table: 'todos',
+                event: PostgresChangeEvent.update,
+                newRecord: {'id': 2, 'priority': 1},
+                oldRecord: {'id': 1},
+              )
+              ..emitPostgresChange(
+                table: 'todos',
+                event: PostgresChangeEvent.update,
+                newRecord: {'id': 9, 'priority': 1},
+                oldRecord: {'id': 2},
+              );
+            await Future<void>.delayed(const Duration(milliseconds: 50));
+            return jsonResponse([
+              {'id': 1, 'priority': 1},
+              {'id': 5, 'priority': 5},
+            ]);
+          },
+          path: '/rest/v1/todos',
+          times: 1,
+        );
+
+      final snapshots = await supabase
+          .from('todos')
+          .stream(primaryKey: ['id'])
+          .order('id', ascending: true)
+          .limit(2)
+          .take(2)
+          .toList()
+          .timeout(const Duration(seconds: 5));
+      expect(snapshots.last, [
+        {'id': 5, 'priority': 5},
+        {'id': 6, 'priority': 6},
+      ]);
+    },
+  );
+
   test('a stream limited to no rows ignores changes', () async {
     httpClient.stubTable('todos', rows: []);
     final snapshots = <SupabaseStreamEvent>[];
