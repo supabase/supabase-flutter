@@ -33,6 +33,7 @@ void main() {
     RealtimeEncode? encode,
     RealtimeDecode? decode,
     Duration? timeout,
+    TimerCalculation? reconnectAfter,
   }) async {
     final client = RealtimeClient(
       socketEndpoint,
@@ -40,6 +41,7 @@ void main() {
       encode: encode,
       decode: decode,
       timeout: timeout ?? RealtimeConstants.defaultTimeout,
+      reconnectAfter: reconnectAfter,
     );
     await client.connect();
     return client;
@@ -509,7 +511,10 @@ void main() {
         when(
           () => mockedChannel.stream,
         ).thenAnswer((_) => serverFrames.stream);
-        final client = await createClient(decode: (_) => completer.future);
+        final client = await createClient(
+          decode: (_) => completer.future,
+          reconnectAfter: (_) => const Duration(hours: 1),
+        );
 
         final received = <String?>[];
         client.onMessage.listen((message) => received.add(message.ref));
