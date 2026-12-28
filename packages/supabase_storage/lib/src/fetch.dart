@@ -758,7 +758,7 @@ mixin _CallbackFailure {
 /// Reports the progress of the body an upload sends.
 ///
 /// Nothing reports once the upload is [finish]ed, and a body that yields no
-/// bytes reports `0` once.
+/// bytes reports `0` of `0` once.
 final class _UploadProgress with _CallbackFailure {
   _UploadProgress(this._onProgress, this._totalBytes);
 
@@ -775,12 +775,12 @@ final class _UploadProgress with _CallbackFailure {
       sentBytes += chunk.length;
       reported = _report(sentBytes);
     }
-    if (!reported) _report(0);
+    if (!reported) _report(0, totalBytes: _totalBytes ?? 0);
   }
 
-  bool _report(int sentBytes) {
+  bool _report(int sentBytes, {int? totalBytes}) {
     if (_finished) return false;
-    guardCallback(() => _onProgress(sentBytes, _totalBytes));
+    guardCallback(() => _onProgress(sentBytes, totalBytes ?? _totalBytes));
     return true;
   }
 
@@ -805,7 +805,8 @@ int? _bodyLength(http.StreamedResponse response) {
 /// Reports the body of a successful download as it reaches the caller.
 ///
 /// The total is the [_bodyLength] of the response. A body that yields no
-/// bytes reports `0` once, and nothing is reported after the body fails.
+/// bytes reports `0` of `0` once, and nothing is reported after the body
+/// fails.
 final class _DownloadProgress with _CallbackFailure {
   _DownloadProgress(this._onProgress, http.StreamedResponse source)
     : _totalBytes = _bodyLength(source) {
@@ -835,11 +836,12 @@ final class _DownloadProgress with _CallbackFailure {
       _report(receivedBytes);
       reported = true;
     }
-    if (!reported) _report(0);
+    if (!reported) _report(0, totalBytes: _totalBytes ?? 0);
   }
 
-  void _report(int receivedBytes) =>
-      guardCallback(() => _onProgress(receivedBytes, _totalBytes));
+  void _report(int receivedBytes, {int? totalBytes}) => guardCallback(
+    () => _onProgress(receivedBytes, totalBytes ?? _totalBytes),
+  );
 }
 
 final _seconds = RegExp(r'^\d+$');

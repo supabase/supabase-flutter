@@ -1197,8 +1197,8 @@ class ByteRange {
 /// stream is given no content length.
 ///
 /// Once every byte is sent, the last report has [sentBytes] equal to
-/// [totalBytes], and an empty body gets one report of `0`. An upload that
-/// fails, is aborted, or is answered before its whole body is sent stops
+/// [totalBytes], and an empty body gets one report of `0` of `0`. An upload
+/// that fails, is aborted, or is answered before its whole body is sent stops
 /// reporting where it is. Every byte being sent does not mean the upload
 /// succeeded; only the result of the upload says that.
 ///
@@ -1220,7 +1220,7 @@ typedef UploadProgressCallback = void Function(int sentBytes, int? totalBytes);
 /// Nothing is reported before the response head arrives, for an error
 /// response, or after the body ends or fails. [receivedBytes] never
 /// decreases, the last report has the whole body, and an empty body gets one
-/// report of `0`.
+/// report of `0` of `0`.
 ///
 /// A download is not retried once a report was made, so a failure while the
 /// body arrives fails the download.

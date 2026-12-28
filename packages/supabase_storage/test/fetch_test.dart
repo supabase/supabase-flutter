@@ -554,6 +554,18 @@ void main() {
       expect(reports, [(0, 0)]);
     });
 
+    test('reports an empty stream without a length once', () async {
+      await client
+          .from('bucket')
+          .uploadStream(
+            'a.bin',
+            const Stream.empty(),
+            onProgress: recordProgress,
+          );
+
+      expect(reports, [(0, 0)]);
+    });
+
     test('fails with what the callback throws', () async {
       const error = FormatException('widget disposed');
       var calls = 0;

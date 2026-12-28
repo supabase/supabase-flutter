@@ -141,6 +141,18 @@ void main() {
           expect(reports, [(0, 0)]);
         });
 
+        test('reports a zero byte body without a length once', () async {
+          final reports = <_Report>[];
+          final client = _client(() => const Stream.empty());
+
+          await run(
+            client,
+            (received, total) => reports.add((received, total)),
+          );
+
+          expect(reports, [(0, 0)]);
+        });
+
         test('reports nothing for an error response', () async {
           final reports = <_Report>[];
           final client = _client(
