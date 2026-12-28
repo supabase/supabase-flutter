@@ -319,6 +319,48 @@ void main() {
     },
   );
 
+  test('an update of the primary key that moves a visible row out of the limit '
+      'refills it', () async {
+    httpClient.stubTable(
+      'todos',
+      rows: [
+        {'id': 1, 'priority': 1},
+      ],
+    );
+    final snapshots = <SupabaseStreamEvent>[];
+    final refilled = Completer<SupabaseStreamEvent>();
+    final subscription = supabase
+        .from('todos')
+        .stream(primaryKey: ['id'])
+        .order('id', ascending: true)
+        .limit(1)
+        .listen((rows) {
+          snapshots.add(rows);
+          if (snapshots.length == 3) refilled.complete(rows);
+        });
+    addTearDown(subscription.cancel);
+    await waitFor(
+      () => realtime.joinedTopics.isNotEmpty && snapshots.isNotEmpty,
+    );
+
+    httpClient.stubTable(
+      'todos',
+      rows: [
+        {'id': 2, 'priority': 2},
+      ],
+    );
+    realtime.emitPostgresChange(
+      table: 'todos',
+      event: PostgresChangeEvent.update,
+      newRecord: {'id': 9, 'priority': 1},
+      oldRecord: {'id': 1},
+    );
+
+    expect(await refilled.future.timeout(const Duration(seconds: 5)), [
+      {'id': 2, 'priority': 2},
+    ]);
+  });
+
   test(
     'an update that keeps a row inside the limit does not refetch',
     () async {

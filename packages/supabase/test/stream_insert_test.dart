@@ -201,12 +201,9 @@ void main() {
     );
 
     await waitFor(() => snapshots.length == 2);
-    expect(
-      snapshots.last,
-      unorderedEquals([
-        {'id': null, 'task': 'Ship it'},
-        {'id': 2, 'task': 'Test it'},
-      ]),
-    );
+    expect(snapshots.last, [
+      {'id': 2, 'task': 'Test it'},
+      {'id': null, 'task': 'Ship it'},
+    ]);
   });
 }
