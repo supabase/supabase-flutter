@@ -1711,8 +1711,18 @@ void main() {
       channel = socket.channel('topic');
 
       final requestFuture = mockServer.first;
-      final sendExpectation = expectLater(
-        channel.httpSend(event: 'test', payload: {'data': 'test'}),
+      final sendFuture = channel.httpSend(
+        event: 'test',
+        payload: {'data': 'test'},
+      )..ignore();
+
+      final request = await requestFuture;
+      request.response.statusCode = 500;
+      request.response.write(json.encode({'error': 'Server error'}));
+      await request.response.close();
+
+      await expectLater(
+        sendFuture,
         throwsA(
           isA<RealtimeApiException>()
               .having((error) => error.message, 'message', 'Server error')
@@ -1729,13 +1739,6 @@ void main() {
               ),
         ),
       );
-
-      final request = await requestFuture;
-      request.response.statusCode = 500;
-      request.response.write(json.encode({'error': 'Server error'}));
-      await request.response.close();
-
-      await sendExpectation;
     });
 
     test('reads the request id and reason phrase on a non-JSON body', () async {
@@ -1746,15 +1749,10 @@ void main() {
       channel = socket.channel('topic');
 
       final requestFuture = mockServer.first;
-      final sendExpectation = expectLater(
-        channel.httpSend(event: 'test', payload: {'data': 'test'}),
-        throwsA(
-          isA<RealtimeApiException>()
-              .having((error) => error.statusCode, 'statusCode', 503)
-              .having((error) => error.requestId, 'requestId', 'request-1')
-              .having((error) => error.message, 'message', isNotEmpty),
-        ),
-      );
+      final sendFuture = channel.httpSend(
+        event: 'test',
+        payload: {'data': 'test'},
+      )..ignore();
 
       final request = await requestFuture;
       request.response.statusCode = 503;
@@ -1762,7 +1760,15 @@ void main() {
       request.response.write('<html>maintenance</html>');
       await request.response.close();
 
-      await sendExpectation;
+      await expectLater(
+        sendFuture,
+        throwsA(
+          isA<RealtimeApiException>()
+              .having((error) => error.statusCode, 'statusCode', 503)
+              .having((error) => error.requestId, 'requestId', 'request-1')
+              .having((error) => error.message, 'message', isNotEmpty),
+        ),
+      );
     });
 
     test('omits Authorization when there is no access token', () async {
@@ -1790,21 +1796,24 @@ void main() {
       channel = socket.channel('topic');
 
       final requestFuture = mockServer.first;
-      final sendExpectation = expectLater(
-        channel.httpSend(event: 'test', payload: {'data': 'test'}),
-        throwsA(
-          isA<RealtimeApiException>()
-              .having((error) => error.statusCode, 'statusCode', 404)
-              .having((error) => error.message, 'message', 'not found'),
-        ),
-      );
+      final sendFuture = channel.httpSend(
+        event: 'test',
+        payload: {'data': 'test'},
+      )..ignore();
 
       final request = await requestFuture;
       request.response.statusCode = 404;
       request.response.write(json.encode({'message': 'not found'}));
       await request.response.close();
 
-      await sendExpectation;
+      await expectLater(
+        sendFuture,
+        throwsA(
+          isA<RealtimeApiException>()
+              .having((error) => error.statusCode, 'statusCode', 404)
+              .having((error) => error.message, 'message', 'not found'),
+        ),
+      );
     });
 
     test('points at the server version on a 404', () async {
@@ -1815,20 +1824,23 @@ void main() {
       channel = socket.channel('topic');
 
       final requestFuture = mockServer.first;
-      final sendExpectation = expectLater(
-        channel.httpSend(event: 'test', payload: {'data': 'test'}),
+      final sendFuture = channel.httpSend(
+        event: 'test',
+        payload: {'data': 'test'},
+      )..ignore();
+
+      final request = await requestFuture;
+      request.response.statusCode = 404;
+      await request.response.close();
+
+      await expectLater(
+        sendFuture,
         throwsA(
           isA<RealtimeApiException>()
               .having((error) => error.statusCode, 'statusCode', 404)
               .having((error) => error.message, 'message', contains('v2.97.0')),
         ),
       );
-
-      final request = await requestFuture;
-      request.response.statusCode = 404;
-      await request.response.close();
-
-      await sendExpectation;
     });
 
     test(
