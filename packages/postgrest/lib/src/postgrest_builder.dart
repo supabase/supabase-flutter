@@ -330,14 +330,12 @@ String _cleanFilterList(List<dynamic> filter) {
     return filter.map((s) => '$s').join(',');
   }
   return filter
-      .map((s) {
-        final escaped = renderPostgrestQueryValue(
-          s,
-        ).replaceAll(r'\', r'\\').replaceAll('"', r'\"');
-        return '"$escaped"';
-      })
+      .map((s) => _quoteListItem(renderPostgrestQueryValue(s)))
       .join(',');
 }
+
+String _quoteListItem(String item) =>
+    '"${item.replaceAll(r'\', r'\\').replaceAll('"', r'\"')}"';
 
 /// An executable PostgREST request that resolves to [T] when awaited.
 ///

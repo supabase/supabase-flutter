@@ -256,9 +256,7 @@ class PostgrestQueryBuilder {
   Uri _setColumnsSearchParam(List<Map<String, dynamic>> rows) {
     final columns = {for (final row in rows) ...row.keys};
     if (columns.isEmpty) return _config.url;
-    final uniqueColumns = columns
-        .map((e) => '"${e.replaceAll(r'\', r'\\').replaceAll('"', r'\"')}"')
-        .join(',');
+    final uniqueColumns = columns.map(_quoteListItem).join(',');
     return _config.url.appendSearchParameters("columns", uniqueColumns);
   }
 
