@@ -184,4 +184,29 @@ void main() {
       {'id': null, 'task': 'Ship it'},
     ]);
   });
+
+  test('an update without the old key columns replaces no other row', () async {
+    httpClient.stubTable(
+      'todos',
+      rows: [
+        {'id': null, 'task': 'Ship it'},
+      ],
+    );
+    final snapshots = await listenToTodos();
+
+    realtime.emitPostgresChange(
+      table: 'todos',
+      event: PostgresChangeEvent.update,
+      newRecord: {'id': 2, 'task': 'Test it'},
+    );
+
+    await waitFor(() => snapshots.length == 2);
+    expect(
+      snapshots.last,
+      unorderedEquals([
+        {'id': null, 'task': 'Ship it'},
+        {'id': 2, 'task': 'Test it'},
+      ]),
+    );
+  });
 }
