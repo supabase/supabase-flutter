@@ -112,6 +112,31 @@ void main() {
     expect(Supabase.instance.client.auth.currentUser?.email, 'fake1@email.com');
   });
 
+  test('an http redirectTo without a path forwards the root path', () async {
+    fakeWebAuth = FakeFlutterWebAuth2(
+      'http://localhost:3000/?code=my-code-verifier',
+    );
+    FlutterWebAuth2Platform.instance = fakeWebAuth;
+
+    await Supabase.instance.client.auth.signInWithOAuth(
+      OAuthProvider.github,
+      redirectTo: 'http://localhost:3000',
+    );
+
+    expect(fakeWebAuth.capturedOptions?['httpsHost'], 'localhost');
+    expect(fakeWebAuth.capturedOptions?['httpsPath'], '/');
+  });
+
+  test('a custom scheme redirectTo forwards no host or path', () async {
+    await Supabase.instance.client.auth.signInWithOAuth(
+      OAuthProvider.github,
+      redirectTo: 'io.supabase.flutter://callback',
+    );
+
+    expect(fakeWebAuth.capturedOptions?['httpsHost'], isNull);
+    expect(fakeWebAuth.capturedOptions?['httpsPath'], isNull);
+  });
+
   test(
     'signInWithOAuth without redirectTo throws on native platforms',
     () async {

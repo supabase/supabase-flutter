@@ -56,6 +56,7 @@ class FlutterWebAuth2OAuthLauncher extends OAuthLauncher {
       );
     }
 
+    final isHttp = redirectTo.isScheme('http') || redirectTo.isScheme('https');
     final String result;
     try {
       result = await FlutterWebAuth2.authenticate(
@@ -63,8 +64,10 @@ class FlutterWebAuth2OAuthLauncher extends OAuthLauncher {
         callbackUrlScheme: redirectTo.scheme,
         options: FlutterWebAuth2Options(
           preferEphemeral: preferEphemeral,
-          httpsHost: redirectTo.host,
-          httpsPath: redirectTo.path,
+          httpsHost: isHttp ? redirectTo.host : null,
+          httpsPath: isHttp
+              ? (redirectTo.path.isEmpty ? '/' : redirectTo.path)
+              : null,
         ),
       );
     } on PlatformException catch (error) {
