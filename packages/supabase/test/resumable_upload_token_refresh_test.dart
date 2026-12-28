@@ -14,7 +14,6 @@ void main() {
   late DateTime now;
   late BytesBuilder received;
 
-  /// Answers a chunk, and lets the session expire once the first one arrived.
   Response append(RecordedRequest request) {
     received.add(request.bodyBytes);
     now = now.add(const Duration(hours: 2));
