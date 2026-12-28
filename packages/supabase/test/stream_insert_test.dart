@@ -162,6 +162,36 @@ void main() {
     },
   );
 
+  test('a buffered update of the primary key replaces the row', () async {
+    httpClient.stubHandler(
+      (request) async {
+        realtime.emitPostgresChange(
+          table: 'todos',
+          event: PostgresChangeEvent.update,
+          newRecord: {'id': 3, 'task': 'Ship it'},
+          oldRecord: {'id': 1},
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        return jsonResponse([
+          {'id': 1, 'task': 'Ship it'},
+          {'id': 2, 'task': 'Test it'},
+        ]);
+      },
+      path: '/rest/v1/todos',
+    );
+
+    final snapshot = await supabase
+        .from('todos')
+        .stream(primaryKey: ['id'])
+        .order('id', ascending: true)
+        .first
+        .timeout(const Duration(seconds: 5));
+    expect(snapshot, [
+      {'id': 2, 'task': 'Test it'},
+      {'id': 3, 'task': 'Ship it'},
+    ]);
+  });
+
   test(
     'a buffered update of the primary key keeps a row that took the old key',
     () async {

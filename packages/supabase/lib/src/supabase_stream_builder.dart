@@ -523,10 +523,13 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
     final isFullSnapshot = data.length == _limit;
     var leftFullSnapshot = false;
     for (final change in pendingChanges) {
-      if (isFullSnapshot && _movesVisibleRowOut(change)) {
+      if (isFullSnapshot &&
+          (_movesVisibleRowOut(change) ||
+              _targetIndex(data, change) >= 0 &&
+                  _leavesWindow(change, data.last))) {
         leftFullSnapshot = true;
       }
-      if (_applyChange(change) && _orderBy != null) {
+      if (_applyChange(change) && isFullSnapshot && _orderBy != null) {
         _sortData();
       }
     }
