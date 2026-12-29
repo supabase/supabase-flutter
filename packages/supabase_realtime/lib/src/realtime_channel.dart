@@ -59,6 +59,7 @@ class RealtimeChannel {
       _rejoinTimer.reset();
       realtimeLogger.fine('Channel close: $topic $joinRef');
       _state = ChannelState.closed;
+      _hasClosed = true;
       socket.remove(this);
       final droppedPushes = _pushBuffer;
       _pushBuffer = [];
@@ -128,6 +129,7 @@ class RealtimeChannel {
   final Duration _timeout;
   ChannelState _state = ChannelState.closed;
   bool _joinedOnce = false;
+  bool _hasClosed = false;
 
   /// Whether [subscribe] has been called on this channel.
   @internal
@@ -293,7 +295,8 @@ class RealtimeChannel {
   ///
   /// Calling it again on a channel that has not closed does nothing, so a
   /// channel returned by [RealtimeClient.channel] for a name already in use
-  /// can be subscribed without checking its state first.
+  /// can be subscribed without checking its state first. Throws a
+  /// [StateError] on a channel that has closed.
   ///
   /// A join that fails or times out is retried with backoff. A join error
   /// the server marks as not retryable reports
@@ -304,20 +307,20 @@ class RealtimeChannel {
     if (socket.isDisposed) {
       throw StateError('tried to subscribe a channel of a disposed client');
     }
+    if (_hasClosed) {
+      throw StateError(
+        "tried to subscribe a closed channel. Create a new channel with "
+        "'RealtimeClient.channel' instead",
+      );
+    }
     if (!socket.isConnected) {
       unawaited(socket.connect());
     }
     if (clearJoinRejection() && socket.isConnected) {
       rejoin(timeout ?? _timeout);
     }
-    if (_joinedOnce && !isClosed) {
-      return this;
-    }
     if (_joinedOnce) {
-      throw StateError(
-        "tried to subscribe a closed channel. Create a new channel with "
-        "'RealtimeClient.channel' instead",
-      );
+      return this;
     }
 
     _onError((e, _) {
@@ -871,7 +874,7 @@ class RealtimeChannel {
   ) {
     final controller = StreamController<T>.broadcast();
 
-    if (_joinedOnce && isClosed) {
+    if (_hasClosed) {
       unawaited(controller.close());
       return controller.stream;
     }

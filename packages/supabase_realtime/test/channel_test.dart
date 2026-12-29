@@ -229,6 +229,21 @@ void main() {
       expect(() => channel.subscribe(), throwsStateError);
     });
 
+    test('throws when subscribing a channel closed before it joined', () async {
+      await channel.unsubscribe();
+
+      expect(() => channel.subscribe(), throwsStateError);
+    });
+
+    test(
+      'a channel closed before it joined closes new event streams',
+      () async {
+        await channel.unsubscribe();
+
+        await expectLater(channel.onBroadcast(event: 'event'), emitsDone);
+      },
+    );
+
     test('can set timeout on joinPush', () {
       const newTimeout = Duration(milliseconds: 2000);
       final joinPush = channel.joinPush;
