@@ -181,6 +181,13 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
   /// matching PostgreSQL's default, both in the initial fetch and when a
   /// realtime change is merged into the stream.
   ///
+  /// A realtime change is placed by comparing numbers, strings and booleans.
+  /// A JSON path such as `data->>rank`, an array or a `jsonb` column only
+  /// orders the fetched rows, together with every column ordered after it. A
+  /// changed row keeps its place among the rows it ties with on the columns
+  /// before, and an inserted one goes after them. Order by a generated column
+  /// instead to keep such rows in order.
+  ///
   /// ```dart
   /// // Ascending is the default.
   /// supabase.from('users').stream(primaryKey: ['id']).order('username');
