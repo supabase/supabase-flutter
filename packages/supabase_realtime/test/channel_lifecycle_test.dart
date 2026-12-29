@@ -407,22 +407,23 @@ void main() {
       expect(sentEvents('broadcast'), isEmpty);
     });
 
-    test(
-      'reports an error without sending on a channel closed before it '
-      'joined',
-      () async {
-        final channel = client.channel('room');
-        await channel.unsubscribe();
+    test('throws a closed channel error on a channel closed before it '
+        'joined', () async {
+      final channel = client.channel('room');
+      await channel.unsubscribe();
 
-        final response = await channel.sendBroadcastMessage(
-          event: 'tick',
-          payload: {},
-        );
-
-        expect(response, ChannelResponse.error);
-        expect(sentEvents('broadcast'), isEmpty);
-      },
-    );
+      await expectLater(
+        channel.sendBroadcastMessage(event: 'tick', payload: {}),
+        throwsA(
+          isA<StateError>().having(
+            (error) => error.message,
+            'message',
+            contains('closed channel'),
+          ),
+        ),
+      );
+      expect(sentEvents('broadcast'), isEmpty);
+    });
 
     test('reports ok once it is sent after the join', () async {
       final channel = client.channel('room').subscribe();

@@ -944,6 +944,12 @@ class RealtimeChannel {
     Map<String, dynamic> payload, [
     Duration? timeout,
   ]) {
+    if (_hasClosed) {
+      throw StateError(
+        "tried to push '${event.eventName()}' to the closed channel '$topic'. "
+        "Create a new channel with 'RealtimeClient.channel' instead",
+      );
+    }
     if (!_joinedOnce) {
       throw StateError(
         "tried to push '${event.eventName()}' to '$topic' before joining. "
@@ -1249,7 +1255,7 @@ class RealtimeChannel {
       return Future.error(_persistOnPublicChannel);
     }
 
-    if (isLeaving || _hasClosed) {
+    if (_joinedOnce && (isLeaving || isClosed)) {
       return Future.value(ChannelResponse.error);
     }
 
