@@ -660,6 +660,46 @@ void main() {
     expect(snapshots.last.map((row) => row['id']), ids);
   });
 
+  test('a second order column breaks ties of the first', () async {
+    httpClient.stubTable(
+      'todos',
+      rows: [
+        {'id': 1, 'priority': 1, 'title': 'b'},
+        {'id': 2, 'priority': 2, 'title': 'a'},
+      ],
+    );
+    final snapshots = <SupabaseStreamEvent>[];
+    final subscription = supabase
+        .from('todos')
+        .stream(primaryKey: ['id'])
+        .order('priority')
+        .order('title', ascending: false)
+        .listen(snapshots.add);
+    addTearDown(subscription.cancel);
+    await waitFor(
+      () => realtime.joinedTopics.isNotEmpty && snapshots.isNotEmpty,
+    );
+
+    realtime
+      ..emitPostgresChange(
+        table: 'todos',
+        event: PostgresChangeEvent.insert,
+        newRecord: {'id': 3, 'priority': 1, 'title': 'c'},
+      )
+      ..emitPostgresChange(
+        table: 'todos',
+        event: PostgresChangeEvent.insert,
+        newRecord: {'id': 4, 'priority': 1, 'title': 'a'},
+      );
+
+    await waitFor(() => snapshots.length == 3);
+    expect(snapshots.last.map((row) => row['id']), [3, 1, 4, 2]);
+    expect(
+      httpClient.requestsTo('/rest/v1/todos').single.url.queryParameters,
+      containsPair('order', 'priority.asc,title.desc'),
+    );
+  });
+
   group('typed order', () {
     Future<List<List<_Todo>>> listenToTypedTodos(
       PostgrestColumnOrdering<_Todo> ordering,
@@ -722,6 +762,40 @@ void main() {
       expect(
         httpClient.requestsTo('/rest/v1/todos').single.url.queryParameters,
         containsPair('order', 'priority.asc'),
+      );
+    });
+
+    test('a second ordering breaks ties of the first', () async {
+      httpClient.stubTable(
+        'todos',
+        rows: [
+          {'id': 1, 'priority': 1},
+          {'id': 2, 'priority': 5},
+        ],
+      );
+      final snapshots = <List<_Todo>>[];
+      final subscription = supabase
+          .table(_Todos.table)
+          .stream(primaryKey: [_Todos.id])
+          .order(_Todos.priority)
+          .order(_Todos.id.desc())
+          .listen(snapshots.add);
+      addTearDown(subscription.cancel);
+      await waitFor(
+        () => realtime.joinedTopics.isNotEmpty && snapshots.isNotEmpty,
+      );
+
+      realtime.emitPostgresChange(
+        table: 'todos',
+        event: PostgresChangeEvent.insert,
+        newRecord: {'id': 3, 'priority': 1},
+      );
+
+      await waitFor(() => snapshots.length == 2);
+      expect(snapshots.last.map((todo) => todo.id), [3, 1, 2]);
+      expect(
+        httpClient.requestsTo('/rest/v1/todos').single.url.queryParameters,
+        containsPair('order', 'priority.asc,id.desc'),
       );
     });
 
