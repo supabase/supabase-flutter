@@ -39,7 +39,8 @@ class SupabaseQueryBuilder extends PostgrestQueryBuilder {
   ///
   /// Pass the list of primary key column names to [primaryKey], which will be
   /// used to update and delete the proper records internally as the stream
-  /// receives realtime updates.
+  /// receives realtime updates. Throws an [ArgumentError] when [primaryKey]
+  /// is empty, or when [select] is given but empty.
   ///
   /// The underlying [RealtimeChannel] is public by default. Set [private] to
   /// `true` to make it private, which requires additional RLS policies to be
@@ -122,12 +123,20 @@ class SupabaseQueryBuilder extends PostgrestQueryBuilder {
     bool private = false,
     List<String>? select,
   }) {
-    assert(primaryKey.isNotEmpty, 'Please specify primary key column(s).');
-    assert(
-      select == null || select.isNotEmpty,
-      'Please specify at least one column to select, or leave `select` out '
-      'to select every column.',
-    );
+    if (primaryKey.isEmpty) {
+      throw ArgumentError.value(
+        primaryKey,
+        'primaryKey',
+        'stream needs at least one primary key column',
+      );
+    }
+    if (select != null && select.isEmpty) {
+      throw ArgumentError.value(
+        select,
+        'select',
+        'stream needs at least one column, or no select for every column',
+      );
+    }
     return SupabaseStreamFilterBuilder(
       queryBuilder: this,
       realtimeClient: _realtime,

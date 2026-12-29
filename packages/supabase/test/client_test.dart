@@ -842,12 +842,19 @@ void main() {
     });
 
     group('Stream Creation', () {
-      test('should throw assertion error for empty primary key', () {
-        final queryBuilder = supabase.from('test_table');
-
+      test('throws an ArgumentError for an empty primary key', () {
         expect(
-          () => queryBuilder.stream(primaryKey: []),
-          throwsA(isA<AssertionError>()),
+          () => supabase.from('test_table').stream(primaryKey: []),
+          throwsArgumentError,
+        );
+      });
+
+      test('throws an ArgumentError for an empty select', () {
+        expect(
+          () => supabase
+              .from('test_table')
+              .stream(primaryKey: ['id'], select: []),
+          throwsArgumentError,
         );
       });
     });
