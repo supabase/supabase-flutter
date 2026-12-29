@@ -8,6 +8,8 @@ import 'package:supabase/supabase.dart';
 /// table converted into [Element]: the [Row] of
 /// [SupabaseTypedQueryBuilder.stream], through [PostgrestTable.rowFromJson],
 /// or the [PostgrestPartialRow] of [SupabaseTypedQueryBuilder.streamOnly].
+///
+/// Its order, limit and filters throw a [StateError] while it is listened to.
 @experimental
 class SupabaseTypedStreamBuilder<Row, Element> extends Stream<List<Element>> {
   const SupabaseTypedStreamBuilder(

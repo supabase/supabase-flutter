@@ -173,6 +173,7 @@ class SupabaseStreamFilterBuilder extends SupabaseStreamBuilder {
     Object? value, {
     bool negated = false,
   }) {
+    _checkNotListened();
     if (type == PostgresChangeFilterType.inFilter && value is! List) {
       throw ArgumentError.value(
         value,
