@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:collection/collection.dart' show mergeSort;
+import 'package:collection/collection.dart'
+    show DeepCollectionEquality, mergeSort;
 import 'package:meta/meta.dart';
 import 'package:supabase/src/logger.dart';
 import 'package:supabase/supabase.dart';
@@ -103,22 +104,14 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
   final List<String>? _select;
 
   /// The columns PostgREST and the realtime server are asked for: [_select]
-  /// plus the columns of [_orderBy], which PostgREST separates at a comma that
-  /// is not inside double quotes.
+  /// plus the columns of [_orderBy].
   List<String>? get _effectiveSelect {
     final select = _select;
-    final orderColumn = _orderBy?.column;
-    if (select == null || orderColumn == null || select.contains(orderColumn)) {
-      return select;
+    if (select == null) {
+      return null;
     }
-    return {
-      ...select,
-      for (final column in _orderColumns.allMatches(orderColumn))
-        column[0]!.trim(),
-    }.toList();
+    return {...select, for (final order in _orderBy) order.column}.toList();
   }
-
-  static final _orderColumns = RegExp(r'(?:"(?:\\.|[^"\\])*"|[^,])+');
 
   /// StreamController for `stream()` method.
   ReplaySubject<SupabaseStreamEvent>? _streamController;
@@ -139,8 +132,8 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
   /// Filters to be applied to the stream, combined with an `AND`
   final List<_StreamPostgrestFilter> _streamFilters = [];
 
-  /// Which column to order by and whether it's ascending
-  _Order? _orderBy;
+  /// The columns to order by, each a tiebreaker for the ones before it.
+  final List<_Order> _orderBy = [];
 
   /// Count of record to be returned
   int? _limit;
@@ -179,7 +172,7 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
   /// The status codes of client errors that a later fetch can recover from.
   static const _retryableClientErrors = {401, 408, 429};
 
-  /// Orders the result with the specified [column].
+  /// Orders the result by [column], after the columns of earlier calls.
   ///
   /// [ascending] defaults to `true`, matching SQL's `ORDER BY`, so results come
   /// back in ascending order unless `ascending: false` is passed.
@@ -200,8 +193,17 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
   ///     .stream(primaryKey: ['id'])
   ///     .order('username', ascending: false);
   /// ```
+  ///
+  /// ```dart
+  /// // Pinned messages first, then the newest.
+  /// supabase
+  ///     .from('messages')
+  ///     .stream(primaryKey: ['id'])
+  ///     .order('pinned', ascending: false)
+  ///     .order('created_at', ascending: false);
+  /// ```
   SupabaseStreamBuilder order(String column, {bool ascending = true}) {
-    _orderBy = (column: column, ascending: ascending);
+    _orderBy.add((column: column, ascending: ascending));
     return this;
   }
 
@@ -399,7 +401,7 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
   ) => switch (change.eventType) {
     PostgresChangeEvent.delete => true,
     PostgresChangeEvent.update =>
-      _orderBy != null && _compareRows(change.newRecord, lastVisibleRow) > 0,
+      _orderBy.isNotEmpty && _compareRows(change.newRecord, lastVisibleRow) > 0,
     PostgresChangeEvent.insert ||
     PostgresChangeEvent.all ||
     PostgresChangeEvent.unknown => false,
@@ -466,10 +468,10 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
           : query.filter(column, token, filter.value);
     }
     PostgrestTransformBuilder<PostgrestList>? transformQuery;
-    if (_orderBy != null) {
-      transformQuery = query.order(
-        _orderBy!.column,
-        ascending: _orderBy!.ascending,
+    for (final order in _orderBy) {
+      transformQuery = (transformQuery ?? query).order(
+        _postgrestColumn(order.column),
+        ascending: order.ascending,
       );
     }
     if (_limit != null) {
@@ -537,7 +539,7 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
                   _leavesWindow(change, data.last))) {
         leftFullSnapshot = true;
       }
-      if (_applyChange(change) && isFullSnapshot && _orderBy != null) {
+      if (_applyChange(change) && isFullSnapshot && _orderBy.isNotEmpty) {
         _sortData();
       }
     }
@@ -580,11 +582,32 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
   void _sortData() => mergeSort(_streamData, compare: _compareRows);
 
   int _compareRows(Map<String, dynamic> a, Map<String, dynamic> b) {
-    final orderModifier = _orderBy!.ascending ? 1 : -1;
-    final columnA = a[_orderBy!.column];
-    final columnB = b[_orderBy!.column];
+    for (final order in _orderBy) {
+      if (!a.containsKey(order.column) && !b.containsKey(order.column)) {
+        return 0;
+      }
+      final comparison = _compareValues(
+        a[order.column],
+        b[order.column],
+        ascending: order.ascending,
+      );
+      if (comparison != 0) {
+        return comparison ?? 0;
+      }
+    }
+    return 0;
+  }
 
-    if (columnA == null) {
+  int? _compareValues(
+    Object? columnA,
+    Object? columnB, {
+    required bool ascending,
+  }) {
+    final orderModifier = ascending ? 1 : -1;
+
+    if (const DeepCollectionEquality().equals(columnA, columnB)) {
+      return 0;
+    } else if (columnA == null) {
       return columnB == null ? 0 : orderModifier;
     } else if (columnB == null) {
       return -orderModifier;
@@ -595,12 +618,12 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
     } else if (columnA is bool && columnB is bool) {
       return orderModifier * (columnA ? 1 : 0).compareTo(columnB ? 1 : 0);
     }
-    return 0;
+    return null;
   }
 
   /// Will add new data to the stream if streamController is not closed
   void _addStream() {
-    if (_orderBy != null) {
+    if (_orderBy.isNotEmpty) {
       _sortData();
     }
     if (!(_streamController?.isClosed ?? true)) {

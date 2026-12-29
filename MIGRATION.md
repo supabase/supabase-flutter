@@ -653,6 +653,8 @@ explicitly:
   other options throws
 - [`stream()` keeps running through reconnects](#stream-keeps-running-through-reconnects), so
   `onDone` no longer fires after a failed fetch that a retry can fix
+- [`stream().order()` takes one column and stacks](#streamorder-takes-one-column-and-stacks), so
+  a comma-separated list fails and a second call no longer replaces the first
 - [Realtime reconnects with full jitter up to 30 seconds](#realtime-reconnects-with-full-jitter-up-to-30-seconds),
   and `reconnectAfter` no longer sets the channel rejoin delays
 - [A join error marked not retryable is not retried](#a-join-error-marked-not-retryable-is-not-retried),
@@ -2478,6 +2480,22 @@ the stream in `onDone` or `onError` to recover is no longer needed.
 
 The rows are fetched once the server streams the changes, rather than alongside the join, so the
 first snapshot holds every change made in the meantime and arrives slightly later.
+
+#### `stream().order()` takes one column and stacks
+
+`SupabaseStreamBuilder.order()` takes a single column name, quoted for PostgREST where needed, so a
+comma-separated list such as `'priority,created_at'` names a column that does not exist and the
+fetch fails. Pass the name without quotes of your own, `'first name'` rather than
+`'"first name"'`. Call `order()` once per column. Each call adds a tiebreaker after the previous
+columns instead of replacing them, both in the fetch and when a change is merged into the stream:
+
+```dart
+supabase
+    .from('todos')
+    .stream(primaryKey: ['id'])
+    .order('priority', ascending: false)
+    .order('created_at');
+```
 
 #### Realtime reconnects with full jitter up to 30 seconds
 

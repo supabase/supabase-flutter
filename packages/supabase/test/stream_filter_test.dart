@@ -339,15 +339,16 @@ void main() {
       ]);
       expect(restQueries.single, {
         'select': 'status,username,"first name"',
-        'order': 'first name.asc',
+        'order': '"first name".asc',
       });
     });
 
-    test('several order columns are selected one by one', () async {
+    test('each order column is selected and ordered by in turn', () async {
       final subscription = supabase
           .from('users')
           .stream(primaryKey: ['username'], select: ['status', 'age'])
-          .order('age,first name')
+          .order('age')
+          .order('first name', ascending: false)
           .listen(null);
       addTearDown(subscription.cancel);
 
@@ -364,16 +365,17 @@ void main() {
       ]);
       expect(restQueries.single, {
         'select': 'status,age,username,"first name"',
-        'order': 'age,first name.asc',
+        'order': 'age.asc,"first name".desc',
       });
     });
 
-    test('a comma inside a quoted JSON key does not split the order', () async {
+    test('a JSON path order column is not quoted', () async {
       const key = r'data->>"a,\"b"';
       final subscription = supabase
           .from('users')
           .stream(primaryKey: ['username'], select: ['status'])
-          .order('$key,age')
+          .order(key)
+          .order('age')
           .listen(null);
       addTearDown(subscription.cancel);
 
@@ -390,7 +392,7 @@ void main() {
       ]);
       expect(restQueries.single, {
         'select': 'status,username,$key,age',
-        'order': '$key,age.asc',
+        'order': '$key.asc,age.asc',
       });
     });
 
@@ -612,11 +614,11 @@ final _testCases = <_TestCase>[
   ),
   (
     name: 'not inFilter',
-    filter: (stream) =>
-        stream.not('status', PostgresChangeFilterType.inFilter, [
-          'ONLINE',
-          'OFFLINE',
-        ]),
+    filter: (stream) => stream.not(
+      'status',
+      PostgresChangeFilterType.inFilter,
+      ['ONLINE', 'OFFLINE'],
+    ),
     realtimeFilter: 'status=not.in.(ONLINE,OFFLINE)',
     restQuery: {'select': '*', 'status': 'not.in.("ONLINE","OFFLINE")'},
   ),
