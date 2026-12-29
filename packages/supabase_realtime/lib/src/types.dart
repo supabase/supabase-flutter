@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:collection/collection.dart';
 import 'package:meta/meta.dart';
 import 'package:supabase_common/supabase_common.dart'
@@ -752,15 +754,17 @@ class PostgresChangeFilter {
   /// Quotes a scalar value PostgREST-style when it contains a reserved
   /// character (`,`, `(`, `)`, `"`, `\`) or surrounding whitespace, so the
   /// server's filter parser doesn't misread it as a condition/list boundary.
-  /// Values without reserved characters are sent verbatim, and a [DateTime]
-  /// in ISO 8601 with its offset from UTC. An [arrayElement] is also quoted
-  /// when it is empty, spells `NULL` or contains `{` or `}`, since the server
-  /// turns an `in` list into a Postgres array literal.
+  /// Values without reserved characters are sent verbatim, a [DateTime] in
+  /// ISO 8601 with its offset from UTC, and a [Map] as JSON. An [arrayElement]
+  /// is also quoted when it is empty, spells `NULL` or contains `{` or `}`,
+  /// since the server turns an `in` list into a Postgres array literal.
   static String _serializeScalar(Object? value, {bool arrayElement = false}) {
     if (value == null) return 'null';
-    final serialized = value is DateTime
-        ? postgresTimestampLiteral(value)
-        : '$value';
+    final serialized = switch (value) {
+      DateTime() => postgresTimestampLiteral(value),
+      Map() => jsonEncode(value),
+      _ => '$value',
+    };
     final reserved = arrayElement ? RegExp(r'[,(){}"\\]') : RegExp(r'[,()"\\]');
     final needsQuoting =
         reserved.hasMatch(serialized) ||
