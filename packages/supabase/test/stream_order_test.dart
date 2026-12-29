@@ -700,6 +700,48 @@ void main() {
     );
   });
 
+  test('a column that cannot be compared locally keeps the server order of '
+      'the later columns', () async {
+    httpClient.stubTable(
+      'todos',
+      rows: [
+        {
+          'id': 2,
+          'tags': ['a'],
+          'data': {'rank': 'a'},
+        },
+        {
+          'id': 1,
+          'tags': ['b'],
+          'data': {'rank': 'b'},
+        },
+      ],
+    );
+    final byTags = <SupabaseStreamEvent>[];
+    final byRank = <SupabaseStreamEvent>[];
+    final subscriptions = [
+      supabase
+          .from('todos')
+          .stream(primaryKey: ['id'])
+          .order('tags')
+          .order('id')
+          .listen(byTags.add),
+      supabase
+          .from('todos')
+          .stream(primaryKey: ['id'])
+          .order('data->>rank')
+          .order('id')
+          .listen(byRank.add),
+    ];
+    for (final subscription in subscriptions) {
+      addTearDown(subscription.cancel);
+    }
+
+    await waitFor(() => byTags.isNotEmpty && byRank.isNotEmpty);
+    expect(byTags.single.map((row) => row['id']), [2, 1]);
+    expect(byRank.single.map((row) => row['id']), [2, 1]);
+  });
+
   group('typed order', () {
     Future<List<List<_Todo>>> listenToTypedTodos(
       PostgrestColumnOrdering<_Todo> ordering,

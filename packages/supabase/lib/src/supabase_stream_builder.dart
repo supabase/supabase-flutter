@@ -580,21 +580,28 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
 
   void _sortData() => mergeSort(_streamData, compare: _compareRows);
 
+  /// Compares [a] and [b] by each order column in turn, and stops at a column
+  /// that the rows do not hold or whose values cannot be compared locally, such
+  /// as a JSON path, an array or a `jsonb` value, so the rows keep the order
+  /// the server sent them in.
   int _compareRows(Map<String, dynamic> a, Map<String, dynamic> b) {
     for (final order in _orderBy) {
+      if (!a.containsKey(order.column) && !b.containsKey(order.column)) {
+        return 0;
+      }
       final comparison = _compareValues(
         a[order.column],
         b[order.column],
         ascending: order.ascending,
       );
       if (comparison != 0) {
-        return comparison;
+        return comparison ?? 0;
       }
     }
     return 0;
   }
 
-  int _compareValues(
+  int? _compareValues(
     Object? columnA,
     Object? columnB, {
     required bool ascending,
@@ -612,7 +619,7 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
     } else if (columnA is bool && columnB is bool) {
       return orderModifier * (columnA ? 1 : 0).compareTo(columnB ? 1 : 0);
     }
-    return 0;
+    return null;
   }
 
   /// Will add new data to the stream if streamController is not closed
