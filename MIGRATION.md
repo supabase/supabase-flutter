@@ -2485,7 +2485,8 @@ first snapshot holds every change made in the meantime and arrives slightly late
 
 `SupabaseStreamBuilder.order()` takes a single column name, quoted for PostgREST where needed, so a
 comma-separated list such as `'priority,created_at'` names a column that does not exist and the
-fetch fails. Call `order()` once per column instead. Each call adds a tiebreaker after the previous
+fetch fails. Pass the name without quotes of your own, `'first name'` rather than
+`'"first name"'`. Call `order()` once per column. Each call adds a tiebreaker after the previous
 columns instead of replacing them, both in the fetch and when a change is merged into the stream:
 
 ```dart
