@@ -2261,9 +2261,10 @@ is signed out by `signOut()` or because the session could no longer be refreshed
 Each subscribed channel reports `closed`, and the streams of its listeners and of `stream()` close.
 
 This includes channels that were created but not subscribed yet, and subscribing a removed channel
-throws a `StateError`. Create new channels with `channel()` after the next sign-in. A channel that
-does not need a signed-in user, such as a public lobby, can be created again from a listener of
-`onAuthStateChange` that reacts to `AuthSignedOut`.
+throws a `StateError`. After the next sign-in, create new channels with `channel()` and listen to
+their streams before subscribing them, since the streams of the removed channels have closed. A
+channel that does not need a signed-in user, such as a public lobby, can be created again from a
+listener of `onAuthStateChange` that reacts to `AuthSignedOut`.
 
 #### Realtime listener callbacks are now streams
 
