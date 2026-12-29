@@ -103,7 +103,8 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
   final List<String>? _select;
 
   /// The columns PostgREST and the realtime server are asked for: [_select]
-  /// plus the columns of [_orderBy], which PostgREST separates at a comma.
+  /// plus the columns of [_orderBy], which PostgREST separates at a comma that
+  /// is not inside double quotes.
   List<String>? get _effectiveSelect {
     final select = _select;
     final orderColumn = _orderBy?.column;
@@ -112,9 +113,12 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
     }
     return {
       ...select,
-      for (final column in orderColumn.split(',')) column.trim(),
+      for (final column in _orderColumns.allMatches(orderColumn))
+        column[0]!.trim(),
     }.toList();
   }
+
+  static final _orderColumns = RegExp(r'(?:"(?:\\.|[^"\\])*"|[^,])+');
 
   /// StreamController for `stream()` method.
   ReplaySubject<SupabaseStreamEvent>? _streamController;

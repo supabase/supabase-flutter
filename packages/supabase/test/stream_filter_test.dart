@@ -368,6 +368,32 @@ void main() {
       });
     });
 
+    test('a comma inside a quoted JSON key does not split the order', () async {
+      const key = r'data->>"a,\"b"';
+      final subscription = supabase
+          .from('users')
+          .stream(primaryKey: ['username'], select: ['status'])
+          .order('$key,age')
+          .listen(null);
+      addTearDown(subscription.cancel);
+
+      await _eventually(
+        () => postgresChanges.isNotEmpty && restQueries.isNotEmpty,
+        'the channel to join and the PostgREST request to arrive',
+      );
+
+      expect(postgresChanges.single['select'], [
+        'status',
+        'username',
+        key,
+        'age',
+      ]);
+      expect(restQueries.single, {
+        'select': 'status,username,$key,age',
+        'order': '$key,age.asc',
+      });
+    });
+
     test('a wildcard and a JSON path are not quoted', () async {
       final subscription = supabase
           .from('users')
