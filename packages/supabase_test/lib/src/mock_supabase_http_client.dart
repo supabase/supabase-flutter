@@ -514,6 +514,8 @@ class MockSupabaseHttpClient extends BaseClient {
             response.statusCode,
             request: request,
             headers: response.headers,
+            isRedirect: response.isRedirect,
+            persistentConnection: response.persistentConnection,
             contentLength: response.bodyBytes.length,
             reasonPhrase: response.reasonPhrase,
           );
