@@ -17,13 +17,9 @@ const supabasePublishableKey = String.fromEnvironment(
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  // A unique title so the test's own task never clashes with a leftover from a
-  // previous run.
   final createdTitle = 'E2E task ${DateTime.now().microsecondsSinceEpoch}';
   final renamedTitle = 'E2E renamed ${DateTime.now().microsecondsSinceEpoch}';
 
-  // The open tasks "Complete all" also completes, reopened afterwards so the
-  // seed data stays as it was.
   var reopenAfterTest = <String>[];
 
   setUpAll(() async {
@@ -38,8 +34,6 @@ void main() {
   });
 
   tearDown(() async {
-    // Remove only what this run created so it can run repeatedly and safely
-    // alongside other runs sharing the same instance.
     await Supabase.instance.client
         .table(Tasks.table)
         .delete()
@@ -57,12 +51,10 @@ void main() {
   ) async {
     await tester.pumpWidget(const CrudExampleApp());
 
-    // The seed tasks load on start.
     await _pumpUntilGone(tester, find.byType(CircularProgressIndicator));
     expect(find.text('Book flights'), findsOneWidget);
     expect(find.text('Draft the landing page copy'), findsOneWidget);
 
-    // Filter by title (ilike): searching narrows the list to the match.
     await tester.enterText(
       find.widgetWithText(TextField, 'Search title'),
       'Book',
@@ -70,11 +62,9 @@ void main() {
     await _pumpUntilGone(tester, find.text('Draft the landing page copy'));
     expect(find.text('Book flights'), findsOneWidget);
 
-    // Clearing the filter brings the other tasks back.
     await tester.enterText(find.widgetWithText(TextField, 'Search title'), '');
     await _pumpUntil(tester, find.text('Draft the landing page copy'));
 
-    // Create a task through the new-task dialog (insert).
     await tester.tap(find.byType(FloatingActionButton));
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -82,16 +72,9 @@ void main() {
       createdTitle,
     );
     await tester.tap(find.widgetWithText(FilledButton, 'Create'));
-    // Searches for the new task rather than looking for it in the full list:
-    // the dialog leaves the keyboard up, and on a phone that leaves room for
-    // only a couple of tiles, so it would otherwise end up below the fold.
-    // Waits for the tile rather than the title text, which also matches the
-    // text field of the dialog that is still animating away.
     await _searchFor(tester, createdTitle);
     await _pumpUntil(tester, _tile(createdTitle));
 
-    // Complete every open task, the new one included, through the
-    // `complete_all_tasks` database function (rpc).
     final openTasks = await Supabase.instance.client
         .table(Tasks.table)
         .selectOnly([Tasks.id, Tasks.title])
@@ -104,11 +87,9 @@ void main() {
     await _pumpUntil(tester, find.textContaining('Completed '));
     await _pumpUntil(tester, _inTile(createdTitle, _checkbox(checked: true)));
 
-    // Reopen it by unticking the checkbox in its tile (update).
     await tester.tap(_inTile(createdTitle, find.byType(Checkbox)));
     await _pumpUntil(tester, _inTile(createdTitle, _checkbox(checked: false)));
 
-    // Rename it through the edit dialog (update).
     await tester.tap(_inTile(createdTitle, find.byIcon(Icons.edit)));
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -119,13 +100,10 @@ void main() {
       renamedTitle,
     );
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));
-    // The row stops matching the search for the old title, which is the filter
-    // still in the field, so it leaves the list.
     await _pumpUntilGone(tester, _tile(createdTitle));
     await _searchFor(tester, renamedTitle);
     await _pumpUntil(tester, _tile(renamedTitle));
 
-    // Delete it (delete).
     await tester.tap(_inTile(renamedTitle, find.byIcon(Icons.delete)));
     await _pumpUntilGone(tester, _tile(renamedTitle));
   });

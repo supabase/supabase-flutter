@@ -43,15 +43,15 @@ class Bucket {
 
   factory Bucket.fromJson(Map<String, dynamic> json) {
     return Bucket(
-      id: json.field<String>('id'),
-      name: json.field<String>('name'),
-      owner: json.field<String?>('owner') ?? '',
+      id: json.field('id'),
+      name: json.field('name'),
+      owner: json.field('owner') ?? '',
       createdAt: parseIso8601(json, 'created_at'),
       updatedAt: parseIso8601(json, 'updated_at'),
-      public: json.field<bool>('public'),
-      fileSizeLimit: json.field<int?>('file_size_limit'),
+      public: json.field('public'),
+      fileSizeLimit: json.field('file_size_limit'),
       allowedMimeTypes: json['allowed_mime_types'] is List
-          ? json.listOf<String>('allowed_mime_types')
+          ? json.listOf('allowed_mime_types')
           : null,
       versioningStatus: VersioningStatus._fromJson(json['versioning_status']),
     );
@@ -119,8 +119,8 @@ class NoncurrentVersionExpiration {
 
   factory NoncurrentVersionExpiration.fromJson(Map<String, dynamic> json) {
     return NoncurrentVersionExpiration(
-      noncurrentDays: json.field<int>('noncurrentDays'),
-      newerNoncurrentVersions: json.field<int?>('newerNoncurrentVersions'),
+      noncurrentDays: json.field('noncurrentDays'),
+      newerNoncurrentVersions: json.field('newerNoncurrentVersions'),
     );
   }
 
@@ -142,25 +142,58 @@ class NoncurrentVersionExpiration {
   }
 }
 
+/// When an incomplete multipart upload is aborted.
+class AbortIncompleteMultipartUpload {
+  const AbortIncompleteMultipartUpload({required this.daysAfterInitiation});
+
+  factory AbortIncompleteMultipartUpload.fromJson(Map<String, dynamic> json) {
+    return AbortIncompleteMultipartUpload(
+      daysAfterInitiation: json.field('daysAfterInitiation'),
+    );
+  }
+
+  /// How many days after it started an incomplete multipart upload is
+  /// aborted. At least `1`.
+  final int daysAfterInitiation;
+
+  @internal
+  Map<String, dynamic> toJson() {
+    return {'daysAfterInitiation': daysAfterInitiation};
+  }
+}
+
 /// A rule of a bucket's lifecycle policy.
 ///
-/// Rules apply to every object in the bucket. The only action the server
-/// accepts today is [noncurrentVersionExpiration], which has nothing to act on
-/// until the bucket's [VersioningStatus] has been [VersioningStatus.enabled].
+/// Rules apply to every object in the bucket. A rule has at least one action:
+/// [noncurrentVersionExpiration], which has nothing to act on until the
+/// bucket's [VersioningStatus] has been [VersioningStatus.enabled],
+/// [abortIncompleteMultipartUpload], or both.
 class LifecycleRule {
   const LifecycleRule({
-    required this.noncurrentVersionExpiration,
+    this.noncurrentVersionExpiration,
+    this.abortIncompleteMultipartUpload,
     this.id,
     this.status = LifecycleRuleStatus.enabled,
   });
 
   factory LifecycleRule.fromJson(Map<String, dynamic> json) {
+    final noncurrentVersionExpiration = json.field<Map<String, dynamic>?>(
+      'noncurrentVersionExpiration',
+    );
+    final abortIncompleteMultipartUpload = json.field<Map<String, dynamic>?>(
+      'abortIncompleteMultipartUpload',
+    );
     return LifecycleRule(
-      id: json.field<String?>('id'),
-      status: LifecycleRuleStatus._fromJson(json.field<String>('status')),
-      noncurrentVersionExpiration: NoncurrentVersionExpiration.fromJson(
-        json.field<Map<String, dynamic>>('noncurrentVersionExpiration'),
-      ),
+      id: json.field('id'),
+      status: LifecycleRuleStatus._fromJson(json.field('status')),
+      noncurrentVersionExpiration: noncurrentVersionExpiration == null
+          ? null
+          : NoncurrentVersionExpiration.fromJson(noncurrentVersionExpiration),
+      abortIncompleteMultipartUpload: abortIncompleteMultipartUpload == null
+          ? null
+          : AbortIncompleteMultipartUpload.fromJson(
+              abortIncompleteMultipartUpload,
+            ),
     );
   }
 
@@ -172,7 +205,10 @@ class LifecycleRule {
   final LifecycleRuleStatus status;
 
   /// When the previous versions of an object expire.
-  final NoncurrentVersionExpiration noncurrentVersionExpiration;
+  final NoncurrentVersionExpiration? noncurrentVersionExpiration;
+
+  /// When an incomplete multipart upload is aborted.
+  final AbortIncompleteMultipartUpload? abortIncompleteMultipartUpload;
 
   @internal
   Map<String, dynamic> toJson() {
@@ -187,7 +223,9 @@ class LifecycleRule {
       'id': ?id,
       'status': status._json,
       'filter': const <String, dynamic>{},
-      'noncurrentVersionExpiration': noncurrentVersionExpiration.toJson(),
+      'noncurrentVersionExpiration': ?noncurrentVersionExpiration?.toJson(),
+      'abortIncompleteMultipartUpload': ?abortIncompleteMultipartUpload
+          ?.toJson(),
     };
   }
 }
@@ -204,8 +242,8 @@ class AnalyticsBucket {
 
   factory AnalyticsBucket.fromJson(Map<String, dynamic> json) {
     return AnalyticsBucket(
-      id: json.field<String>('id'),
-      name: json.field<String>('name'),
+      id: json.field('id'),
+      name: json.field('name'),
       createdAt: parseIso8601(json, 'created_at'),
       updatedAt: parseIso8601(json, 'updated_at'),
     );
@@ -250,20 +288,20 @@ class FileObject {
     }
     final bucketsJson = json['buckets'];
     return FileObject(
-      id: json.field<String?>('id'),
-      name: json.field<String>('name'),
-      bucketId: json.field<String?>('bucket_id'),
-      owner: json.field<String?>('owner'),
+      id: json.field('id'),
+      name: json.field('name'),
+      bucketId: json.field('bucket_id'),
+      owner: json.field('owner'),
       updatedAt: tryParseIso8601(json, 'updated_at'),
       createdAt: tryParseIso8601(json, 'created_at'),
-      metadata: json.field<Map<String, dynamic>?>('metadata'),
+      metadata: json.field('metadata'),
       buckets: bucketsJson is Map<String, dynamic>
           ? Bucket.fromJson(bucketsJson)
           : null,
-      version: json.field<String?>('version'),
+      version: json.field('version'),
       archivedAt: tryParseIso8601(json, 'archived_at'),
-      isDeleteMarker: json.field<bool?>('is_delete_marker'),
-      isVersioned: json.field<bool?>('is_versioned'),
+      isDeleteMarker: json.field('is_delete_marker'),
+      isVersioned: json.field('is_versioned'),
     );
   }
 
@@ -329,21 +367,21 @@ class FileObjectV2 {
 
   factory FileObjectV2.fromJson(Map<String, dynamic> json) {
     return FileObjectV2(
-      id: json.field<String>('id'),
-      version: json.field<String>('version'),
-      name: json.field<String>('name'),
-      bucketId: json.field<String>('bucket_id'),
+      id: json.field('id'),
+      version: json.field('version'),
+      name: json.field('name'),
+      bucketId: json.field('bucket_id'),
       updatedAt: tryParseIso8601(json, 'updated_at'),
       createdAt: parseIso8601(json, 'created_at'),
-      size: json.field<int?>('size'),
-      cacheControl: json.field<String?>('cache_control'),
-      contentType: json.field<String?>('content_type'),
-      etag: json.field<String?>('etag'),
+      size: json.field('size'),
+      cacheControl: json.field('cache_control'),
+      contentType: json.field('content_type'),
+      etag: json.field('etag'),
       lastModified: tryParseIso8601(json, 'last_modified'),
-      metadata: json.field<Map<String, dynamic>?>('metadata'),
+      metadata: json.field('metadata'),
       archivedAt: tryParseIso8601(json, 'archived_at'),
-      isDeleteMarker: json.field<bool?>('is_delete_marker'),
-      isVersioned: json.field<bool?>('is_versioned'),
+      isDeleteMarker: json.field('is_delete_marker'),
+      isVersioned: json.field('is_versioned'),
     );
   }
 
@@ -489,9 +527,12 @@ class FileOptions {
     this.headers,
   });
 
-  /// The number of seconds the asset is cached in the browser and
-  /// in the Supabase CDN. This is set in the `Cache-Control: max-age=<seconds>`
-  /// header.
+  /// The `Cache-Control` the file is served with: a number of seconds, sent
+  /// as `max-age=<seconds>`, or any other `Cache-Control` value, such as
+  /// `no-store`, sent as given.
+  ///
+  /// A resumable upload currently stores any value other than a number of
+  /// seconds or `max-age=<seconds>` as `no-cache`.
   ///
   /// Defaults to `3600`.
   final String cacheControl;
@@ -644,16 +685,16 @@ class ListedFile {
 
   factory ListedFile.fromJson(Map<String, dynamic> json) {
     return ListedFile(
-      name: json.field<String>('name'),
-      key: json.field<String?>('key'),
-      id: json.field<String?>('id'),
+      name: json.field('name'),
+      key: json.field('key'),
+      id: json.field('id'),
       updatedAt: tryParseIso8601(json, 'updated_at'),
       createdAt: tryParseIso8601(json, 'created_at'),
-      metadata: json.field<Map<String, dynamic>?>('metadata'),
-      version: json.field<String?>('version'),
+      metadata: json.field('metadata'),
+      version: json.field('version'),
       archivedAt: tryParseIso8601(json, 'archived_at'),
-      isDeleteMarker: json.field<bool?>('is_delete_marker'),
-      isVersioned: json.field<bool?>('is_versioned'),
+      isDeleteMarker: json.field('is_delete_marker'),
+      isVersioned: json.field('is_versioned'),
     );
   }
 
@@ -716,8 +757,8 @@ class ListedFolder {
 
   factory ListedFolder.fromJson(Map<String, dynamic> json) {
     return ListedFolder(
-      name: json.field<String>('name'),
-      key: json.field<String?>('key'),
+      name: json.field('name'),
+      key: json.field('key'),
     );
   }
 
@@ -742,10 +783,10 @@ class ListFilesResult {
     final folders = json.listOf<Map<String, dynamic>>('folders') ?? const [];
     final objects = json.listOf<Map<String, dynamic>>('objects') ?? const [];
     return ListFilesResult(
-      hasNext: json.field<bool?>('hasNext') ?? false,
+      hasNext: json.field('hasNext') ?? false,
       folders: folders.map(ListedFolder.fromJson).toList(),
       objects: objects.map(ListedFile.fromJson).toList(),
-      nextCursor: json.field<String?>('nextCursor'),
+      nextCursor: json.field('nextCursor'),
     );
   }
 
@@ -829,9 +870,9 @@ class UploadResponse {
   /// The path of the object prefixed with the bucket id.
   final String fullPath;
 
-  /// The identifier of the version the upload stored.
-  ///
-  /// Only a resumable upload reports it, so it is `null` for the others.
+  /// The identifier of the version the upload stored, as
+  /// [ListedFile.version] reports it. `null` on servers without object
+  /// versioning.
   final String? versionId;
 
   @override
@@ -896,8 +937,8 @@ class StorageException extends SupabaseException {
 /// Thrown when a request never received a response from storage, because the
 /// connection failed or the request timed out.
 ///
-/// An upload with retries enabled throws this only once every attempt has
-/// failed. A request aborted through its abort signal is not wrapped and
+/// A read that is retried throws this only once every attempt has failed. A
+/// request aborted through its abort signal is not wrapped and
 /// surfaces as a `RequestAbortedException`.
 class StorageTransportException extends StorageException
     with SupabaseTransportException {
@@ -1156,14 +1197,12 @@ class ByteRange {
 /// stream is given no content length.
 ///
 /// Once every byte is sent, the last report has [sentBytes] equal to
-/// [totalBytes], and an empty body gets one report of `0`. An upload that
-/// fails, is aborted, or is answered before its whole body is sent stops
-/// reporting where it is. A retried upload sends its body again, so it
-/// reports `0` before it starts over. Every byte being sent does not mean the
-/// upload succeeded; only the result of the upload says that.
+/// [totalBytes], and an empty body gets one report of `0` of `0`. An upload
+/// that fails, is aborted, or is answered before its whole body is sent stops
+/// reporting where it is. Every byte being sent does not mean the upload
+/// succeeded; only the result of the upload says that.
 ///
-/// An exception the callback throws fails the upload with that exception,
-/// and the upload is not retried.
+/// An exception the callback throws fails the upload with that exception.
 ///
 /// On the web the browser takes the whole body before it sends any of it, so
 /// the count reaches the total right away.
@@ -1181,7 +1220,10 @@ typedef UploadProgressCallback = void Function(int sentBytes, int? totalBytes);
 /// Nothing is reported before the response head arrives, for an error
 /// response, or after the body ends or fails. [receivedBytes] never
 /// decreases, the last report has the whole body, and an empty body gets one
-/// report of `0`.
+/// report of `0` of `0`.
+///
+/// A download is not retried once a report was made, so a failure while the
+/// body arrives fails the download.
 ///
 /// An exception the callback throws fails the download with that exception.
 typedef DownloadProgressCallback =

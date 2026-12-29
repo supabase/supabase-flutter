@@ -116,7 +116,7 @@ void main() {
           'http://localhost:3000',
           httpClient: MockSupabaseHttpClient()
             ..stubError(const SocketException('refused')),
-          retryOptions: const SupabaseRetryOptions(enabled: false),
+          autoRetry: false,
         );
 
         StackTrace? capturedTrace;

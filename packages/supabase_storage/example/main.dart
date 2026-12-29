@@ -15,7 +15,6 @@ Future<void> main() async {
     },
   );
 
-  // Upload binary file
   final List<int> listBytes = 'Hello world'.codeUnits;
   final Uint8List fileData = Uint8List.fromList(listBytes);
   final uploadBinaryResponse = await client
@@ -27,7 +26,6 @@ Future<void> main() async {
       );
   print('upload binary response : $uploadBinaryResponse');
 
-  // Upload file to bucket "public"
   final file = File('example.txt');
   file.writeAsStringSync('File content');
   final storageResponse = await client
@@ -35,13 +33,11 @@ Future<void> main() async {
       .upload('example.txt', file);
   print('upload response : $storageResponse');
 
-  // Get download url
   final urlResponse = await client
       .from('public')
       .createSignedUrl('example.txt', 60);
   print('download url : $urlResponse');
 
-  // Download text file
   try {
     final fileResponse = await client.from('public').download('example.txt');
     print('downloaded file : ${String.fromCharCodes(fileResponse)}');
@@ -49,10 +45,8 @@ Future<void> main() async {
     print('Error while downloading file : $error');
   }
 
-  // Delete file
   final deleteResponse = await client.from('public').remove(['example.txt']);
   print('deleted file id : ${deleteResponse.first.id}');
 
-  // Local file cleanup
   if (file.existsSync()) file.deleteSync();
 }

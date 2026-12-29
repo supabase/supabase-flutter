@@ -87,10 +87,6 @@ class Serializer {
         : _pick(payload, allowedMetadataKeys);
     final metadataString = rest.isEmpty ? '' : jsonEncode(rest);
 
-    // Encode each header field as UTF-8. The length prefixes are byte counts
-    // and the decode side uses utf8.decode, so measuring with String.length
-    // (UTF-16 code units) and writing one byte per unit would corrupt any
-    // multi-byte character (e.g. accents or emoji) and desynchronize the frame.
     final topic = utf8.encode(message.topic);
     final ref = utf8.encode(message.ref ?? '');
     final joinRef = utf8.encode(message.joinRef ?? '');

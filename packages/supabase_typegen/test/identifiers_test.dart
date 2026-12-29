@@ -45,6 +45,22 @@ void main() {
       expect(memberIdentifier('in'), r'in$');
     });
 
+    test('suffixes dynamic, which would shadow the type', () {
+      expect(memberIdentifier('dynamic'), r'dynamic$');
+    });
+
+    test('suffixes await and yield, which async code cannot use', () {
+      expect(memberIdentifier('await'), r'await$');
+      expect(memberIdentifier('yield'), r'yield$');
+    });
+
+    test('keeps contextual keywords and built-in identifiers', () {
+      expect(memberIdentifier('type'), 'type');
+      expect(memberIdentifier('get'), 'get');
+      expect(memberIdentifier('required'), 'required');
+      expect(memberIdentifier('async'), 'async');
+    });
+
     test('suffixes Object member names', () {
       expect(memberIdentifier('hash_code'), r'hashCode$');
       expect(memberIdentifier('to_string'), r'toString$');

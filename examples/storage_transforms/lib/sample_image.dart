@@ -17,7 +17,6 @@ Future<Uint8List> generateSampleImagePng({
   final canvas = Canvas(recorder);
   final bounds = Rect.fromLTWH(0, 0, size.toDouble(), size.toDouble());
 
-  // A diagonal gradient background derived from the seed color.
   final background = Paint()
     ..shader = ui.Gradient.linear(bounds.topLeft, bounds.bottomRight, [
       color,
@@ -25,7 +24,6 @@ Future<Uint8List> generateSampleImagePng({
     ]);
   canvas.drawRect(bounds, background);
 
-  // A few translucent circles for some visual texture.
   final circle = Paint()..color = Colors.white.withValues(alpha: 0.15);
   for (var i = 0; i < 6; i++) {
     final t = (i + 1) / 7;

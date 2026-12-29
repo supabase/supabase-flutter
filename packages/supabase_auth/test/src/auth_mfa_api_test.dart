@@ -36,7 +36,7 @@ void main() {
   group('against a running GoTrue instance', () {
     final env = DotEnv();
 
-    env.load(); // Load env variables from .env file
+    env.load();
 
     final authUrl = getAuthUrl(env);
 
@@ -124,7 +124,6 @@ void main() {
     test('verify', () async {
       await client.signInWithPassword(password: password, email: email1);
 
-      // Create a challenge first
       final challengeResponse = await client.mfa.challenge(factorId: factorId1);
 
       final response = await client.mfa.verify(
@@ -193,24 +192,19 @@ void main() {
     test('list factors with phone enrollment', () async {
       await client.signInWithPassword(password: password, email: email1);
 
-      // First, enroll a phone factor
       final enrollResponse = await client.mfa.enroll(
         factorType: FactorType.phone,
         phone: '+1234567890',
         friendlyName: 'TestPhone',
       );
 
-      // Verify enrollment worked
       expect(enrollResponse.type, FactorType.phone);
       expect(enrollResponse.phone?.phone, '+1234567890');
 
-      // Now list factors and check that phone factor appears
       final listResponse = await client.mfa.listFactors();
 
-      // Should have 1 phone factor (unverified) and 0 verified phone factors
       expect(listResponse.all.length, greaterThanOrEqualTo(1));
 
-      // Find the phone factor we just enrolled
       final phoneFactor = listResponse.all.firstWhere(
         (factor) => factor.factorType == FactorType.phone,
       );
@@ -220,10 +214,8 @@ void main() {
       expect(phoneFactor.friendlyName, 'TestPhone');
       expect(phoneFactor.status, FactorStatus.unverified);
 
-      // Verified phone factors should be empty since we haven't verified yet
       expect(listResponse.phone, isEmpty);
 
-      // But the factor should appear in the all list
       expect(
         listResponse.all.any((f) => f.factorType == FactorType.phone),
         isTrue,
@@ -274,7 +266,6 @@ void main() {
       final expirationTimestamp =
           DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch ~/
           1000;
-      // An access token that carries `aal` but no `amr` claim.
       final accessToken = _accessToken({
         'exp': expirationTimestamp,
         'aal': 'aal1',

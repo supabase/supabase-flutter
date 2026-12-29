@@ -35,10 +35,8 @@ class PostgrestTypedTransformBuilder<Row, T> extends PostgrestTypedBuilder<T> {
   );
 
   @override
-  PostgrestTypedTransformBuilder<Row, T> retry({
-    bool enabled = true,
-    int? count,
-  }) => _with(request._retry(enabled, count));
+  PostgrestTypedTransformBuilder<Row, T> retry({bool enabled = true}) =>
+      _with(request._retry(enabled));
 
   @override
   PostgrestTypedTransformBuilder<Row, T> requestTimeout(Duration timeout) =>

@@ -45,6 +45,7 @@ v2 code, which no longer compiles. To upgrade a v2 project, follow
 | [`supabase_typegen`](packages/supabase_typegen)                   | Generating the typed database schema, as a dev dependency |
 | [`supabase_test`](packages/supabase_test)                         | Testing code that uses Supabase, as a dev dependency      |
 | [`supabase_flutter_web_auth`](packages/supabase_flutter_web_auth) | OAuth and SSO sign in through an in-app browser session   |
+| [`supabase_opentelemetry`](packages/supabase_opentelemetry)       | OpenTelemetry spans and metrics of database requests      |
 
 `supabase_flutter` and `supabase` bring in the service clients, which you do
 not add yourself: [`postgrest`](packages/postgrest),

@@ -28,6 +28,11 @@ packages/supabase_typegen/
 # so its public symbols are not capability-matrix symbols.
 packages/supabase_test/
 
+# spec_test holds the helper, the generator and the reader of the spec tests of
+# this repository. It is never published, so its public symbols are not
+# capability-matrix symbols.
+packages/spec_test/
+
 # The testing library of supabase_flutter holds helpers for the tests of an
 # app, not SDK client surface, so its public symbols are not capability-matrix
 # symbols.

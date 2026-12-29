@@ -1,10 +1,3 @@
-// Regression test for https://github.com/supabase/supabase-flutter/issues/1337
-//
-// OAuthProvider was a plain Dart enum, making
-// OAuthProvider('custom:my-provider') a compile-time error. It has been
-// converted to a final class so arbitrary provider strings are supported, as
-// the docs show.
-
 import 'dart:io';
 
 import 'package:supabase_auth/supabase_auth.dart';
@@ -56,13 +49,7 @@ void main() {
     });
 
     test('OAuthProvider.values contains all built-in providers', () {
-      // Derive the expected count from the source file so this test stays
-      // accurate when new static const providers are added without updating
-      // the values list.
       final source = File('lib/src/types/types.dart').readAsStringSync();
-      // Matches `static const foo = OAuthProvider(` but not the `values` field
-      // (which is typed `List<OAuthProvider>` and uses a list literal, not a
-      // direct OAuthProvider constructor call).
       final declaredCount = RegExp(
         r'^\s*static\s+const\s+\w+\s*=\s*OAuthProvider\(',
         multiLine: true,

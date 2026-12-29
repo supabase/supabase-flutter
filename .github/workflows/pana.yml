@@ -50,7 +50,8 @@ jobs:
             echo "Scoring every published package."
             PACKAGES=$(melos list --no-private --json | jq -c '[.[].name]')
           else
-            PACKAGES=$(melos list --no-private --json --diff="$BASE...HEAD" --include-dependents | jq -c '[.[] | select(.private | not) | .name]')
+            PACKAGES=$(melos changed "$BASE...HEAD" --no-private --include-dependents \
+              --post-filter=no-private --json | jq -c '[.[].name]')
           fi
 
           echo "Packages to score: $PACKAGES"
@@ -76,6 +77,6 @@ jobs:
           cache: true
 
       - name: Score the package with pana
-        uses: bluefireteam/pana_workspace@39adcf363538c00f60c1533a89373958bcbd3941 # v0.1.1
+        uses: bluefireteam/pana_workspace@f80944ddfa8fed1a6625123c8fd1ffec2d9cbb82 # v0.1.2
         with:
           packages: ${{ matrix.package }}

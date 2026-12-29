@@ -365,6 +365,47 @@ void main() {
     });
   });
 
+  group('runWithoutRetryDelays', () {
+    test('retries at once instead of after the delay', () {
+      fakeAsync((async) {
+        var attempts = 0;
+        String? result;
+        unawaited(
+          runWithoutRetryDelays(
+            () => retry(
+              () {
+                attempts++;
+                if (attempts < 3) throw const FormatException('fail');
+                return 'ok';
+              },
+              options: const SupabaseRetryOptions(
+                initialDelay: Duration(hours: 1),
+              ),
+              retryAfter: (_) => const Duration(seconds: 10),
+            ),
+          ).then((value) => result = value),
+        );
+        async.elapse(Duration.zero);
+        expect(attempts, 3);
+        expect(result, 'ok');
+      });
+    });
+
+    test('keeps the number of retries', () async {
+      var attempts = 0;
+      await expectLater(
+        runWithoutRetryDelays(
+          () => retry<String>(() {
+            attempts++;
+            throw const FormatException('fail');
+          }, options: const SupabaseRetryOptions(count: 2)),
+        ),
+        throwsA(isA<FormatException>()),
+      );
+      expect(attempts, 3);
+    });
+  });
+
   group('parseRetryAfter', () {
     final now = DateTime.utc(2015, 10, 21, 7, 28);
 
@@ -407,6 +448,16 @@ void main() {
         }),
         isNull,
       );
+    });
+
+    test('caps a number of seconds too large for a Duration', () {
+      for (final value in ['2305843009213693952', '1' * 40]) {
+        expect(
+          parse({'retry-after': value}),
+          greaterThan(const Duration(days: 365)),
+          reason: value,
+        );
+      }
     });
 
     test('ignores a missing, zero, negative or unparseable value', () {
@@ -476,6 +527,63 @@ void main() {
         () => SupabaseRetryOptions(randomizationFactor: 1.5),
         throwsA(isA<AssertionError>()),
       );
+    });
+  });
+
+  group('FullJitterRetryPolicy', () {
+    const policy = FullJitterRetryPolicy(
+      count: 3,
+      initialDelay: Duration(seconds: 1),
+      maxDelay: Duration(seconds: 30),
+    );
+
+    test('the longest delay doubles for every retry up to maxDelay', () {
+      return runWithRetryJitter(1, () async {
+        expect(policy.delay(0), const Duration(seconds: 1));
+        expect(policy.delay(1), const Duration(seconds: 2));
+        expect(policy.delay(2), const Duration(seconds: 4));
+        expect(policy.delay(10), const Duration(seconds: 30));
+      });
+    });
+
+    test('the delay is the jitter fraction of the longest delay', () async {
+      await runWithRetryJitter(0.5, () async {
+        expect(policy.delay(2), const Duration(seconds: 2));
+      });
+      await runWithRetryJitter(0, () async {
+        expect(policy.delay(2), Duration.zero);
+      });
+    });
+
+    test('a random delay lies between zero and the longest delay', () {
+      for (var i = 0; i < 100; i++) {
+        expect(
+          policy.delay(1).inMicroseconds,
+          inInclusiveRange(0, const Duration(seconds: 2).inMicroseconds),
+        );
+      }
+    });
+
+    test('retry waits the delay of the policy', () {
+      fakeAsync((async) {
+        var attempts = 0;
+        unawaited(
+          runWithRetryJitter(
+            0.5,
+            () => retry(() {
+              attempts++;
+              if (attempts == 1) throw const FormatException('fail');
+              return 'ok';
+            }, options: policy),
+          ),
+        );
+        async.flushMicrotasks();
+        expect(attempts, 1);
+        async.elapse(const Duration(milliseconds: 499));
+        expect(attempts, 1);
+        async.elapse(const Duration(milliseconds: 1));
+        expect(attempts, 2);
+      });
     });
   });
 }

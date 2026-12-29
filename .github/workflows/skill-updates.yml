@@ -1,0 +1,51 @@
+name: Skill updates
+
+on:
+  pull_request:
+    types:
+      - opened
+      - edited
+      - synchronize
+      - reopened
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  check:
+    name: Check the package skills were considered
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require a skill update or a note that none is needed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          files=$(gh api --paginate "repos/$REPOSITORY/pulls/$NUMBER/files" --jq '.[].filename')
+          if grep -q '^skills_src/' <<< "$files"; then
+            echo "The pull request updates skills_src/."
+            exit 0
+          fi
+          code=$(grep -E '^(packages/[^/]+/lib/|MIGRATION\.md$)' <<< "$files" | grep -v '/lib/src/version\.dart$' || true)
+          if [ -z "$code" ]; then
+            echo "The pull request changes no package code."
+            exit 0
+          fi
+          if grep -qi '^Skills: no change' <<< "$BODY"; then
+            echo "The description says the skills need no change."
+            exit 0
+          fi
+          echo "::error::This pull request changes package code but not skills_src/."
+          echo "If it changes behavior or API that a package skill describes, update the skill."
+          echo "Otherwise add the line 'Skills: no change' to the pull request description."
+          echo "Changed package files:"
+          echo "$code"
+          exit 1

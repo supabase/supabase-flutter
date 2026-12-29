@@ -26,9 +26,7 @@ class Web3MockClient extends BaseClient {
     if (request is Request) {
       try {
         lastRequestBody = json.decode(request.body) as Map<String, dynamic>;
-      } catch (_) {
-        // Ignore non-JSON bodies.
-      }
+      } catch (_) {}
     }
 
     final now = DateTime.now().toIso8601String();

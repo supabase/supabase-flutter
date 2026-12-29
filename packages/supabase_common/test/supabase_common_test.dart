@@ -265,7 +265,6 @@ void main() {
       final verifier = generatePKCEVerifier();
       expect(verifier, isNot(contains('=')));
       expect(verifier, isNotEmpty);
-      // Same verifier always yields the same challenge.
       expect(
         generatePKCEChallenge(verifier),
         generatePKCEChallenge(verifier),

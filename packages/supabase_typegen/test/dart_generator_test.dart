@@ -1,13 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
-// The package version is internal; the tests read it to check the header.
 // ignore: invalid_use_of_internal_member
 import 'package:supabase_typegen/src/version.dart';
 import 'package:supabase_typegen/supabase_typegen.dart';
 import 'package:test/test.dart';
 
-import 'goldens/hostile_fixture.dart';
+import 'fixtures/hostile_fixture.dart';
 
 final _whitespace = RegExp(r'\s+');
 final _headerVersion = RegExp(r'supabase_typegen \S+ from');
@@ -90,9 +89,7 @@ void main() {
   test('split representation clauses carry no trailing comma', () {
     final code = generateDartCode(hostileSchema);
 
-    // The name is long enough that the formatter has to split the clause.
     expect(code, contains('PrivateAchievementItemProgressTblInsert._(\n'));
-    // Language versions before 3.13 reject a trailing comma there.
     expect(code, isNot(matches(RegExp(r'_json,\s*\)'))));
   });
 
@@ -198,8 +195,6 @@ void main() {
   test('keys into another schema produce no relation member', () {
     final compact = _normalize(generateDartCode(schema)).replaceAll(' ', '');
 
-    // inventory.stock references inventory.books and public.books; only the
-    // key within the schema is embeddable through PostgREST.
     expect(
       compact,
       contains(
@@ -244,7 +239,6 @@ void main() {
         "finalvalue=>postgresBytea.encode(value),},",
       ),
     );
-    // A column named like the codec cannot shadow it in the conversions.
     expect(
       compact,
       contains(
@@ -339,7 +333,6 @@ void main() {
         "PostgrestNullableColumn<BooksRow,num>('price',fromJson:_numFromJson",
       ),
     );
-    // Types the decoded JSON already is need no decoder.
     expect(compact, contains("PostgrestColumn<BooksRow,int>('id');"));
     expect(compact, contains("PostgrestColumn<BooksRow,String>('title');"));
     expect(
@@ -349,21 +342,21 @@ void main() {
     expect(
       compact,
       contains(
-        'DateTime_dateTimeFromJson(Objectjson)=>'
+        'DateTime_dateTimeFromJson(Object?json)=>'
         'postgresTimestamp.decode(jsonasString);',
       ),
     );
     expect(
       compact,
-      contains("Mood_moodFromJson(Objectjson)=>Mood.fromWire(jsonasString);"),
+      contains("Mood_moodFromJson(Object?json)=>Mood.fromWire(jsonasString);"),
     );
     expect(
       compact,
       contains(
-        "List<int>_intListFromJson(Objectjson)=>(jsonasList<dynamic>).cast();",
+        "List<int>_intListFromJson(Object?json)=>(jsonasList<dynamic>).cast();",
       ),
     );
-    expect(compact.split('_dateTimeFromJson(Objectjson)'), hasLength(2));
+    expect(compact.split('_dateTimeFromJson(Object?json)'), hasLength(2));
   });
 
   test('array and range decoders are named after their type', () {
@@ -374,7 +367,7 @@ void main() {
     expect(
       compact,
       contains(
-        "List<PostgresRange<int>>_postgresRangeOfIntListFromJson(Objectjson)"
+        "List<PostgresRange<int>>_postgresRangeOfIntListFromJson(Object?json)"
         "=>(jsonasList<dynamic>).map((element)=>PostgresRange.parse("
         "elementasString,int.parse)).toList();",
       ),
@@ -382,15 +375,14 @@ void main() {
     expect(
       compact,
       contains(
-        "List<double>_doubleListFromJson(Objectjson)=>(jsonasList<dynamic>)"
+        "List<double>_doubleListFromJson(Object?json)=>(jsonasList<dynamic>)"
         ".map((element)=>_doubleFromJson(element)).toList();",
       ),
     );
-    // A `List<String$>` enum array cannot take the `List<String>` helper.
-    expect(compact, contains("List<String>_stringListFromJson(Objectjson)"));
+    expect(compact, contains("List<String>_stringListFromJson(Object?json)"));
     expect(
       compact,
-      contains("List<String\$>_stringListFromJson\$(Objectjson)"),
+      contains("List<String\$\$>_stringListFromJson\$(Object?json)"),
     );
   });
 
@@ -431,7 +423,6 @@ void main() {
         "finalvalue=>postgresVector.encode(value.cast()),},",
       ),
     );
-    // A column named like the codec cannot shadow it in the conversions.
     expect(
       compact,
       contains(
@@ -445,7 +436,6 @@ void main() {
         "'postgres_vector':postgresVector.encode(postgresVector\$),",
       ),
     );
-    // Array elements stay in their wire representation.
     expect(compact, contains('List<String>?getembeddings=>'));
   });
 
@@ -588,8 +578,15 @@ void main() {
       compact,
       contains("PostgrestNullableColumn<NotesRow,Object>('shape');"),
     );
-    expect(compact, contains("Object?getbody=>_json['body']asObject?;"));
+    expect(
+      compact,
+      contains(
+        "PostgrestJson?getbody=>switch(_json['body']){null=>null,"
+        'finalObjectvalue=>PostgrestJson(value),};',
+      ),
+    );
     expect(compact, contains('PostgrestJson?getbody=>read(Notes.body);'));
+    expect(compact, contains("Object?getshape=>_json['shape']asObject?;"));
     expect(compact, contains('Object?getshape=>read(Notes.shape);'));
   });
 
@@ -747,7 +744,6 @@ void main() {
       generateDartCode(hostileSchema),
     ).replaceAll(' ', '');
 
-    // Two keys from postgrest_table to map: both carry the constraint hint.
     expect(
       compact,
       contains(
@@ -771,7 +767,6 @@ void main() {
       generateDartCode(hostileSchema),
     ).replaceAll(' ', '');
 
-    // Both embeds would come back under `map` otherwise.
     expect(
       compact,
       contains(
@@ -905,8 +900,6 @@ void main() {
   });
 
   test('aliases of relations that share a member name stay distinct', () {
-    // Two constraints over the same columns claim `mapByMood` and
-    // `mapByMood$`, which snake case alone would both turn into `map_by_mood`.
     final duplicated = DatabaseDescription(
       schemaNames: hostileSchema.schemaNames,
       tables: hostileSchema.tables,
@@ -941,8 +934,6 @@ void main() {
   });
 
   test('a self-referential key produces no relation member', () {
-    // PostgREST needs a computed relationship to embed a table into itself,
-    // which the fixture declares as `parent` and `children`.
     final compact = _normalize(
       generateDartCode(hostileSchema),
     ).replaceAll(' ', '');
@@ -1114,8 +1105,6 @@ void main() {
     expect(code, contains('/// Postgres enum `tenant.v1.status`.'));
     expect(code, contains('enum TenantV1Status implements PostgresValue {'));
     expect(code, contains('enum TenantV1Status\$ implements PostgresValue {'));
-    // Each column resolves to the Dart enum of its own Postgres enum even
-    // though both share the qualified string.
     expect(code, contains('TenantV1Status get mood'));
     expect(code, contains('TenantV1Status\$ get status'));
   });
@@ -1293,8 +1282,8 @@ void main() {
       ),
     );
 
-    expect(code, contains('enum Function\$ '));
-    expect(code, contains('class Function\$\$ '));
+    expect(code, contains('class Function\$ '));
+    expect(code, contains('enum Function\$\$ '));
     expect(code, isNot(contains('class Function ')));
     expect(code, isNot(contains('enum Function ')));
   });
@@ -1429,14 +1418,14 @@ void main() {
     expect(
       compact,
       contains(
-        "List<String\$>?getmoods=>(_json['moods']asList<dynamic>?)"
-        "?.map((element)=>String\$.fromWire(elementasString)).toList();",
+        "List<String\$\$>?getmoods=>(_json['moods']asList<dynamic>?)"
+        "?.map((element)=>String\$\$.fromWire(elementasString)).toList();",
       ),
     );
     expect(
       compact,
       contains(
-        "'moods':(moodsasList<Object?>?)?.cast<String\$>()"
+        "'moods':(moodsasList<Object?>?)?.cast<String\$\$>()"
         ".map((element)=>element.wireName).toList(),",
       ),
     );
@@ -1491,7 +1480,6 @@ void main() {
         "('spans'",
       ),
     );
-    // Elements without a conversion keep the lazy cast.
     expect(
       compact,
       contains(
@@ -1734,7 +1722,7 @@ void main() {
       compact,
       contains(
         "staticconstmoodsByWeight=PostgrestComputedField<PostgrestTableRow,"
-        "List<String\$>>('moods_by_weight',fromJson:_stringListFromJson\$,);",
+        "List<String\$\$>>('moods_by_weight',fromJson:_stringListFromJson\$,);",
       ),
     );
     expect(
@@ -1745,11 +1733,11 @@ void main() {
       ),
     );
     expect(
-      'List<String\$>_stringListFromJson\$(Objectjson)'.allMatches(compact),
+      'List<String\$\$>_stringListFromJson\$(Object?json)'.allMatches(compact),
       hasLength(1),
     );
     expect(
-      'Uint8List_uint8ListFromJson(Objectjson)'.allMatches(compact),
+      'Uint8List_uint8ListFromJson(Object?json)'.allMatches(compact),
       hasLength(1),
     );
   });
@@ -1843,8 +1831,6 @@ void main() {
           schema: 'public',
           name: 'authors',
           columns: [id],
-          // PostgREST resolves `authors(*)` on books to this function, so the
-          // detected foreign key embed is unreachable by its plain name.
           computedRelationships: [
             ComputedRelationshipDescription(
               name: 'books',
@@ -2017,6 +2003,85 @@ void main() {
 
       expect(code, contains("get createdAt => _json['created_at']"));
       expect(code, contains(r"get createdAt$CreatedAt => _json['CreatedAt']"));
+    });
+
+    test('a table of another schema does not take a public name', () {
+      final code = generate(
+        tables: [
+          table('inventory_books'),
+          TableDescription(
+            schema: 'inventory',
+            name: 'books',
+            columns: [textColumn('id')],
+          ),
+        ],
+      );
+
+      final compact = _normalize(code).replaceAll(' ', '');
+
+      expect(compact, contains("PostgrestTable<InventoryBooksRow,"));
+      expect(compact, contains(">('inventory_books',InventoryBooksRow.new,"));
+      expect(compact, contains(r">('books',InventoryBooksRow$.new,"));
+    });
+
+    test('a check constraint enum does not take a table type name', () {
+      final code = generate(
+        tables: [
+          table('books', ['insert']),
+        ],
+        enums: const [
+          EnumDescription(
+            schema: 'public',
+            name: 'books_insert',
+            values: ['a'],
+            checkedColumn: ('books', 'insert'),
+          ),
+        ],
+      );
+
+      expect(code, contains('extension type const BooksInsert._('));
+      expect(code, contains(r'enum BooksInsert$ '));
+    });
+
+    test('a JSON Schema object does not take a table type name', () {
+      final code = generate(
+        tables: [
+          TableDescription(
+            schema: 'public',
+            name: 'books',
+            columns: [
+              textColumn('id'),
+              const ColumnDescription(
+                name: 'row',
+                postgresFormat: 'jsonb',
+                typeKind: ColumnTypeKind.json,
+                isRequired: false,
+                hasDefault: false,
+                isNullable: true,
+                jsonSchema: JsonSchemaObject([
+                  JsonSchemaProperty(
+                    name: 'title',
+                    type: JsonSchemaScalar(JsonSchemaScalarKind.string),
+                    isRequired: true,
+                  ),
+                ]),
+              ),
+            ],
+          ),
+        ],
+      );
+
+      expect(code, contains('extension type const BooksRow('));
+      expect(code, contains(r'extension type const BooksRow$.fromJson('));
+    });
+
+    test('a quoted table name does not take the lowercase one', () {
+      final code = generate(tables: [table('Books'), table('books')]);
+
+      final compact = _normalize(code).replaceAll(' ', '');
+
+      expect(compact, contains(">('books',BooksRow.new,"));
+      expect(compact, contains(r">('Books',BooksRow$.new,"));
     });
 
     test('a label named unknown keeps its name', () {
@@ -2239,6 +2304,53 @@ void main() {
         ),
       );
       expect(code, contains('get: get, );'));
+    });
+
+    test('a function named like a member of PostgrestRpc is suffixed', () {
+      final code = _normalize(
+        generateDartCode(
+          withFunctions([
+            for (final name in ['call', 'rows', 'value', 'with_executor'])
+              FunctionDescription(
+                schema: 'public',
+                name: name,
+                overloads: [
+                  FunctionOverloadDescription(
+                    arguments: [argument('id')],
+                    result: const FunctionNoResult(),
+                  ),
+                ],
+              ),
+          ]),
+        ),
+      );
+
+      for (final member in ['call', 'rows', 'value', 'withExecutor']) {
+        expect(code, contains('PostgrestTypedBuilder<void> $member\$('));
+        expect(code, isNot(contains('PostgrestTypedBuilder<void> $member(')));
+      }
+    });
+
+    test('an argument named like withExecutor is suffixed', () {
+      final code = _normalize(
+        generateDartCode(
+          withFunctions([
+            FunctionDescription(
+              schema: 'public',
+              name: 'run',
+              overloads: [
+                FunctionOverloadDescription(
+                  arguments: [argument('with_executor')],
+                  result: const FunctionNoResult(),
+                ),
+              ],
+            ),
+          ]),
+        ),
+      );
+
+      expect(code, contains(r'required int withExecutor$,'));
+      expect(code, contains(r"arguments: {'with_executor': withExecutor$},"));
     });
 
     test('the overload with the fewest arguments keeps the plain name', () {

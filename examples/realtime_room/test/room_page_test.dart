@@ -35,7 +35,6 @@ void main() {
     tester,
   ) async {
     httpClient.stubHandler((request) {
-      // The row commits after the read's snapshot, so only the stream has it.
       realtime.emitPostgresChange(
         table: 'messages',
         event: PostgresChangeEvent.insert,
@@ -57,7 +56,6 @@ void main() {
     tester,
   ) async {
     httpClient.stubHandler((request) {
-      // The read's snapshot still has the row the stream reports deleted.
       realtime.emitPostgresChange(
         table: 'messages',
         event: PostgresChangeEvent.delete,
@@ -100,8 +98,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('deleted while away'), findsOneWidget);
 
-    // The app goes to the background, the operating system closes the
-    // realtime connection, and the table changes before the app comes back.
     _moveLifecycle(tester, const [
       AppLifecycleState.inactive,
       AppLifecycleState.hidden,
@@ -137,7 +133,6 @@ void main() {
     _emitReplicationReady(realtime);
     await tester.pumpAndSettle();
 
-    // A client still on v2 sends the data next to `type` and `event`.
     realtime.emit(
       RealtimeMessage(
         topic: _topic,
@@ -203,7 +198,6 @@ Future<void> _pumpUntil(
   const step = Duration(milliseconds: 100);
   for (var waited = Duration.zero; waited < timeout && !condition();) {
     await tester.pump(step);
-    // Lets futures that complete outside the fake async zone resume.
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     waited += step;
   }

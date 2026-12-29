@@ -5,18 +5,18 @@ import 'package:supabase/supabase.dart';
 class PostgrestClientOptions {
   const PostgrestClientOptions({
     this.schema = 'public',
-    this.retryOptions = const SupabaseRetryOptions(),
+    this.autoRetry = true,
     this.requestTimeout,
   });
 
   /// The Postgres schema to query, must be exposed in your Supabase project.
   final String schema;
 
-  /// Configures the automatic retry of GET and HEAD requests that fail with a
-  /// retryable status code or a network error.
+  /// Whether GET and HEAD requests that fail with a network error or a
+  /// `503` or `520` status are retried, see [PostgrestClient.autoRetry].
   ///
   /// Use `PostgrestBuilder.retry` to override it for a single request.
-  final SupabaseRetryOptions retryOptions;
+  final bool autoRetry;
 
   /// Bounds how long a single request attempt may go without progress,
   /// overriding the `requestTimeout` of `SupabaseClient`.
@@ -32,12 +32,12 @@ class PostgrestClientOptions {
   /// Returns a copy with the given fields replaced.
   PostgrestClientOptions copyWith({
     String? schema,
-    SupabaseRetryOptions? retryOptions,
+    bool? autoRetry,
     Duration? requestTimeout,
   }) {
     return PostgrestClientOptions(
       schema: schema ?? this.schema,
-      retryOptions: retryOptions ?? this.retryOptions,
+      autoRetry: autoRetry ?? this.autoRetry,
       requestTimeout: requestTimeout ?? this.requestTimeout,
     );
   }
@@ -163,18 +163,16 @@ class AuthClientOptions {
 /// Configuration for the storage client used by `SupabaseClient.storage`.
 class StorageClientOptions {
   const StorageClientOptions({
-    this.retryOptions = const SupabaseRetryOptions(count: 0),
+    this.autoRetry = true,
     this.useNewHostname = false,
     this.requestTimeout,
     this.resumableUploadOptions = const ResumableUploadOptions(),
   });
 
-  /// Configures how an upload that failed due to a network interruption is
-  /// retried.
-  ///
-  /// Uploads are not retried unless `SupabaseRetryOptions.count` is above
-  /// zero, since repeating one costs bandwidth.
-  final SupabaseRetryOptions retryOptions;
+  /// Whether a request that only reads, such as a download or a listing, is
+  /// retried after a network error or a transient error status, see
+  /// [SupabaseStorageClient.autoRetry]. Uploads are never retried.
+  final bool autoRetry;
 
   /// Whether to rewrite legacy storage URLs to use the dedicated storage host
   /// (`<ref>.storage.supabase.co`). Enables uploads larger than 50 GB by
@@ -193,7 +191,7 @@ class StorageClientOptions {
   /// A timed-out request is cancelled and throws a
   /// `StorageTransportException` caused by a `TimeoutException`, which
   /// `downloadStream` emits on its stream once the body is flowing. A
-  /// timed-out upload attempt is retried according to [retryOptions].
+  /// timed-out read is retried according to [autoRetry].
   final Duration? requestTimeout;
 
   /// How `StorageFileApi.resumableUpload` chunks and retries, and where it
@@ -205,13 +203,13 @@ class StorageClientOptions {
 
   /// Returns a copy with the given fields replaced.
   StorageClientOptions copyWith({
-    SupabaseRetryOptions? retryOptions,
+    bool? autoRetry,
     bool? useNewHostname,
     Duration? requestTimeout,
     ResumableUploadOptions? resumableUploadOptions,
   }) {
     return StorageClientOptions(
-      retryOptions: retryOptions ?? this.retryOptions,
+      autoRetry: autoRetry ?? this.autoRetry,
       useNewHostname: useNewHostname ?? this.useNewHostname,
       requestTimeout: requestTimeout ?? this.requestTimeout,
       resumableUploadOptions:

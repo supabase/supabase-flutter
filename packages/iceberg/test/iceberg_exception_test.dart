@@ -8,7 +8,7 @@ void main() {
           'error': {'message': 'boom', 'type': ?type},
         });
 
-    final exceptions = <String, IcebergException>{
+    final exceptions = {
       'IcebergNetworkException': const IcebergNetworkException('boom'),
       'IcebergNotFoundException': fromStatus(404),
       'IcebergConflictException': fromStatus(409),

@@ -27,7 +27,7 @@ final class PostgrestCastTarget<Value extends Object> {
   /// `::float8`
   static const doublePrecision = PostgrestCastTarget(
     'float8',
-    fromJson: _toDouble,
+    fromJson: postgrestJsonToDouble,
   );
 
   /// `::boolean`

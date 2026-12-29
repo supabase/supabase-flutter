@@ -119,8 +119,6 @@ void main() {
       expect(client.channels, [channel]);
     });
 
-    // A client whose first socket closes only once [closeHandshake]
-    // completes, and whose stream cancels only after [streamCancel].
     void useSlowClosingClient(
       Completer<void> closeHandshake,
       Completer<void> streamCancel,
@@ -129,7 +127,7 @@ void main() {
         'ws://localhost:0',
         disconnectOnEmptyChannelsAfter: Duration.zero,
         transport: (url, headers) {
-          final connection = transport.call(url, headers);
+          final connection = transport(url, headers);
           if (transport.connectionCount > 1) return connection;
           final stream = StreamController<dynamic>(
             onCancel: () => streamCancel.future,
@@ -176,7 +174,6 @@ void main() {
         expect(channel.isJoined, isTrue);
         expect(transport.joinedTopics, ['realtime:second']);
 
-        // The cleanup of the old socket leaves the new one's heartbeat on.
         streamCancel.complete();
         async.elapse(client.heartbeatInterval);
         expect(sentEvents('heartbeat'), hasLength(1));
@@ -209,7 +206,7 @@ void main() {
       () {
         fakeAsync((async) {
           final closeHandshake = Completer<void>();
-          useSlowClosingClient(closeHandshake, Completer<void>()..complete());
+          useSlowClosingClient(closeHandshake, Completer()..complete());
           final first = client.channel('first').subscribe();
           async.flushMicrotasks();
           unawaited(client.removeChannel(first));
@@ -237,7 +234,7 @@ void main() {
         'disconnected', () {
       fakeAsync((async) {
         final closeHandshake = Completer<void>();
-        useSlowClosingClient(closeHandshake, Completer<void>()..complete());
+        useSlowClosingClient(closeHandshake, Completer()..complete());
         client.channel('first').subscribe();
         async.flushMicrotasks();
 
@@ -264,7 +261,7 @@ void main() {
         'the client disconnected', () {
       fakeAsync((async) {
         final closeHandshake = Completer<void>();
-        useSlowClosingClient(closeHandshake, Completer<void>()..complete());
+        useSlowClosingClient(closeHandshake, Completer()..complete());
         final first = client.channel('first').subscribe();
         async.flushMicrotasks();
         unawaited(client.removeChannel(first));
@@ -290,7 +287,7 @@ void main() {
         'ws://localhost:0',
         transport: (url, headers) {
           attempts++;
-          if (attempts > 1) return transport.call(url, headers);
+          if (attempts > 1) return transport(url, headers);
           final failing = MockIOWebSocketChannel();
           when(
             () => failing.ready,
@@ -371,7 +368,7 @@ void main() {
         expect(
           await channel.sendBroadcastMessage(
             event: 'tick',
-            payload: <String, dynamic>{},
+            payload: {},
           ),
           ChannelResponse.ok,
         );
@@ -387,7 +384,7 @@ void main() {
       for (var i = 0; i < 100; i++) {
         await channel.sendBroadcastMessage(
           event: 'tick',
-          payload: <String, dynamic>{},
+          payload: {},
         );
       }
 
@@ -403,7 +400,7 @@ void main() {
 
       final response = await channel.sendBroadcastMessage(
         event: 'tick',
-        payload: <String, dynamic>{},
+        payload: {},
       );
 
       expect(response, ChannelResponse.error);
@@ -415,7 +412,7 @@ void main() {
 
       final response = await channel.sendBroadcastMessage(
         event: 'tick',
-        payload: <String, dynamic>{},
+        payload: {},
       );
 
       expect(response, ChannelResponse.ok);
@@ -427,7 +424,7 @@ void main() {
       final channel = client.channel('room').subscribe();
       final response = channel.sendBroadcastMessage(
         event: 'tick',
-        payload: <String, dynamic>{},
+        payload: {},
       );
 
       await channel.unsubscribe();
@@ -452,7 +449,7 @@ void main() {
 
       final response = await channel.sendBroadcastMessage(
         event: 'tick',
-        payload: <String, dynamic>{},
+        payload: {},
       );
 
       expect(response, ChannelResponse.timedOut);

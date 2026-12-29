@@ -15,7 +15,7 @@ import 'utils.dart';
 void main() {
   final env = DotEnv();
 
-  env.load(); // Load env variables from .env file
+  env.load();
 
   final authUrl = getAuthUrl(env);
   final anonToken = getAnonToken(env);
@@ -361,10 +361,6 @@ void main() {
         final refreshToken = client.currentSession?.refreshToken ?? '';
         expect(refreshToken, isNotEmpty);
 
-        // A JWT that is syntactically valid but expired (exp in the past).
-        // Header: {"alg":"HS256","typ":"JWT"}
-        // Payload: {"sub":"user","exp":1}  (epoch second 1 = Jan 1, 1970)
-        // Signature: 3 zero bytes as valid base64url ("AAAA")
         const expiredAccessToken =
             'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyIiwiZXhwIjoxf'
             'Q.AAAA';
@@ -375,7 +371,6 @@ void main() {
           asyncStorage: TestAsyncStorage(),
         );
 
-        // Should fall back to _callRefreshToken and succeed.
         final session = await newClient.setSession(
           refreshToken,
           accessToken: expiredAccessToken,
@@ -425,8 +420,6 @@ void main() {
 
         expect(newClient.currentSession, isNull);
 
-        // This should work even though there's no current session,
-        // because we're providing a refreshToken parameter
         final session = await newClient.refreshSession(refreshToken);
         expect(session.accessToken, isNotEmpty);
         expect(newClient.currentSession?.accessToken, isNotEmpty);
@@ -599,8 +592,6 @@ void main() {
           'sign_in_at":"2023-04-01T08:35:05.222755878Z","role":"","updated_at":'
           '"2023-04-01T08:35:05.226938Z"},"expiresAt":1680341705}';
 
-      // These 3 are bundled and in sum 1 refresh token requests is made,
-      // because the first 3 fail in [RetryTestHttpClient]
       final sessions = await Future.wait([
         bundledClient.recoverSession(session),
         bundledClient.recoverSession(session),
@@ -627,8 +618,6 @@ void main() {
           onError: (Object error) => streamError = error,
         );
 
-        // The persisted session belongs to a different user, and its refresh
-        // token is unknown to the server.
         final expiredSession = getSessionData(
           DateTime.now().subtract(Duration(hours: 1)),
         );
@@ -727,9 +716,7 @@ void main() {
           'sign_in_at":"2023-04-01T08:35:05.222755878Z","role":"","updated_at":'
           '"2023-04-01T08:35:05.226938Z"},"expiresAt":1680341705}',
         );
-      } on ClientException {
-        // the method should throw
-      }
+      } on ClientException catch (_) {}
       expect(httpClient.retryCount, 4);
       expect((await event).event, AuthChangeEvent.signedIn);
     });
@@ -765,7 +752,6 @@ void main() {
           'Unverified email with spotify. A confirmation email has been sent '
           'to your spotify email';
 
-      // Supabase Auth returns a URL with `#` even when using pkce flow.
       final urlWithoutAccessToken = Uri.parse(
         'http://my-callback-url.com/#error=unauthorized_client&error_code=401&error_description=${Uri.encodeComponent(errorMessage)}',
       );
@@ -796,16 +782,6 @@ void main() {
       );
     });
 
-    // Regression test for
-    // https://github.com/supabase/supabase-flutter/issues/1158
-    //
-    // On cold start both `recoverSession` and the auto-refresh tick (fired when
-    // the app resumes) can try to refresh the same persisted, expired session.
-    // If one of them refreshes first, the refresh token serialized in the
-    // session string handed to `recoverSession` becomes stale. Reusing it made
-    // the server respond with `refresh_token_already_used`, signing the user
-    // out. `recoverSession` must instead detect the already valid in-memory
-    // session and return it.
     test(
       'does not reuse a stale refresh token after another refresh',
       () async {
@@ -813,8 +789,6 @@ void main() {
           DateTime.now().subtract(const Duration(hours: 1)),
         ).sessionString;
 
-        // First recovery refreshes the expired session, advancing the in-memory
-        // session onto a brand new refresh token.
         final first = await client.recoverSession(expiredSessionString);
         expect(first.isExpired, isFalse);
         expect(httpClient.refreshCount, 1);
@@ -827,14 +801,9 @@ void main() {
           onError: (_) {},
         );
 
-        // Second recovery uses the same (now stale) persisted session, as
-        // happens when a second code path recovers the session it read before
-        // the first refresh completed. It must not resend the already-used
-        // refresh token.
         final second = await client.recoverSession(expiredSessionString);
         expect(second.isExpired, isFalse);
 
-        // No second refresh request was made and the user stays signed in.
         expect(httpClient.refreshCount, 1);
         await pumpEventQueue();
         expect(signedOut, isFalse);

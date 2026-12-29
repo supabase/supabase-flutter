@@ -343,8 +343,38 @@ void main() {
 
       expect(rule.id, 'expire-history');
       expect(rule.status, LifecycleRuleStatus.disabled);
-      expect(rule.noncurrentVersionExpiration.noncurrentDays, 30);
-      expect(rule.noncurrentVersionExpiration.newerNoncurrentVersions, 2);
+      expect(rule.noncurrentVersionExpiration?.noncurrentDays, 30);
+      expect(rule.noncurrentVersionExpiration?.newerNoncurrentVersions, 2);
+    });
+
+    test('fromJson parses a rule with only the abort action', () {
+      final rule = LifecycleRule.fromJson({
+        'id': 'abort-uploads',
+        'status': 'Enabled',
+        'filter': <String, dynamic>{},
+        'abortIncompleteMultipartUpload': {'daysAfterInitiation': 3},
+      });
+
+      expect(rule.noncurrentVersionExpiration, isNull);
+      expect(rule.abortIncompleteMultipartUpload?.daysAfterInitiation, 3);
+    });
+
+    test('toJson sends both actions of a rule', () {
+      const rule = LifecycleRule(
+        noncurrentVersionExpiration: NoncurrentVersionExpiration(
+          noncurrentDays: 7,
+        ),
+        abortIncompleteMultipartUpload: AbortIncompleteMultipartUpload(
+          daysAfterInitiation: 3,
+        ),
+      );
+
+      expect(rule.toJson(), {
+        'status': 'Enabled',
+        'filter': <String, dynamic>{},
+        'noncurrentVersionExpiration': {'noncurrentDays': 7},
+        'abortIncompleteMultipartUpload': {'daysAfterInitiation': 3},
+      });
     });
 
     test('toJson sends the empty filter and omits what is unset', () {

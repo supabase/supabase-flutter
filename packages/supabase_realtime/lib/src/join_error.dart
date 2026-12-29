@@ -1,77 +1,24 @@
 import 'package:meta/meta.dart';
 
-/// What a channel does after the server answered its join with an error.
+/// Whether a join error [response] marks the error as permanent with
+/// `retryable` set to `false`, which ends the subscription instead of
+/// rejoining it.
 @internal
-enum JoinRecovery {
-  /// Retrying as is cannot succeed, so the channel stops rejoining.
-  fail,
+bool endsSubscription(Object? response) =>
+    response is Map && response['retryable'] == false;
 
-  /// A fresh access token can fix it, so the channel refreshes the token and
-  /// rejoins once.
-  refreshToken,
+/// Whether a join error [reason] carries one of the rate limit codes after
+/// which the next rejoin waits the long rejoin delay.
+@internal
+bool isRateLimited(String reason) =>
+    _rateLimitCodes.contains(joinErrorCode(reason));
 
-  /// The server applied a rate limit, so the channel waits the long rejoin
-  /// delay.
-  backOff,
-
-  /// The channel rejoins after the next step of the rejoin backoff.
-  retry;
-
-  /// Classifies a join error [reason], `<code>: <message>` or one of the bare
-  /// strings the server sends without a code.
-  ///
-  /// The server's catalog at
-  /// https://github.com/supabase/realtime/blob/main/ERROR_CODES.md does not
-  /// say which codes are permanent, so a code is fatal here when the server
-  /// would give the same answer on a retry.
-  static JoinRecovery classify(String reason) {
-    final code = joinErrorCode(reason);
-    if (code != null) {
-      if (code == 'InvalidJWTToken' && reason.contains('expired')) {
-        return refreshToken;
-      }
-      if (_fatalCodes.contains(code)) {
-        return fail;
-      }
-      if (_rateLimitCodes.contains(code)) {
-        return backOff;
-      }
-      return retry;
-    }
-    if (reason.contains('Token has expired')) {
-      return refreshToken;
-    }
-    if ((reason.contains('Too many') && reason.contains('per second')) ||
-        reason.contains('rate limit')) {
-      return backOff;
-    }
-    if (reason.contains('You no longer have permission')) {
-      return fail;
-    }
-    return retry;
-  }
-
-  static const _fatalCodes = {
-    'TopicNameRequired',
-    'MalformedJWT',
-    'JwtSignatureError',
-    'JwtSignerError',
-    'InvalidJWTToken',
-    'Unauthorized',
-    'PrivateOnly',
-    'TenantNotFound',
-    'RealtimeDisabledForTenant',
-    'RealtimeDisabledForConfiguration',
-    'UnableToReplayMessages',
-  };
-
-  static const _rateLimitCodes = {
-    'ChannelRateLimitReached',
-    'ConnectionRateLimitReached',
-    'ClientJoinRateLimitReached',
-    'DatabaseConnectionRateLimitReached',
-  };
-}
+const _rateLimitCodes = {
+  'ChannelRateLimitReached',
+  'ConnectionRateLimitReached',
+  'ClientJoinRateLimitReached',
+  'DatabaseConnectionRateLimitReached',
+};
 
 /// The code in front of the first `:` of a join error [reason], or `null` for
 /// the reasons the server sends without one. A prefix with whitespace is

@@ -65,11 +65,7 @@ class _MyWidgetState extends State<MyWidget> {
           _user = user;
         });
       },
-      onError: (error, stackTrace) {
-        // Network errors (e.g. offline) are emitted as stream errors.
-        // Handle or log them here; omitting this handler causes an unhandled
-        // exception when the device has no connectivity.
-      },
+      onError: (error, stackTrace) {},
     );
   }
 

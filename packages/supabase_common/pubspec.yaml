@@ -1,6 +1,6 @@
 name: supabase_common
 description: Shared internal utilities used across the Supabase Dart and Flutter client packages.
-version: 3.0.0-dev.14
+version: 3.0.0-dev.15
 homepage: 'https://supabase.com'
 repository: 'https://github.com/supabase/supabase-flutter/tree/main/packages/supabase_common'
 issue_tracker: 'https://github.com/supabase/supabase-flutter/issues'
@@ -10,7 +10,7 @@ topics:
   - utilities
 
 environment:
-  sdk: '>=3.9.0 <4.0.0'
+  sdk: ^3.9.0
 
 resolution: workspace
 

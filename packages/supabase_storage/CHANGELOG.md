@@ -1,3 +1,16 @@
+## 3.0.0-dev.20
+
+ - **FIX**(storage): accept any Cache-Control value in FileOptions.cacheControl ([#2415](https://github.com/supabase/supabase-flutter/issues/2415)). ([a975c044](https://github.com/supabase/supabase-flutter/commit/a975c044c774c3991bfc47949abd2dacddea2064))
+ - **FEAT**(storage): support the abortIncompleteMultipartUpload lifecycle action ([#2402](https://github.com/supabase/supabase-flutter/issues/2402)). ([f773a869](https://github.com/supabase/supabase-flutter/commit/f773a869908fe2af1dc8d495240488cee29ce938))
+
+## 3.0.0-dev.19
+
+> Note: This release has breaking changes.
+
+ - **REFACTOR**: remove code comments ([#2386](https://github.com/supabase/supabase-flutter/issues/2386)). ([53dcfa63](https://github.com/supabase/supabase-flutter/commit/53dcfa63a403e7a53a89ba8406696586ecf21281))
+ - **DOCS**(storage): describe list key as the last path segment and note FeatureNotEnabled ([#2368](https://github.com/supabase/supabase-flutter/issues/2368)). ([a5e314d4](https://github.com/supabase/supabase-flutter/commit/a5e314d42c8bff63aaa603386f7d4b86064ab845))
+ - **BREAKING** **FEAT**: align PostgREST and Storage automatic retry with the auto_retry specs ([#2379](https://github.com/supabase/supabase-flutter/issues/2379)). ([0d4ea14e](https://github.com/supabase/supabase-flutter/commit/0d4ea14eed98e256bee3e0b4ffff0b49c1d0038f))
+
 ## 3.0.0-dev.18
 
  - **FIX**: let a custom X-Client-Info in any casing replace the default ([#2337](https://github.com/supabase/supabase-flutter/issues/2337)). ([c1a5b413](https://github.com/supabase/supabase-flutter/commit/c1a5b413276cdd5684a3159776ff6aacf654b289))

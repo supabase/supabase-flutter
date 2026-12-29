@@ -11,8 +11,6 @@ import 'package:supabase/supabase.dart';
 @experimental
 class SupabaseTypedQueryBuilder<Row, Insert, Update>
     extends PostgrestTypedQueryBuilder<Row, Insert, Update> {
-  // The query builder is also kept as a field to expose [stream], so it
-  // cannot become a super parameter.
   // ignore: use_super_parameters
   const SupabaseTypedQueryBuilder(
     SupabaseQueryBuilder queryBuilder,

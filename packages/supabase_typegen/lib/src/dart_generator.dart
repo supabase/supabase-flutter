@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:dart_style/dart_style.dart';
 import 'package:pub_semver/pub_semver.dart';
 
@@ -92,9 +93,6 @@ String generateDartCode(
             shape.typeKind == ColumnTypeKind.binary ||
             shape.elementTypeKind == ColumnTypeKind.binary,
       );
-  // Caller-provided values are encoded before they are written into source:
-  // a line terminator in a schema name would escape the comment, and a
-  // quote in the import URI would escape the import string.
   final schemasComment = database.schemaNames
       .map((name) => name.replaceAll(_lineTerminators, ' '))
       .join(', ');
@@ -104,14 +102,47 @@ String generateDartCode(
   final decoders = _DecoderRegistry();
   final omitted = _OmittedSentinel();
 
+  final tables = [
+    for (final table in database.tables)
+      if (table.columns.isNotEmpty) table,
+  ];
+  final tableNames = <(String, String), _TableNames>{};
+  final claims = [
+    for (final table in tables)
+      (
+        rank: _claimRank(table.schema, table.name),
+        claim: () => tableNames[(table.schema, table.name)] = _TableNames.claim(
+          table,
+          typeNames,
+        ),
+      ),
+    for (final enumDescription in database.enums)
+      (
+        rank: _claimRank(
+          enumDescription.schema,
+          enumDescription.name,
+          isEnum: true,
+          isDerived: enumDescription.checkedColumn != null,
+        ),
+        claim: () =>
+            schemaTypeNames.enums[_enumKey(enumDescription)] = typeNames.claim(
+              _typeBaseName(enumDescription.schema, enumDescription.name),
+            ),
+      ),
+  ];
+  for (final (:claim, rank: _) in claims.sortedByCompare(
+    (entry) => entry.rank,
+    (a, b) => a.compareTo(b),
+  )) {
+    claim();
+  }
+
   for (final enumDescription in database.enums) {
-    final baseName = _typeBaseName(
-      enumDescription.schema,
-      enumDescription.name,
+    _writeEnum(
+      buffer,
+      enumDescription,
+      schemaTypeNames.enums[_enumKey(enumDescription)]!,
     );
-    final typeName = typeNames.claim(baseName);
-    schemaTypeNames.enums[_enumKey(enumDescription)] = typeName;
-    _writeEnum(buffer, enumDescription, typeName);
   }
 
   for (final table in database.tables) {
@@ -129,14 +160,6 @@ String generateDartCode(
     }
   }
 
-  final tables = [
-    for (final table in database.tables)
-      if (table.columns.isNotEmpty) table,
-  ];
-  final tableNames = {
-    for (final table in tables)
-      (table.schema, table.name): _TableNames.claim(table, typeNames),
-  };
   final tableMembers = {
     for (final table in tables)
       (table.schema, table.name): _TableMembers.claim(
@@ -175,8 +198,6 @@ String generateDartCode(
     decoders,
     omitted,
   );
-  // Claimed after every other name, so adding the extensions moves no name
-  // an earlier version generated.
   final partialRowTypes = [
     for (final (index, table) in tables.indexed)
       partialRowWriters[index](
@@ -221,6 +242,7 @@ String generateDartCode(
     ..writeln()
     ..writeln('// The typed table access API is still experimental.')
     ..writeln('// ignore_for_file: experimental_member_use')
+    ..writeln('// ignore_for_file: type=lint')
     ..writeln();
   if (usesBinaryColumns) {
     header
@@ -241,6 +263,26 @@ String generateDartCode(
 /// alone for `public`, prefixed with the schema for any other schema.
 String _typeBaseName(String schema, String name) =>
     schema == 'public' ? pascalCase(name) : pascalCase('${schema}_$name');
+
+/// The order in which a table or enum claims its type names, lowest first,
+/// so a name goes to the object that naturally owns it, whichever schema
+/// objects are generated. An object claiming earlier takes the name from one
+/// claiming later, which then gets `\$`.
+///
+/// Objects of `public` come before those of other schemas, objects with a
+/// lowercase name before quoted ones, tables before enums, and check
+/// constraint enums, named after their table and column, after all of them.
+/// JSON Schema objects claim their names after every rank.
+int _claimRank(
+  String schema,
+  String name, {
+  bool isEnum = false,
+  bool isDerived = false,
+}) =>
+    (isDerived ? 8 : 0) +
+    (schema == 'public' ? 0 : 4) +
+    (_lowercaseName.hasMatch(name) ? 0 : 2) +
+    (isEnum ? 1 : 0);
 
 /// The name a schema object is referred to by in documentation: bare for
 /// `public`, schema-qualified otherwise, with line terminators replaced so
@@ -338,7 +380,6 @@ void _writeEnum(
     enumDescription.values,
     reserved: reserved,
   );
-  // A label named unknown keeps the name, so the fallback gives way to it.
   final unknownName = _claimName({
     ...reserved,
     ...valueNames.values,
@@ -453,9 +494,6 @@ class _TableMembers {
 
   factory _TableMembers.claim(TableDescription table, Set<String> typeNames) {
     final columns = [for (final column in table.columns) column.name];
-    // The row getters and the value constructor parameters share their
-    // names, and both are in scope where the generated conversions call
-    // the codecs, so a column of such a name may not claim it.
     final rowMembers = _uniqueMemberNames(
       columns,
       reserved: {...typeNames, 'toJson', ..._codecs},
@@ -468,7 +506,6 @@ class _TableMembers {
     return _TableMembers(
       rowMembers: rowMembers,
       columnMembers: columnMembers,
-      // Computed fields share the namespace with the column constants.
       computedFieldMembers: _uniqueMemberNames(
         [for (final field in table.computedFields) field.name],
         reserved: {'table', ...typeNames, ...columnMembers.values},
@@ -619,12 +656,8 @@ List<_RelationMember> _relationMembers(
       keyDescription: 'the foreign key "${relationship.foreignKeyName}"',
     );
     final columns = relationship.sourceColumns.join('_');
-    // `By` names the key this table holds, `Via` the key the other table
-    // holds.
     final byColumns = 'By${pascalCase(columns)}';
     final viaColumns = 'Via${pascalCase(columns)}';
-    // Several relationships between the same two tables make the plain
-    // table name ambiguous for PostgREST, so the embed carries the hint.
     final ambiguous = relationshipCounts[_tablePair(sourceKey, targetKey)]! > 1;
 
     if (sourceKey == (table.schema, table.name)) {
@@ -1007,8 +1040,6 @@ void _writeValues(
     ..writeln('extension type const $typeName._(Map<String, dynamic> _json)')
     ..writeln('    implements Object {');
   if (writableColumns.isEmpty) {
-    // A named parameter list cannot be empty, so a table whose columns are
-    // all read-only gets a parameterless constructor.
     buffer.writeln('  $typeName() : this._({});');
   } else {
     buffer.writeln('  ${redirects ? 'factory ' : ''}$typeName({');
@@ -1066,10 +1097,6 @@ void _writeValues(
     ..writeln();
   if (!redirects) return;
 
-  // The redirecting factory above declares the parameter types, while the
-  // constructor it redirects to takes every optional column as an `Object?`
-  // defaulting to a sentinel, which tells a column left out apart from one
-  // passed as null.
   buffer
     ..writeln(
       'extension type const $targetName._(Map<String, dynamic> _json)',
@@ -1307,9 +1334,7 @@ void _writePartialRow(
     final binding = bindings[column.name]!;
     final entry = '$namespaceType.${members.columnMembers[column.name]}';
     final name = _claimName(used, members.rowMembers[column.name]!);
-    final type = column.typeKind == ColumnTypeKind.json && !binding.isJsonObject
-        ? 'PostgrestJson?'
-        : _getterType(column, binding);
+    final type = _getterType(column, binding);
     final body = binding.isJsonObject
         ? 'read($entry) as $type'
         : 'read($entry)';
@@ -1373,7 +1398,6 @@ void _writeColumnTokens(
       (_, true) => 'PostgrestNullableColumn<$rowType, ${binding.dartType}>',
       (_, false) => 'PostgrestColumn<$rowType, ${binding.dartType}>',
     };
-    // Vector and JSON columns decode their values themselves.
     final decoder =
         binding.kind == ColumnTypeKind.vector ||
             binding.kind == ColumnTypeKind.integerVector ||
@@ -1413,7 +1437,7 @@ class _DecoderRegistry {
       ..sort((a, b) => a.value.compareTo(b.value));
     for (final MapEntry(key: (type, body), value: name) in entries) {
       buffer
-        ..writeln('$type $name(Object json) => $body;')
+        ..writeln('$type $name(Object? json) => $body;')
         ..writeln();
     }
   }
@@ -1475,7 +1499,6 @@ String? _decoderBody(
   String json,
   _DecoderRegistry decoders,
 ) {
-  // Postgres sends `NaN` and `Infinity` as JSON strings.
   if (binding.kind == ColumnTypeKind.floating) {
     return 'switch ($json) { final num number => number.toDouble(), '
         'final other => double.parse(other as String) }';
@@ -1745,7 +1768,13 @@ String _boundParser(ColumnTypeKind? boundTypeKind) => switch (boundTypeKind) {
   null => '(bound) => bound',
 };
 
+/// Whether [column] is a `json` or `jsonb` column without a JSON Schema,
+/// read as a `PostgrestJson`.
+bool _isPlainJson(ColumnDescription column, _Binding binding) =>
+    column.typeKind == ColumnTypeKind.json && !binding.isJsonObject;
+
 String _getterType(ColumnDescription column, _Binding binding) {
+  if (_isPlainJson(column, binding)) return 'PostgrestJson?';
   if (binding.kind == ColumnTypeKind.json && !binding.isJsonObject) {
     return 'Object?';
   }
@@ -1759,13 +1788,14 @@ String _readExpression(
 ) {
   final access = "_json[${_stringLiteral(column.name)}]";
   final suffix = column.isNullable ? '?' : '';
+  if (_isPlainJson(column, binding)) {
+    return 'switch ($access) { null => null, '
+        'final Object value => PostgrestJson(value) }';
+  }
   if (binding.kind == ColumnTypeKind.json && !binding.isJsonObject) {
     return '$access as Object?';
   }
   if (binding.kind == ColumnTypeKind.array) {
-    // PostgREST encodes integral elements of floating point arrays as JSON
-    // integers, so converted elements go through the same conversion as the
-    // scalars instead of a lazy cast that would throw on access.
     final conversion = _readConversion(
       binding.element!,
       'element',
@@ -1853,8 +1883,6 @@ String _writeExpression(
   final listElement = cast && dartType.startsWith('List<')
       ? dartType.substring('List<'.length, dartType.length - 1)
       : null;
-  // A member chain needs the element type spelled out, while a conversion
-  // that passes the list on as an argument infers it from the parameter.
   final elementCast = listElement == null
       ? ''
       : chained
@@ -2104,7 +2132,7 @@ Iterable<_TypeShape> _functionShapes(FunctionDescription function) sync* {
 /// The members of [PostgrestRpc] a generated method may not be named like,
 /// since an instance member wins over an extension member, and the names the
 /// generated method bodies refer to.
-const _rpcMembers = {'call', 'rows', 'value'};
+const _reservedRpcMembers = {'call', 'rows', 'value', 'withExecutor'};
 
 /// The top-level codecs the generated conversions call unqualified.
 const _codecs = {'postgresBytea', 'postgresTimestamp', 'postgresVector'};
@@ -2150,7 +2178,7 @@ List<_FunctionMethod> _functionMethods(
   List<FunctionDescription> functions, {
   required Set<String> reserved,
 }) {
-  final used = {..._rpcMembers, ...reserved};
+  final used = {..._reservedRpcMembers, ...reserved};
   final methods = <_FunctionMethod>[];
   for (final function in functions) {
     final callable = [
@@ -2211,9 +2239,6 @@ String? _writeFunctions(
     functions,
     reserved: {...typeNames.taken, ..._codecs},
   );
-  // A computed field or relationship the generated code cannot call is
-  // reached through the members of its table instead, so it goes
-  // unmentioned.
   final unsupported = [
     for (final function in functions)
       for (final overload in function.overloads)
@@ -2363,7 +2388,12 @@ void _writeFunctionMethod(
   final takesGet = arguments.every(_isQueryParameter);
   final parameterNames = _uniqueMemberNames(
     [for (final argument in arguments) argument.name],
-    reserved: {...typeNames, ..._rpcMembers, ..._codecs, if (takesGet) 'get'},
+    reserved: {
+      ...typeNames,
+      ..._reservedRpcMembers,
+      ..._codecs,
+      if (takesGet) 'get',
+    },
   );
 
   String? rowTypeOf(FunctionArgumentDescription argument) =>
@@ -2456,9 +2486,6 @@ void _writeFunctionMethod(
   if (!redirects) {
     buffer.writeln('  ${call.returnType} ${method.name}($parameterList) =>');
   } else {
-    // The getter declares the parameter types, while the function it returns
-    // takes every optional argument as an `Object?` defaulting to a sentinel,
-    // which tells an argument left out apart from one passed as null.
     buffer
       ..writeln(
         '  ${call.returnType} Function($parameterList) get ${method.name} =>',
@@ -2574,8 +2601,6 @@ _FunctionCall _functionCall(
           '`${names.namespaceType}`',
         );
       }
-      // PostgREST answers a function that finds no row with an object whose
-      // every column is null.
       return value(
         '$rowType?',
         '(json) => switch (json) { final Map<String, dynamic> row '

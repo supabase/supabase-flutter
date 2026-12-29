@@ -25,56 +25,45 @@ class OtpMockClient extends BaseClient {
     final url = request.url.toString();
     final method = request.method;
 
-    // Extract request body if it's a POST request
     Map<String, dynamic>? requestBody;
     if (request is Request) {
       try {
         requestBody = json.decode(request.body) as Map<String, dynamic>;
-      } catch (_) {
-        // If body is not valid JSON, ignore the error
-      }
+      } catch (_) {}
     }
 
-    // Simulate OTP request (send OTP)
     if (url.contains('/otp') && method == 'POST') {
       return _handleOtpRequest(requestBody);
     }
 
-    // Simulate OTP verification
     if (url.contains('/verify') && method == 'POST') {
       return _handleVerifyRequest(requestBody);
     }
 
-    // Simulate phone number signup
     if (url.contains('/signup') &&
         method == 'POST' &&
         requestBody?['phone'] != null) {
       return _handlePhoneSignup(requestBody);
     }
 
-    // Simulate token endpoint for password auth with phone
     if (url.contains('/token') &&
         method == 'POST' &&
         requestBody?['phone'] != null) {
       return _handlePhoneSignInWithPassword(requestBody);
     }
 
-    // Simulate reauthentication
     if (url.contains('/reauthenticate') && method == 'GET') {
       return _handleReauthenticate();
     }
 
-    // Simulate resend
     if (url.contains('/resend') && method == 'POST') {
       return _handleResend(requestBody);
     }
 
-    // Simulate updating the current user
     if (url.contains('/user') && method == 'PUT') {
       return _handleUpdateUser(requestBody);
     }
 
-    // Default response for unhandled requests
     return StreamedResponse(
       Stream.value(
         utf8.encode(jsonEncode({'error': 'Unhandled mock request'})),
@@ -85,7 +74,6 @@ class OtpMockClient extends BaseClient {
   }
 
   StreamedResponse _handleOtpRequest(Map<String, dynamic>? requestBody) {
-    // Check if it's a phone OTP request
     if (requestBody?['phone'] != null) {
       return StreamedResponse(
         Stream.value(
@@ -101,7 +89,6 @@ class OtpMockClient extends BaseClient {
       );
     }
 
-    // Check if it's an email OTP request
     if (requestBody?['email'] != null) {
       return StreamedResponse(
         Stream.value(
@@ -117,7 +104,6 @@ class OtpMockClient extends BaseClient {
       );
     }
 
-    // Invalid OTP request
     return StreamedResponse(
       Stream.value(
         utf8.encode(
@@ -135,7 +121,6 @@ class OtpMockClient extends BaseClient {
   StreamedResponse _handleVerifyRequest(Map<String, dynamic>? requestBody) {
     final now = DateTime.now().toIso8601String();
 
-    // OTP token verification response
     return StreamedResponse(
       Stream.value(
         utf8.encode(
@@ -361,15 +346,12 @@ class ChannelMockClient extends BaseClient {
       try {
         lastRequestBody = json.decode(request.body) as Map<String, dynamic>;
         lastChannelUsed = lastRequestBody?['channel'];
-      } catch (_) {
-        // If body is not valid JSON, ignore the error
-      }
+      } catch (_) {}
     }
 
     final url = request.url.toString();
     final method = request.method;
 
-    // Special handling for verify OTP endpoint
     if (url.contains('/verify') && method == 'POST') {
       final now = DateTime.now().toIso8601String();
 
@@ -407,7 +389,6 @@ class ChannelMockClient extends BaseClient {
       );
     }
 
-    // Default response for other requests
     return StreamedResponse(
       Stream.value(
         utf8.encode(
@@ -464,7 +445,6 @@ class ConditionalErrorClient extends BaseClient {
     final method = request.method;
 
     if (url.contains('/verify') && method == 'POST') {
-      // Simulate expired OTP
       return StreamedResponse(
         Stream.value(
           utf8.encode(
@@ -480,7 +460,6 @@ class ConditionalErrorClient extends BaseClient {
     }
 
     if (url.contains('/token') && method == 'POST') {
-      // Simulate wrong password
       return StreamedResponse(
         Stream.value(
           utf8.encode(
@@ -504,7 +483,6 @@ class ConditionalErrorClient extends BaseClient {
       }
 
       if (body?['phone'] != null) {
-        // Simulate phone number already exists
         return StreamedResponse(
           Stream.value(
             utf8.encode(
@@ -520,7 +498,6 @@ class ConditionalErrorClient extends BaseClient {
       }
     }
 
-    // Simulate unknown error for other requests
     return StreamedResponse(
       Stream.value(
         utf8.encode(

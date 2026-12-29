@@ -9,7 +9,6 @@ import 'package:test/test.dart';
 void main() {
   const url = 'https://project.supabase.co/auth/v1';
 
-  // The tabs of a browser share their storage.
   late MemoryAuthAsyncStorage storage;
 
   setUp(() => storage = MemoryAuthAsyncStorage());

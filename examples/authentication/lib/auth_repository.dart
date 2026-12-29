@@ -20,8 +20,6 @@ class AuthRepository {
   /// the server could not end it, although this device is signed out.
   Future<void> signOut() => _client.auth.signOut();
 
-  // Email & password ---------------------------------------------------------
-
   /// Creates an account with an email and password. Email confirmations are
   /// disabled in the shared config, so this returns a session right away.
   Future<AuthResponse> signUpWithPassword({
@@ -67,8 +65,6 @@ class AuthRepository {
     return _client.auth.updateUser(UserAttributes(password: password));
   }
 
-  // Magic link & email OTP ---------------------------------------------------
-
   /// Sends a passwordless sign in email containing both a magic link and a
   /// one-time code. `shouldCreateUser` lets a brand new email sign up on its
   /// first code.
@@ -96,8 +92,6 @@ class AuthRepository {
     );
   }
 
-  // Phone (SMS OTP) ----------------------------------------------------------
-
   /// Sends a one-time code over SMS, creating the user if this phone number has
   /// not signed in before.
   Future<void> sendPhoneOtp(String phone) {
@@ -116,8 +110,6 @@ class AuthRepository {
     );
   }
 
-  // OAuth social -------------------------------------------------------------
-
   /// Starts an OAuth flow with the given [provider]. On web this redirects the
   /// current page; on mobile and desktop it opens the provider in a browser and
   /// returns to the app through the deep link registered as [redirectTo]. The
@@ -125,8 +117,6 @@ class AuthRepository {
   Future<bool> signInWithOAuth(OAuthProvider provider, {String? redirectTo}) {
     return _client.auth.signInWithOAuth(provider, redirectTo: redirectTo);
   }
-
-  // Anonymous ----------------------------------------------------------------
 
   /// Signs in without any credentials, creating a throwaway anonymous user.
   Future<Session> signInAnonymously() {
@@ -143,8 +133,6 @@ class AuthRepository {
       UserAttributes(email: email, password: password),
     );
   }
-
-  // Multi-factor authentication (TOTP) ---------------------------------------
 
   /// Starts enrolling a TOTP factor. The response carries the secret and a QR
   /// code to show the user so they can add it to their authenticator app.

@@ -311,9 +311,8 @@ final httpClient = MockSupabaseHttpClient()
 `stubError` takes the exception to throw, usually the `ClientException` of
 `package:http`, and the client reports it as a `SupabaseTransportException`.
 Like every stub, it takes `times` to fail only the first requests.
-`testSupabaseClient` turns off the retries of database requests and token
-refreshes, so each failure surfaces at once instead of after the real backoff delays; pass
-`retryOptions` to exercise retry handling:
+`testSupabaseClient` turns off the retries of database and storage requests and
+token refreshes, so each failure surfaces at once instead of after the real backoff delays:
 
 ```dart test-file
 import 'package:http/http.dart';
@@ -335,6 +334,22 @@ void main() {
     );
   });
 }
+```
+
+To test retry handling, pass `autoRetry: true` and wrap the requests in
+`withoutRetryDelays`. The clients retry as they would in production, but send
+each retry at once instead of after its delay:
+
+```dart test
+final httpClient = MockSupabaseHttpClient()
+  ..stubStatuses([503, 503, 200], body: []);
+final supabase = testSupabaseClient(httpClient: httpClient, autoRetry: true);
+addTearDown(supabase.dispose);
+
+final rows = await withoutRetryDelays(() => supabase.from('todos').select());
+
+expect(rows, isEmpty);
+expect(httpClient.requests, hasLength(3));
 ```
 
 `stubText` answers with a body that is not JSON, the HTML error page of a

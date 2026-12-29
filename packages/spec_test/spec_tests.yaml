@@ -1,0 +1,15 @@
+compliance: ../../sdk-compliance.yaml
+
+generator:
+  command: [dart, run, "spec_test:generate_spec_tests"]
+
+reader:
+  command: [dart, run, "spec_test:read_spec_tests"]
+
+output:
+  auth: ../supabase_auth/test/spec
+  # client: ../supabase/test/spec
+  # database: ../postgrest/test/spec
+  # functions: ../supabase_functions/test/spec
+  # realtime: ../supabase_realtime/test/spec
+  # storage: ../supabase_storage/test/spec

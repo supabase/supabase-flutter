@@ -37,13 +37,13 @@ void main() {
     List<Object> errors,
     bool Function() isDone,
   })
-  listenToTodos() {
+  listenToTodos({bool private = false}) {
     final snapshots = <SupabaseStreamEvent>[];
     final errors = <Object>[];
     var done = false;
     final subscription = supabase
         .from('todos')
-        .stream(primaryKey: ['id'])
+        .stream(primaryKey: ['id'], private: private)
         .order('id')
         .listen(
           snapshots.add,
@@ -169,12 +169,7 @@ void main() {
       final stream = listenToTodos();
       await waitFor(() => stream.snapshots.isNotEmpty);
 
-      httpClient.stubTable(
-        'todos',
-        rows: jwtExpired,
-        statusCode: 401,
-        times: 1,
-      );
+      httpClient.stubTable('todos', rows: jwtExpired, statusCode: 401);
       await realtime.closeConnection(code: 1006);
       await waitFor(() => stream.errors.isNotEmpty);
 
@@ -185,10 +180,15 @@ void main() {
       );
       await waitFor(() => stream.snapshots.length == 2);
 
-      expect(fetchCount(), 2);
-      expect(stream.snapshots.last, [
-        {'id': 1, 'task': 'Ship it'},
-        {'id': 2, 'task': 'Test it'},
+      expect(stream.errors, [isA<PostgrestException>()]);
+      expect(stream.snapshots, [
+        [
+          {'id': 1, 'task': 'Ship it'},
+        ],
+        [
+          {'id': 1, 'task': 'Ship it'},
+          {'id': 2, 'task': 'Test it'},
+        ],
       ]);
     },
   );
@@ -359,6 +359,22 @@ void main() {
     await waitFor(() => stream.errors.isNotEmpty);
 
     expect(stream.errors.single, isA<RealtimeSubscribeException>());
+    expect(stream.isDone(), isFalse);
+  });
+
+  test('a join the server rejects for good is reported', () async {
+    httpClient.stubTable('todos', rows: []);
+    realtime.rejectNextJoin(
+      'public:todos:0',
+      reason:
+          'Unauthorized: You do not have permissions to read from this '
+          'Channel topic: public:todos:0',
+      retryable: false,
+    );
+    final stream = listenToTodos(private: true);
+    await waitFor(() => stream.snapshots.isNotEmpty);
+
+    expect(stream.errors, [isA<RealtimeSubscribeException>()]);
     expect(stream.isDone(), isFalse);
   });
 }

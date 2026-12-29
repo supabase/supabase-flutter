@@ -6,7 +6,7 @@ publish_to: 'none'
 version: 1.0.0+1
 
 environment:
-  sdk: '>=3.9.0 <4.0.0'
+  sdk: ^3.9.0
   flutter: '>=3.35.0'
 
 resolution: workspace
@@ -14,15 +14,15 @@ resolution: workspace
 dependencies:
   flutter:
     sdk: flutter
-  supabase_flutter: ^3.0.0-dev.21
+  supabase_flutter: ^3.0.0-dev.23
 
 dev_dependencies:
   supabase_lints: ^0.1.2
-  supabase_test: ^0.9.3
+  supabase_test: ^0.10.1
   # Used only by the integration test: `http` reads OTP emails from the local
   # mail server and `crypto` computes a TOTP code for the MFA flow.
   crypto: ^3.0.7
-  http: ^1.0.0
+  http: ^1.6.0
   flutter_test:
     sdk: flutter
   integration_test:

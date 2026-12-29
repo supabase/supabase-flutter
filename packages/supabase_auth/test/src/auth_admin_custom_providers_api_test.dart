@@ -11,15 +11,13 @@ import '../utils.dart';
 void main() {
   final env = DotEnv();
 
-  env.load(); // Load env variables from .env file
+  env.load();
 
   final authUrl = getAuthUrl(env);
   final serviceRoleToken = getServiceRoleToken(env);
 
   late AuthClient client;
 
-  // The reset routine does not clear custom OAuth providers, so every test
-  // uses a unique identifier and removes the provider it created.
   String newIdentifier() {
     final timestamp = DateTime.now().microsecondsSinceEpoch;
     return 'custom:flutter-test-$timestamp';
@@ -85,7 +83,6 @@ void main() {
     test('create custom provider with custom_claims_allowlist', () async {
       final identifier = newIdentifier();
       try {
-        // Exercises sending the custom_claims_allowlist field over the wire.
         final provider = await client.admin.customProviders.createProvider(
           oauth2Parameters(
             identifier,
@@ -192,7 +189,6 @@ void main() {
 
       await client.admin.customProviders.deleteProvider(identifier);
 
-      // The provider no longer exists, so fetching it fails.
       expect(
         () => client.admin.customProviders.getProvider(identifier),
         throwsA(isA<AuthException>()),

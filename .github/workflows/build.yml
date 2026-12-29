@@ -26,7 +26,7 @@ jobs:
       # global installation is the locked version and pubspec.lock looks up
       # to date, so it does not hand over to the workspace installation.
       - name: Setup Dart
-        uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1.9.0
 
       - name: Detect affected packages
         id: detect
@@ -39,25 +39,18 @@ jobs:
 
           BASE="${{ github.event.pull_request.base.sha }}"
 
-          FORCE_ALL=false
-          if [ -z "$BASE" ]; then
-            FORCE_ALL=true
-          elif git diff --name-only "$BASE...HEAD" \
+          if git diff --name-only "$BASE...HEAD" \
               | grep -qE '^(\.github/workflows/build\.yml|pubspec\.yaml|pubspec\.lock|supabase/)'; then
-            FORCE_ALL=true
-          fi
-
-          if [ "$FORCE_ALL" = "true" ]; then
             echo "Running all packages."
-            CHANGED=$(melos list --json | jq -r '.[].name')
-          else
-            CHANGED=$(melos list --json --diff="$BASE...HEAD" --include-dependents | jq -r '.[].name')
+            echo "flutter=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
 
-          echo "Affected packages:"
-          echo "$CHANGED"
+          AFFECTED=$(melos changed "$BASE...HEAD" --include-dependents \
+            --post-filter=scope=supabase_flutter)
+          echo "$AFFECTED"
 
-          if echo "$CHANGED" | grep -qx "supabase_flutter"; then
+          if grep -qx supabase_flutter <<< "$AFFECTED"; then
             echo "flutter=true" >> "$GITHUB_OUTPUT"
           else
             echo "flutter=false" >> "$GITHUB_OUTPUT"
@@ -146,7 +139,7 @@ jobs:
 
       - name: Install Linux build dependencies (cached)
         if: ${{ matrix.target == 'linux' }}
-        uses: awalsh128/cache-apt-pkgs-action@e229f87d784465340debff6031d8a0debd72b2ee # v2.0.3
+        uses: awalsh128/cache-apt-pkgs-action@e2386ded6683564b40299d8b8e2ecd74275cd899 # v2.1.0
         with:
           packages: libgtk-3-dev libblkid-dev liblzma-dev
           version: 1.0

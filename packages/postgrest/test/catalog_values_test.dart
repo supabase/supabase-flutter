@@ -1,4 +1,3 @@
-// The Postgres value types under test are annotated @experimental.
 // ignore_for_file: experimental_member_use
 
 @Tags(['integration'])
@@ -331,8 +330,6 @@ void main() {
         .single();
     insertedId = inserted['id'] as int;
 
-    // point and polygon have no = operator, and path and circle compare only
-    // their number of points and their area, so they are only read back.
     final row = await postgrest
         .table(CatalogValues.table)
         .selectOnly([

@@ -206,8 +206,6 @@ final class PostgresTime implements PostgresValue, Comparable<PostgresTime> {
       (null, null) => 0,
       (null, _) => -1,
       (_, null) => 1,
-      // Postgres stores the zone as seconds west of UTC and sorts it
-      // ascending, so the larger east offset comes first.
       (final ownOffset?, final otherOffset?) => otherOffset.compareTo(
         ownOffset,
       ),

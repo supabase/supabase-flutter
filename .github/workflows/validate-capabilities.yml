@@ -13,4 +13,4 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: supabase/sdk/.github/workflows/validate-sdk-compliance-dart.yml@263260ca8193428d7711df2b40feb7a7942270f5 # capability-matrix/v3.0.0
+    uses: supabase/sdk/.github/workflows/validate-sdk-compliance-dart.yml@b353f22808a3d42a159c8b9b2e70c7c6bdc495a0 # capability-matrix/v4.1.0

@@ -64,14 +64,10 @@ class AuthFetch {
   AuthException _handleError(Response response, {String? traceId}) {
     final requestId = response.headers.requestId;
 
-    // If the status is 500 or above, it's likely a server error,
-    // and can be retried.
     final isRetryable = response.statusCode >= 500;
 
     final dynamic data;
 
-    // Catch this case as trying to decode it will throw a misleading
-    // [FormatException]
     if (response.body.isEmpty) {
       if (isRetryable) {
         throw AuthRetryableApiException(
@@ -182,15 +178,8 @@ class AuthFetch {
     HttpMethod method, {
     AuthRequestOptions? options,
   }) async {
-    // Copy the maps before mutating them. Callers pass the client's shared
-    // header/query maps by reference, so writing `Authorization`, the API
-    // version or `redirect_to` directly would leak into every later request.
     final headers = {...?options?.headers};
 
-    // Pin the API version rather than letting a caller override it. This client
-    // only understands the error shape of [AuthConstants.apiVersion], so
-    // asking the server for an older one would produce responses it cannot
-    // parse.
     headers[AuthConstants.apiVersionHeaderName] = AuthConstants.apiVersion;
 
     if (options?.jwt != null) {
@@ -262,7 +251,6 @@ class AuthFetch {
         await idleTimeout.send(request, httpClient),
       );
     } catch (error) {
-      // fetch failed, likely due to a network or CORS error, or it timed out
       throw AuthRetryableFetchException(
         message: loggableErrorText(error),
         traceId: request.headers.traceId,

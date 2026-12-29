@@ -44,8 +44,6 @@ void main() {
     userId = session.user.id;
     addTearDown(() => _admin.auth.admin.deleteUser(userId));
     originalToken = session.accessToken;
-    // The issue time has a resolution of seconds, so the refreshed token
-    // only differs from the original one in a later second.
     await Future<void>.delayed(const Duration(milliseconds: 1100));
     refreshedToken = (await _supabase.auth.refreshSession()).accessToken;
   });

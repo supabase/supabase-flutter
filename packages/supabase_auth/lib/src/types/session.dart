@@ -156,8 +156,6 @@ class Session {
     final deadline = expiresAtOnDevice;
     if (deadline == null) return false;
     final now = clock.now();
-    // A device clock set back after the session was received would stretch
-    // the deadline by as much.
     final receivedAt = this.receivedAt;
     if (receivedAt != null &&
         now.isBefore(receivedAt.subtract(AuthConstants.clockSkewTolerance))) {

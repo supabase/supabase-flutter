@@ -1,23 +1,3 @@
-// Analyzes every Dart snippet in the Markdown files of the repository, apart
-// from the changelogs, against the workspace, so they cannot show code that
-// does not compile, and runs the ones that are tests.
-//
-// The fence of a block says how it is checked:
-//
-// - ```dart: the body of an async function with a `SupabaseClient supabase`
-//   parameter.
-// - ```dart file: a whole library.
-// - ```dart test: the body of a `test()`, which is run.
-// - ```dart test-file: a whole test library with a `main()`, which is run.
-// - ```dart skip: not checked, for example v2 code shown as "before".
-//
-// A function or test body has the library of its package, or of
-// supabase_flutter outside of a package, and the generated
-// schema golden of supabase_typegen (`Books`, `Authors`, ...), in scope. A
-// test body also has supabase_test and the test framework of the package. A
-// whole library imports everything it uses, as the code a user copies has
-// to, and an import of `supabase_schema.g.dart` resolves to the golden.
-
 import 'dart:io';
 
 const _harness = 'tool/skill_snippets';

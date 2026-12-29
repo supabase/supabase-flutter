@@ -25,25 +25,13 @@ class SupabaseStorageClient extends StorageBucketApi {
   ///
   /// [httpClient] is optional and can be used to provide a custom http client
   ///
-  /// [retryOptions] configures how an upload that failed due to a network
-  /// interruption is retried. Uploads are not retried unless
-  /// [SupabaseRetryOptions.count] is above zero, since repeating one costs
-  /// bandwidth. With the default backoff the delays are 400 ms, 800 ms,
-  /// 1600 ms and so on, each randomized by up to 25%, capped at 30 seconds.
-  ///
-  /// An upload that creates an object, without `upsert` or through a signed
-  /// URL, is not retried once the HTTP client has read its whole body, since
-  /// storage may already have stored the file and a retry would fail as a
-  /// duplicate. A browser reads the whole body before it connects, so on the
-  /// web such an upload is never retried.
-  ///
-  /// Override it for a single upload with the `retryOptions` parameter of
-  /// [StorageFileApi.upload] and its siblings.
+  /// [autoRetry] turns the automatic retry of requests that only read on or
+  /// off, see [SupabaseStorageClient.autoRetry].
   ///
   /// [accessToken] is resolved before every request and sent as
   /// `Authorization: Bearer <token>`. Use it when the token rotates, for
   /// example a session token that is refreshed. Returning `null` sends no
-  /// bearer token, and it is resolved again for every upload retry. A header
+  /// bearer token, and it is resolved again for every retry. A header
   /// set with [setHeader] still wins over it.
   ///
   /// [useNewHostname] controls whether legacy storage URLs are rewritten to use
@@ -57,8 +45,8 @@ class SupabaseStorageClient extends StorageBucketApi {
   /// download arrives, so a large transfer that keeps moving is not cut short.
   /// A timed-out request is cancelled and throws a [StorageTransportException]
   /// caused by a `TimeoutException`, which [StorageFileApi.downloadStream]
-  /// emits on its stream once the body is flowing. A timed-out upload attempt
-  /// is retried according to [retryOptions].
+  /// emits on its stream once the body is flowing. A timed-out read is
+  /// retried according to [autoRetry].
   ///
   /// [resumableUploadOptions] configures how
   /// [StorageFileApi.resumableUpload] chunks, retries, and where it records
@@ -67,7 +55,7 @@ class SupabaseStorageClient extends StorageBucketApi {
     String url,
     Map<String, String> headers, {
     Client? httpClient,
-    this.retryOptions = const SupabaseRetryOptions(count: 0),
+    this.autoRetry = true,
     bool useNewHostname = false,
     Future<String?> Function()? accessToken,
     super.requestTimeout,
@@ -86,11 +74,12 @@ class SupabaseStorageClient extends StorageBucketApi {
          httpClient: accessToken == null
              ? httpClient
              : AccessTokenClient(accessToken, httpClient),
+         autoRetry: autoRetry,
        ) {
     storageLogger.config(
       'Initialize SupabaseStorageClient v$version with url: '
       '${Uri.parse(url).loggable}, '
-      'retryOptions: $retryOptions',
+      'autoRetry: $autoRetry',
     );
     storageLogger.finest('Initialize with headers: ${headers.loggableNames}');
     _resumableUploadRegistry = ResumableUploadRegistry(
@@ -103,8 +92,27 @@ class SupabaseStorageClient extends StorageBucketApi {
 
   late final ResumableUploadRegistry _resumableUploadRegistry;
 
-  /// Configures the automatic retry of uploads.
-  final SupabaseRetryOptions retryOptions;
+  /// Whether a request that only reads is retried after a transient failure.
+  ///
+  /// {@template storage_auto_retry}
+  /// The requests that only read are the downloads, the requests for the
+  /// details of a file or a bucket, and the listings of buckets and files.
+  /// One that fails with a network error, or answers with `408`, `500`,
+  /// `502`, `503`, `504`, `520` to `524` or `530`, is sent up to 2 more
+  /// times. A `429` is only retried when its `Retry-After` header says when.
+  /// The n-th retry carries an `X-Retry-Count: n` header and waits a random
+  /// delay of up to 500 ms and 1 s, or what a `Retry-After` header of up to
+  /// 20 seconds asks for. A longer `Retry-After` ends the retries.
+  ///
+  /// Uploads, moves, copies, removals, signed URL creation and bucket changes
+  /// are never retried, since they could take effect twice, and neither are
+  /// the requests of [vectors]. A failure while the body of
+  /// [StorageFileApi.downloadStream] is read is not retried either, since
+  /// part of it may already have been read, and neither is a download that
+  /// already reported progress. Resumable uploads retry by their own rules,
+  /// see [ResumableUploadOptions].
+  /// {@endtemplate}
+  final bool autoRetry;
 
   /// The apex domains the storage hostname rewrite applies to, each carrying
   /// a leading dot so the match has to land on a hostname label boundary.
@@ -137,8 +145,6 @@ class SupabaseStorageClient extends StorageBucketApi {
     if (_isLegacySupabaseHost(hostname) &&
         uri.path.startsWith(legacyStoragePrefix)) {
       final newPath = uri.path.substring(legacyStoragePrefix.length);
-      // Replace .supabase. with .storage.supabase. in hostname, on the same
-      // label boundary the check above used.
       final newHostname = hostname.replaceAll(
         '.supabase.',
         '.storage.supabase.',
@@ -163,7 +169,6 @@ class SupabaseStorageClient extends StorageBucketApi {
       url,
       headers,
       id,
-      retryOptions,
       storageFetch,
       _resumableUploadRegistry,
     );
@@ -232,7 +237,8 @@ class SupabaseStorageClient extends StorageBucketApi {
   ///
   /// [bucketId] is the identifier of the analytics bucket (the warehouse) whose
   /// namespaces and tables you want to manage. The catalog shares the HTTP
-  /// client, headers and request timeout of this client.
+  /// client, headers and request timeout of this client, and retries only
+  /// when [autoRetry] is set.
   ///
   /// ```dart
   /// final catalog = storage.analyticsCatalog('my-analytics-bucket');
@@ -249,6 +255,7 @@ class SupabaseStorageClient extends StorageBucketApi {
       accessDelegation: accessDelegation,
       httpClient: storageFetch.httpClient,
       requestTimeout: storageFetch.requestTimeout,
+      retryOptions: SupabaseRetryOptions(enabled: autoRetry),
     );
   }
 

@@ -13,8 +13,6 @@ void main() {
     httpClient = MockSupabaseHttpClient();
   });
 
-  // These run first, so the Supabase singleton is created inside the fake
-  // async zone of a widget test.
   for (final run in ['first', 'second']) {
     testWidgets('a widget test reads the mocked rows ($run run)', (
       tester,

@@ -1,4 +1,3 @@
-// The interceptor seam is @experimental.
 // ignore_for_file: experimental_member_use
 
 import 'dart:async';

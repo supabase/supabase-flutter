@@ -20,8 +20,6 @@ void main() {
     await client.from('public').download('report?v=2 final.pdf');
 
     final url = mockClient.requests.single.url;
-    // The `?` and space must stay part of the object key, not be parsed as the
-    // start of a query string (which would fetch the wrong object).
     expect(url.query, isEmpty);
     expect(url.pathSegments.last, 'report?v=2 final.pdf');
     expect(url.path, contains('/object/public/'));

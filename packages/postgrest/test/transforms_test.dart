@@ -175,7 +175,6 @@ void main() {
     const from = 1;
     const to = 2;
     final response = await postgrest.from('users').select().range(from, to);
-    //from -1 so that the index is included
     expect(response.length, to - (from - 1));
     expect(response[0]['username'], 'kiwicopple');
     expect(response[1]['username'], 'awailas');
@@ -185,7 +184,6 @@ void main() {
     const from = 1;
     const to = 1;
     final response = await postgrest.from('users').select().range(from, to);
-    //from -1 so that the index is included
     expect(response.length, to - (from - 1));
   });
 
@@ -258,9 +256,7 @@ void main() {
     test('a later limit() replaces the earlier one', () async {
       try {
         await postgrestCustomHttpClient.from('t').select().limit(1).limit(2);
-      } catch (_) {
-        // Expected to fail with custom client, we just want to check the url
-      }
+      } catch (_) {}
 
       expect(
         customHttpClient.lastRequest!.url.queryParametersAll['limit'],
@@ -277,9 +273,7 @@ void main() {
               .select()
               .limit(5)
               .range(0, 9);
-        } catch (_) {
-          // Expected to fail with custom client, we just want to check the url
-        }
+        } catch (_) {}
 
         expect(
           customHttpClient.lastRequest!.url.queryParametersAll['limit'],
@@ -299,9 +293,7 @@ void main() {
             .select()
             .range(0, 9)
             .range(10, 19);
-      } catch (_) {
-        // Expected to fail with custom client, we just want to check the url
-      }
+      } catch (_) {}
 
       expect(
         customHttpClient.lastRequest!.url.queryParametersAll['offset'],
@@ -320,9 +312,7 @@ void main() {
             .select('messages(*)')
             .limit(1, referencedTable: 'messages')
             .limit(2, referencedTable: 'messages');
-      } catch (_) {
-        // Expected to fail with custom client, we just want to check the url
-      }
+      } catch (_) {}
 
       expect(
         customHttpClient.lastRequest!.url.queryParametersAll['messages.limit'],
@@ -339,9 +329,7 @@ void main() {
               .select('messages(*)')
               .limit(5, referencedTable: 'messages')
               .range(0, 9, referencedTable: 'messages');
-        } catch (_) {
-          // Expected to fail with custom client, we just want to check the url
-        }
+        } catch (_) {}
 
         expect(
           customHttpClient
@@ -535,9 +523,7 @@ void main() {
             .update({'status': 'INACTIVE'})
             .eq('id', 1)
             .maxAffected(5);
-      } catch (_) {
-        // Expected to fail with custom client, we just want to check headers
-      }
+      } catch (_) {}
 
       expect(customHttpClient.lastRequest, isNotNull);
       expect(customHttpClient.lastRequest!.headers['Prefer'], isNotNull);
@@ -558,9 +544,7 @@ void main() {
             .delete()
             .eq('id', 1)
             .maxAffected(10);
-      } catch (_) {
-        // Expected to fail with custom client, we just want to check headers
-      }
+      } catch (_) {}
 
       expect(customHttpClient.lastRequest, isNotNull);
       expect(customHttpClient.lastRequest!.headers['Prefer'], isNotNull);
@@ -582,9 +566,7 @@ void main() {
             .eq('id', 1)
             .select()
             .maxAffected(3);
-      } catch (_) {
-        // Expected to fail with custom client, we just want to check headers
-      }
+      } catch (_) {}
 
       expect(customHttpClient.lastRequest, isNotNull);
       final preferHeader = customHttpClient.lastRequest!.headers['Prefer']!;
@@ -599,9 +581,7 @@ void main() {
       () async {
         try {
           await postgrestCustomHttpClient.from('users').select().maxAffected(2);
-        } catch (_) {
-          // Expected to fail with custom client, we just want to check headers
-        }
+        } catch (_) {}
 
         expect(customHttpClient.lastRequest, isNotNull);
         expect(customHttpClient.lastRequest!.headers['Prefer'], isNotNull);

@@ -1,5 +1,4 @@
 @Tags(['integration'])
-// The typed table access API under test is annotated @experimental.
 // ignore_for_file: experimental_member_use
 library;
 

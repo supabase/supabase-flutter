@@ -12,8 +12,6 @@ Future<void> deleteAllMail() async {
 /// Waits for the auth service to deliver a mail with an auth link to
 /// [toEmail] and returns that link.
 Future<Uri> waitForAuthLink(String authUrl, String toEmail) async {
-  // The link is followed by the text of the mail, so it ends at the first
-  // whitespace or wrapping bracket.
   final linkPattern = RegExp(
     '${RegExp.escape(authUrl)}'
     r'/verify\?[^\s)>]+',

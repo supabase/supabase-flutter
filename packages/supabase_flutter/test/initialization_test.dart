@@ -26,9 +26,7 @@ void main() {
     tearDown(() async {
       try {
         await Supabase.instance.dispose();
-      } catch (_) {
-        // Ignore dispose errors
-      }
+      } catch (_) {}
     });
 
     group('Basic initialization', () {
@@ -196,7 +194,6 @@ void main() {
         );
         await Supabase.instance.dispose();
 
-        // The caller owns it, so the client must not have disposed it.
         expect(jsonCodec.isDisposed, isFalse);
         expect(await jsonCodec.decode('{"a":1}'), {'a': 1});
       });
@@ -229,7 +226,6 @@ void main() {
           ),
         );
 
-        // Should handle expired session gracefully
         expect(Supabase.instance.client.auth.currentSession, isNotNull);
       });
     });
@@ -269,7 +265,6 @@ void main() {
           accessToken: () async => 'custom-access-token',
         );
 
-        // Should throw AuthException when trying to access auth
         expect(
           () => Supabase.instance.client.auth,
           throwsA(isA<AuthException>()),
@@ -279,19 +274,15 @@ void main() {
 
     group('Multiple initialization and disposal', () {
       test('dispose and reinitialize works', () async {
-        // First initialization
         await Supabase.initialize(
           url: supabaseUrl,
           publishableKey: supabaseKey,
         );
 
-        // Dispose
         await Supabase.instance.dispose();
 
-        // Need to run the event loop to let the dispose complete
         await Future.delayed(Duration.zero);
 
-        // Re-initialize should work without errors
         await Supabase.initialize(
           url: supabaseUrl,
           publishableKey: supabaseKey,
@@ -429,10 +420,8 @@ void main() {
           ),
         );
 
-        // Store first instance to verify it's different after re-initialization
         final firstInstance = Supabase.instance.client;
 
-        // Dispose first instance before re-initializing
         await Supabase.instance.dispose();
 
         await Supabase.initialize(

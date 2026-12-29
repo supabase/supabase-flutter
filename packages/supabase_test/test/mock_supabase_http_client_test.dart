@@ -566,17 +566,17 @@ void main() {
     test('a client with retries rides out the failures', () async {
       final retrying = testSupabaseClient(
         httpClient: httpClient,
-        retryOptions: const SupabaseRetryOptions(
-          initialDelay: Duration.zero,
-          maxDelay: Duration.zero,
-        ),
+        autoRetry: true,
       );
       addTearDown(retrying.dispose);
       httpClient
         ..stubTable('todos', rows: [])
         ..stubError(http.ClientException('Offline'), times: 2);
 
-      expect(await retrying.from('todos').select(), isEmpty);
+      expect(
+        await withoutRetryDelays(() => retrying.from('todos').select()),
+        isEmpty,
+      );
       expect(httpClient.requests, hasLength(3));
     });
 
@@ -602,7 +602,7 @@ void main() {
         ),
         postgrestOptions: const PostgrestClientOptions(
           requestTimeout: Duration(milliseconds: 50),
-          retryOptions: SupabaseRetryOptions(count: 0),
+          autoRetry: false,
         ),
       );
       addTearDown(stalling.dispose);
@@ -730,6 +730,22 @@ void main() {
   });
 
   group('recorded requests', () {
+    test('the content type includes the boundary used in the body', () async {
+      httpClient.stubEdgeFunction('upload');
+
+      await supabase.functions.invoke(
+        'upload',
+        files: [http.MultipartFile.fromString('file', 'hello')],
+      );
+
+      final request = httpClient.requests.single;
+      const prefix = 'multipart/form-data; boundary=';
+      final contentType = request.headers['Content-Type'];
+      expect(contentType, startsWith(prefix));
+      final boundary = contentType!.substring(prefix.length);
+      expect(request.body, startsWith('--$boundary\r\n'));
+    });
+
     test('headers are looked up case-insensitively', () async {
       httpClient.stubTable('todos', rows: []);
       final session = await signInTestUser(supabase.auth);
@@ -1142,7 +1158,7 @@ void main() {
         await supabase.storage.deleteBucketLifecycle('avatars');
 
         expect(stored.single.id, 'expire-history');
-        expect(stored.single.noncurrentVersionExpiration.noncurrentDays, 30);
+        expect(stored.single.noncurrentVersionExpiration?.noncurrentDays, 30);
         expect(updated.single.id, 'expire-history');
         final requests = httpClient.requestsTo(
           '/storage/v1/bucket/avatars/lifecycle',

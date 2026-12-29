@@ -54,8 +54,6 @@ class UrlLauncherOAuthLauncher extends OAuthLauncher {
   }) {
     var mode = launchMode;
 
-    // `defaultTargetPlatform` reports the host OS even on web, so guard with
-    // `kIsWeb` to keep the external-browser workaround native-only.
     final isAndroid =
         !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 

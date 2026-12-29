@@ -37,9 +37,6 @@ void main() {
     });
 
     test('is selectable and nothing else', () {
-      // Neither `Items.cost.cast(PostgrestCastTarget.text).eq('10')` nor
-      // `.asc()` compiles, and both misbehave on the wire: the filter answers
-      // 200 with the cast dropped, the order is a 400.
       const Object costText = PostgrestCastTarget.text;
       final Object cast = Items.cost.cast(PostgrestCastTarget.text);
 
@@ -52,9 +49,6 @@ void main() {
     test(
       'a JSON path chained onto a cast inherits its select-only position',
       () {
-        // PostgREST rejects `cost::text->>"k"` in every position, so
-        // select-only is as tight as the type system gets without forbidding
-        // the chain.
         final Object composed = Items.cost
             .cast(PostgrestCastTarget.text)
             .jsonText('k');
@@ -96,7 +90,6 @@ void main() {
     });
 
     test('always quote a key', () {
-      // Bare, `->>0` is an array index and `->a.b` does not parse.
       expect(Items.data.jsonText('0').expression, 'data->>"0"');
       expect(Items.data.jsonObject('a.b').expression, 'data->"a.b"');
       expect(Items.data.jsonText('p(q),r').expression, 'data->>"p(q),r"');
@@ -130,8 +123,6 @@ void main() {
     });
 
     test('are null-testable on a NOT NULL column', () {
-      // `data` is a NOT NULL column here and `data->>"name"` is still NULL
-      // when the key is absent.
       expect(
         rendered(Items.data.jsonText('name').isNull()),
         'data->>"name"=is.null',
@@ -153,8 +144,6 @@ void main() {
     });
 
     test('work inside a group', () {
-      // `cost` is a double column, so `.eq(2)` renders `cost.eq.2.0`, which is
-      // what the SDK sends.
       final filter = Items.data.jsonText('name').eq('Ada') | Items.cost.eq(2);
 
       expect(rendered(filter), 'or=(data->>"name".eq.Ada,cost.eq.2.0)');

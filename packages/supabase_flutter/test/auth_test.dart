@@ -25,9 +25,7 @@ void main() {
     setUp(() async {
       try {
         await Supabase.instance.dispose();
-      } catch (_) {
-        // Ignore dispose errors
-      }
+      } catch (_) {}
 
       mockAppLink();
     });
@@ -35,9 +33,7 @@ void main() {
     tearDown(() async {
       try {
         await Supabase.instance.dispose();
-      } catch (_) {
-        // Ignore dispose errors
-      }
+      } catch (_) {}
     });
 
     group('Session management', () {
@@ -101,9 +97,6 @@ void main() {
             ),
           );
 
-          // Trigger an error on the auth state change stream via
-          // notifyException. This should not throw or cause an unhandled zone
-          // error.
           final auth = Supabase.instance.client.auth;
           // ignore: invalid_use_of_internal_member
           auth.notifyException(
@@ -111,11 +104,7 @@ void main() {
             StackTrace.current,
           );
 
-          // Allow the stream listener to process the error.
           await Future.delayed(Duration.zero);
-
-          // If we reach here the error was not rethrown as an unhandled
-          // exception.
         },
       );
     });
@@ -145,7 +134,6 @@ void main() {
           ),
         );
 
-        // Should handle empty storage gracefully
         expect(Supabase.instance.client.auth.currentSession, isNull);
       });
     });

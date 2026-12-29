@@ -216,7 +216,6 @@ void main() {
       expect(latest, DateTime.utc(2026, 9, 29, 10));
     });
 
-    // Postgres sends a `NaN` or `Infinity` float as a JSON string
     test('a non-finite aggregate reads as a double', () async {
       httpClient.stub({'amount.sum()': 'Infinity', 'amount.avg()': 'NaN'});
 

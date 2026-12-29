@@ -30,7 +30,6 @@ void main() {
   });
 
   tearDown(() async {
-    // Remove whatever the test posted so it can run repeatedly.
     await Supabase.instance.client
         .table(Messages.table)
         .delete()
@@ -40,22 +39,14 @@ void main() {
   testWidgets('joins, chats and sees other users live', (tester) async {
     await tester.pumpWidget(const RealtimeRoomApp());
 
-    // Join screen: enter a display name and open the room.
     await tester.enterText(find.byType(TextField), 'alice');
     await tester.tap(find.text('Join room'));
     await tester.pumpAndSettle();
 
-    // Wait for the loading spinner to clear. The room only finishes loading
-    // once Postgres Changes replication is live, so a message sent after this
-    // is guaranteed to stream back rather than being missed during setup.
     await _pumpUntilGone(tester, find.byType(CircularProgressIndicator));
 
-    // Presence: once subscribed, our own name appears in the roster.
     await _pumpUntil(tester, find.widgetWithText(Chip, 'alice'));
 
-    // Postgres Changes: a message sent through the composer round-trips through
-    // the database and comes back on the realtime stream, so finding it on
-    // screen proves the insert path end to end.
     await tester.enterText(
       find.widgetWithText(TextField, 'Message'),
       'hello from alice',
@@ -63,7 +54,6 @@ void main() {
     await tester.tap(find.byIcon(Icons.send));
     await _pumpUntil(tester, find.text('hello from alice'));
 
-    // A second client stands in for another person in the room.
     final bobClient = SupabaseClient(
       supabaseUrl,
       supabasePublishableKey,
@@ -75,19 +65,14 @@ void main() {
     addTearDown(bob.dispose);
     await bob.subscribe();
 
-    // Presence: bob shows up in alice's roster.
     await _pumpUntil(tester, find.widgetWithText(Chip, 'bob'));
 
-    // Broadcast: bob's typing ping shows in alice's UI.
     await bob.sendTyping();
     await _pumpUntil(tester, find.textContaining('bob is typing'));
 
-    // Postgres Changes: a message bob posts appears in alice's list too.
     await bobRepository.sendMessage(username: 'bob', content: 'hi alice');
     await _pumpUntil(tester, find.text('hi alice'));
 
-    // Postgres Changes (delete): removing alice's own message through the UI
-    // deletes the row and streams the removal back, so it leaves the list.
     final aliceMessage = find.ancestor(
       of: find.text('hello from alice'),
       matching: find.byType(ListTile),

@@ -16,7 +16,7 @@ class SupabaseQueryBuilder extends PostgrestQueryBuilder {
     super.httpClient,
     required Counter counter,
     required super.jsonCodec,
-    super.retryOptions,
+    super.autoRetry,
     super.requestTimeout,
   }) : _realtime = realtime,
        _schema = schema,

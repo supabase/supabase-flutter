@@ -28,4 +28,7 @@ abstract final class HttpHeader {
 
   /// How long the server asks the client to wait before repeating a request.
   static const retryAfter = 'Retry-After';
+
+  /// How many times the request was retried, sent from the first retry on.
+  static const retryCount = 'X-Retry-Count';
 }

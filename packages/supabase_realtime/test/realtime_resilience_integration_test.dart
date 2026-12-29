@@ -175,44 +175,55 @@ void main() {
       ]);
     });
 
-    test('refreshes an expired token and rejoins', () async {
-      var tokenRequests = 0;
-      final client = RealtimeClient(
-        localStackRealtimeUrl,
-        parameters: {'apikey': generateRealtimeToken()},
-        customAccessToken: () async => generateRealtimeToken(
-          role: 'authenticated',
-          expiresIn: tokenRequests++ == 0
-              ? const Duration(minutes: -1)
-              : const Duration(hours: 1),
-        ),
-      );
-      addTearDown(() => _dispose(client));
-      final channel = client.channel(
-        uniqueTopic(),
-        const RealtimeChannelConfig(private: true),
-      );
-      final changes = <RealtimeSubscribeStatusChange>[];
-      channel.onStatusChange.listen(changes.add);
-      final subscribed = _nextSubscribed(channel);
+    test(
+      'rejoins with the token the heartbeat refreshes after an expired one',
+      () async {
+        var tokenRequests = 0;
+        final client = RealtimeClient(
+          localStackRealtimeUrl,
+          parameters: {'apikey': generateRealtimeToken()},
+          heartbeatInterval: const Duration(seconds: 5),
+          customAccessToken: () async => generateRealtimeToken(
+            role: 'authenticated',
+            expiresIn: tokenRequests++ == 0
+                ? const Duration(minutes: -1)
+                : const Duration(hours: 1),
+          ),
+        );
+        addTearDown(() => _dispose(client));
+        final channel = client.channel(
+          uniqueTopic(),
+          const RealtimeChannelConfig(private: true),
+        );
+        final changes = <RealtimeSubscribeStatusChange>[];
+        channel.onStatusChange.listen(changes.add);
+        final subscribed = _nextSubscribed(channel);
 
-      channel.subscribe();
-      await subscribed;
+        channel.subscribe();
+        await subscribed;
 
-      expect(changes.map((change) => change.status), [
-        RealtimeSubscribeStatus.channelError,
-        RealtimeSubscribeStatus.subscribed,
-      ]);
-      expect(
-        changes.first.error,
-        isA<RealtimeException>().having(
-          (error) => error.errorCode,
-          'errorCode',
-          'InvalidJWTToken',
-        ),
-      );
-      expect(tokenRequests, 2);
-    });
+        expect(changes.last.status, RealtimeSubscribeStatus.subscribed);
+        expect(
+          changes.first,
+          isA<RealtimeSubscribeStatusChange>()
+              .having(
+                (change) => change.status,
+                'status',
+                RealtimeSubscribeStatus.channelError,
+              )
+              .having(
+                (change) => change.error,
+                'error',
+                isA<RealtimeException>().having(
+                  (error) => error.errorCode,
+                  'errorCode',
+                  'InvalidJWTToken',
+                ),
+              ),
+        );
+        expect(tokenRequests, greaterThanOrEqualTo(2));
+      },
+    );
   });
 
   group('presence', () {

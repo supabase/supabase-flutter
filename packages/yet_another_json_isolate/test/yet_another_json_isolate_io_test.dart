@@ -68,9 +68,6 @@ void main() {
       });
 
       await dispose(isolate);
-      // One event loop turn lets the completion listeners of the awaited
-      // work run; the isolate round trip itself takes far longer, so this
-      // fails when disposal stops awaiting in-flight work.
       await Future<void>.delayed(Duration.zero);
       expect(decodeCompleted, isTrue);
       await pending;

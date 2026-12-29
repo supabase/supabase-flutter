@@ -32,9 +32,7 @@ Future<String?> formatWithSdk(
   try {
     process.stdin.write(code);
     await process.stdin.close();
-  } on IOException {
-    // The formatter exited before reading everything; its exit code tells.
-  }
+  } on IOException catch (_) {}
   final exitCode = await process.exitCode;
   await errors;
   return exitCode == 0 ? await output : null;

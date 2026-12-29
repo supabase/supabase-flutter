@@ -41,15 +41,12 @@ void main() {
     });
 
     test('a nullable column is a stored column', () {
-      // A nullable column keeps every operator of a column and adds isNull.
       expect(Todos.dueDate, isA<PostgrestStoredColumn<Todo, DateTime>>());
       expect(rendered(Todos.dueDate.isNull()), 'due_date=is.null');
       expect(rendered(Todos.dueDate.isNull().not()), 'due_date=not.is.null');
     });
 
     test('only a nullable column is a nullable expression', () {
-      // Checked on erased values, since a positive `is` on the concrete type
-      // would be a compile-time truism.
       const Object notNull = Todos.id;
       const Object nullable = Todos.dueDate;
 
@@ -104,7 +101,6 @@ void main() {
     });
 
     test('an enum renders through toString', () {
-      // The enums supabase_typegen generates return the wire name there.
       expect(rendered(Todos.mood.eq(Mood.veryHappy)), 'mood=eq.very happy');
     });
 

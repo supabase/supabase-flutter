@@ -48,7 +48,6 @@ Future<int> run(List<String> arguments) async {
     }
   }
 
-  // Only stop Supabase on exit if the launcher is the one that started it.
   var env = await _supabaseStatus(root);
   var startedByLauncher = false;
   if (env.isEmpty) {
@@ -94,8 +93,6 @@ Future<int> run(List<String> arguments) async {
         '${cyan.wrap(url)}',
       );
 
-    // Serve on a fixed origin so it matches the WebAuthn rp_origins configured
-    // in supabase/config.toml, which the passkeys example relies on.
     final flutterArguments = arguments.isNotEmpty
         ? arguments
         : const [
@@ -118,9 +115,6 @@ Future<int> run(List<String> arguments) async {
       mode: ProcessStartMode.inheritStdio,
     );
 
-    // Forward Ctrl-C to flutter so it shuts down and control returns here,
-    // letting the cleanup below stop Supabase, rather than killing the
-    // launcher.
     final sigint = ProcessSignal.sigint.watch().listen(
       (_) => process.kill(ProcessSignal.sigint),
     );

@@ -76,7 +76,6 @@ void main() {
   });
 
   test('an aggregate over an embed renders inside the parentheses', () {
-    // `orders(amount).sum()` is a 200 with the `.sum()` silently ignored.
     expect(
       Todos.orders(Orders.amount).sum().expression,
       'orders("amount.sum()":amount.sum())',
@@ -172,7 +171,6 @@ void main() {
   });
 
   test('a to-one projection is orderable but a to-many projection is not', () {
-    // `order=children(amount).desc` is PGRST118 on the server.
     final Object toMany = Todos.orders(Orders.amount);
 
     expect(Orders.todo(Todos.title).asc().orderKey, 'todo(title).asc');

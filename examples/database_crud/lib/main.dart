@@ -92,8 +92,6 @@ class _TasksPageState extends State<TasksPage> {
   /// flash a spinner over the whole list.
   Future<void> _loadTasks() async {
     final requestId = ++_requestId;
-    // Ignore a response if a newer reload started or the widget went away while
-    // this request was in flight.
     bool isStale() => !mounted || requestId != _requestId;
     try {
       final tasks = await _repository.fetchTasks(
@@ -461,8 +459,6 @@ class _TaskDialogState extends State<_TaskDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: const Text('New task'),
-      // Scrolls so the fields still fit, and the actions stay reachable, when
-      // the keyboard leaves the dialog little room on a phone.
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,

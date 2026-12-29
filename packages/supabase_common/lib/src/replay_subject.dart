@@ -43,9 +43,6 @@ class ReplaySubject<T> {
 
   set onCancel(FutureOr<void> Function()? value) => _onCancel = value;
 
-  // Broadcast subjects never pause, so these are no-ops. They exist only to
-  // satisfy the unreachable non-broadcast branch in the copied `asyncMap` and
-  // `asyncExpand` implementations.
   set onPause(void Function()? value) {}
 
   set onResume(void Function()? value) {}
@@ -56,8 +53,6 @@ class ReplaySubject<T> {
   /// A broadcast stream that replays the most recent event to every new
   /// subscriber.
   Stream<T> get stream => Stream.multi((controller) {
-    // Replay the latest event to the new subscriber, matching the
-    // controller's sync-ness so that a sync subject stays synchronous.
     if (_hasEvent) {
       if (_latestIsError) {
         _sync
@@ -70,10 +65,6 @@ class ReplaySubject<T> {
       }
     }
 
-    // Forward live events synchronously so the underlying broadcast
-    // controller's scheduling is the only hop. Without this, the extra
-    // controller would add a second microtask of latency versus a plain
-    // broadcast controller.
     final subscription = _controller.stream.listen(
       controller.addSync,
       onError: controller.addErrorSync,

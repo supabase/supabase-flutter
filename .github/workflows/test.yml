@@ -32,7 +32,7 @@ jobs:
       # global installation is the locked version and pubspec.lock looks up
       # to date, so it does not hand over to the workspace installation.
       - name: Setup Dart
-        uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1.9.0
 
       - name: Detect affected packages
         id: detect
@@ -57,23 +57,23 @@ jobs:
             FORCE_ALL=true
           fi
 
-          if [ "$FORCE_ALL" = "true" ]; then
-            echo "Running all packages."
-            CHANGED=$(melos list --json | jq -r '.[].name')
-          else
-            CHANGED=$(melos list --json --diff="$BASE...HEAD" --include-dependents | jq -r '.[].name')
-          fi
+          affected() {
+            if [ "$FORCE_ALL" = "true" ]; then
+              melos list --json "$@"
+            else
+              melos changed "$BASE...HEAD" --include-dependents --json "$@"
+            fi | jq -r '.[].name'
+          }
 
+          CHANGED=$(affected)
           echo "Affected packages:"
           echo "$CHANGED"
 
-          DART_PACKAGES=$(melos list --json --no-flutter --dir-exists=test | jq -r '.[].name')
+          DART_PACKAGES=$(affected --post-filter=no-flutter \
+            --post-filter=dir-exists=test)
 
           entries=()
           for package in $DART_PACKAGES; do
-            if ! echo "$CHANGED" | grep -qx "$package"; then
-              continue
-            fi
             case "$package" in
               postgrest|supabase|supabase_auth|supabase_realtime|supabase_storage|supabase_typegen) backend=true ;;
               *) backend=false ;;
@@ -457,6 +457,9 @@ jobs:
     if: ${{ needs.changes.outputs.dart-matrix != '[]' || needs.changes.outputs.flutter == 'true' }}
     timeout-minutes: 20
     runs-on: ubuntu-latest
+    env:
+      DCM_CI_KEY: ${{ secrets.DCM_CI_KEY }}
+      DCM_EMAIL: ${{ secrets.DCM_EMAIL }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -475,8 +478,16 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Run DCM
-        run: dcm analyze --ci-key="${{ secrets.DCM_CI_KEY }}" --email="${{ secrets.DCM_EMAIL }}" packages
+      - name: Analyze
+        run: dcm analyze --fatal-style --reporter=github packages
+
+      - name: Check dependencies
+        if: ${{ !cancelled() }}
+        run: dcm check-dependencies --root-exclude="{packages/*/example/**,packages/supabase_lints/**}" packages
+
+      - name: Check unnecessarily mutable fields
+        if: ${{ !cancelled() }}
+        run: dcm check-unnecessarily-mutable-fields packages
 
   coverage-finished:
     name: Finish coverage

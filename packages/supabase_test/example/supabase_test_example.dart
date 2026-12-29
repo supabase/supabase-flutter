@@ -1,5 +1,3 @@
-// This example is a test file; the helpers are meant for test code, so the
-// analyzer warning about using them outside of a test directory is expected.
 // ignore_for_file: invalid_use_of_visible_for_testing_member
 
 import 'package:supabase/supabase.dart';

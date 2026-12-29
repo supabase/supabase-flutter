@@ -4,13 +4,25 @@ part of 'postgrest_typed_builder.dart';
 /// a [bool], or `null` inside a container.
 ///
 /// The value type of a [PostgrestJsonColumn] and of a JSON path read with
-/// [PostgrestColumnExpression.jsonObject]. It is an [Object] at runtime, so a
-/// value read from a [PostgrestPartialRow] is used directly, and an operand is
-/// wrapped to say it is JSON:
+/// [PostgrestColumnExpression.jsonObject]. A value read from a row is passed
+/// back to the column's filters as it is, and a pattern reads what it holds,
+/// since an `is` check does not promote it:
+///
+/// ```dart
+/// final settings = switch (row.data) {
+///   final Map<String, dynamic> map => map,
+///   _ => const <String, dynamic>{},
+/// };
+/// ```
+///
+/// Other operands are wrapped to say they are JSON:
 ///
 /// ```dart
 /// .where(Items.data.eq(PostgrestJson([1, 2]))) // data=eq.[1,2]
 /// ```
+///
+/// supabase_typegen reads a column whose check constraint matches it against
+/// a JSON Schema as a generated extension type with typed getters instead.
 ///
 /// An operand is sent as JSON only when the expression is a
 /// [PostgrestJsonColumn], a [PostgrestNullableJsonColumn] or a JSON path; a

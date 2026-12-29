@@ -1,4 +1,3 @@
-// The Postgres value types under test are annotated @experimental.
 // ignore_for_file: experimental_member_use
 
 import 'dart:typed_data';
@@ -51,8 +50,6 @@ void main() {
     });
 
     test('quotes members only when the list grammar needs it', () {
-      // The filter escaper, not the array one: `name=in.(p(q),Ada)` answers
-      // 200 with zero rows unquoted, while a brace needs no quoting here.
       expect(
         rendered(Posts.content.inFilter(['p(q)', 'a,b', 'a{b', 'x'])),
         'content=in.("p(q)","a,b",a{b,x)',
@@ -60,12 +57,10 @@ void main() {
     });
 
     test('negates as not.in', () {
-      // There is no notIn; negation is the tree's job.
       expect(rendered(Posts.id.inFilter([1, 2]).not()), 'id=not.in.(1,2)');
     });
 
     test('keeps its own parentheses literal inside a group', () {
-      // Escaping them gives `or=(id.in."(2,3)",…)`, a PGRST100.
       expect(
         rendered(Posts.id.inFilter([2, 3]) | Posts.id.eq(1)),
         'or=(id.in.(2,3),id.eq.1)',
@@ -127,9 +122,6 @@ void main() {
     });
 
     test('members are escaped', () {
-      // A member containing a literal brace is what tells the two escapers
-      // apart: the array escaper quotes it, the filter escaper would let it
-      // through and corrupt the literal's delimiters.
       expect(rendered(Posts.tags.contains(['a{b'])), 'tags=cs.{"a{b"}');
       expect(rendered(Posts.tags.containedBy(['a,b'])), 'tags=cd.{"a,b"}');
     });
@@ -147,7 +139,6 @@ void main() {
     });
 
     test('an empty array renders empty braces', () {
-      // `tags=cs.{}` matches every row whose column is non-null.
       expect(rendered(Posts.tags.contains([])), 'tags=cs.{}');
     });
   });
@@ -190,8 +181,6 @@ void main() {
     });
 
     test('containment takes a range or a single value', () {
-      // Same wire operators as the array trio, but only on a range column and
-      // only with a range of the column's bound type.
       expect(
         rendered(
           Posts.scheduled.contains(const PostgresRange.closedOpen(21, 22)),
@@ -227,8 +216,6 @@ void main() {
     });
 
     test('a range operand is escaped inside a group', () {
-      // Bare, the `)` in `or=(span.ov.[25,35),id.eq.3)` closes the logic
-      // group early and 400s.
       expect(
         rendered(
           Posts.scheduled.overlaps(const PostgresRange.closedOpen(25, 35)) |

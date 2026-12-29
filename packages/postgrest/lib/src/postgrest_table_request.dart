@@ -106,22 +106,19 @@ final class PostgrestRequestOptions {
   PostgrestRequestOptions({
     Map<String, String> headers = const {},
     this.retryEnabled,
-    this.retryCount,
     this.requestTimeout,
     this.abortSignal,
-  }) : headers = Map.unmodifiable(headers);
+    List<PostgrestAttemptObserver> attemptObservers = const [],
+  }) : headers = Map.unmodifiable(headers),
+       attemptObservers = List.unmodifiable(attemptObservers);
 
   /// The headers sent on top of the ones the request produces, see
   /// [PostgrestBuilder.setHeader].
   final Map<String, String> headers;
 
   /// Whether a failed attempt is retried, or `null` for the client's
-  /// [PostgrestClient.retryOptions], see [PostgrestBuilder.retry].
+  /// [PostgrestClient.autoRetry], see [PostgrestBuilder.retry].
   final bool? retryEnabled;
-
-  /// The number of retry attempts, or `null` for the client's
-  /// [PostgrestClient.retryOptions].
-  final int? retryCount;
 
   /// How long a single attempt may go without progress, or `null` for the
   /// client's [PostgrestClient.requestTimeout], see
@@ -134,19 +131,27 @@ final class PostgrestRequestOptions {
   /// on the request leaves it out of the key.
   final Future<void>? abortSignal;
 
+  /// Observe each HTTP attempt [PostgrestHttpTableExecutor] sends for the
+  /// request, for example to record it as a client span.
+  ///
+  /// The first observer sees the attempt first and the last one is closest
+  /// to the wire. An executor adds its observer to the list rather than
+  /// replacing it, so that every executor in the chain observes the attempt.
+  final List<PostgrestAttemptObserver> attemptObservers;
+
   /// A copy with the given fields replaced.
   PostgrestRequestOptions copyWith({
     Map<String, String>? headers,
     bool? retryEnabled,
-    int? retryCount,
     Duration? requestTimeout,
     Future<void>? abortSignal,
+    List<PostgrestAttemptObserver>? attemptObservers,
   }) => PostgrestRequestOptions(
     headers: headers ?? this.headers,
     retryEnabled: retryEnabled ?? this.retryEnabled,
-    retryCount: retryCount ?? this.retryCount,
     requestTimeout: requestTimeout ?? this.requestTimeout,
     abortSignal: abortSignal ?? this.abortSignal,
+    attemptObservers: attemptObservers ?? this.attemptObservers,
   );
 }
 

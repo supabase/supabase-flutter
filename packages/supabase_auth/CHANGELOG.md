@@ -1,3 +1,13 @@
+## 3.0.0-dev.20
+
+ - **FIX**(auth): send verifyOTP fields as given instead of dropping them for recovery ([#2414](https://github.com/supabase/supabase-flutter/issues/2414)). ([961f0f87](https://github.com/supabase/supabase-flutter/commit/961f0f879fd0e3381f5991b797c283cd3eb36468))
+ - **FIX**(auth): keep the session when removing a spent PKCE verifier fails ([#2408](https://github.com/supabase/supabase-flutter/issues/2408)). ([64d3f244](https://github.com/supabase/supabase-flutter/commit/64d3f244ab471d9c318bd4dd3cf10508f1213e4b))
+
+## 3.0.0-dev.19
+
+ - **REFACTOR**: remove code comments ([#2386](https://github.com/supabase/supabase-flutter/issues/2386)). ([53dcfa63](https://github.com/supabase/supabase-flutter/commit/53dcfa63a403e7a53a89ba8406696586ecf21281))
+ - **FIX**(auth): keep a sign-out over a late MFA verify or identity link ([#2364](https://github.com/supabase/supabase-flutter/issues/2364)). ([8ca51480](https://github.com/supabase/supabase-flutter/commit/8ca51480c9804c28c0e858d55b5c3222cd825134))
+
 ## 3.0.0-dev.18
 
  - **FIX**: let a custom X-Client-Info in any casing replace the default ([#2337](https://github.com/supabase/supabase-flutter/issues/2337)). ([c1a5b413](https://github.com/supabase/supabase-flutter/commit/c1a5b413276cdd5684a3159776ff6aacf654b289))

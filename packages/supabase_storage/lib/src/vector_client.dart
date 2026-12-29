@@ -54,7 +54,7 @@ class SupabaseVectorsClient {
       options: _options,
     );
     return VectorBucket.fromJson(
-      response.field<Map<String, dynamic>>('vectorBucket'),
+      response.field('vectorBucket'),
     );
   }
 
@@ -151,7 +151,7 @@ class StorageVectorBucketApi {
       options: _options,
     );
     return VectorIndex.fromJson(
-      response.field<Map<String, dynamic>>('index'),
+      response.field('index'),
     );
   }
 

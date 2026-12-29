@@ -30,8 +30,6 @@ class CustomHttpClient extends BaseClient {
         reasonPhrase: 'OK',
       );
     }
-    // A gateway error body: a JSON object, but with `code` as a number rather
-    // than the string PostgREST reports.
     if (request.url.path.endsWith("gateway-json-error")) {
       return StreamedResponse(
         Stream.value(
@@ -43,7 +41,6 @@ class CustomHttpClient extends BaseClient {
       );
     }
 
-    //Return custom status code to check for usage of this client.
     return StreamedResponse(
       Stream.value(lastBody!),
       420,

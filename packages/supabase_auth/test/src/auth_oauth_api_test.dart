@@ -368,12 +368,10 @@ void main() {
         final oauthClient = await fixture.createOAuthClient(clientParameters);
         await fixture.logIn(password: password, email: email1);
 
-        // First authorization: fetch details and approve to record consent.
         final firstAuthorizationId = await fixture.authorizeClient(oauthClient);
         await client.oauth.getAuthorizationDetails(firstAuthorizationId);
         await client.oauth.approveAuthorization(firstAuthorizationId);
 
-        // Second authorization for the same client, by the same user.
         final secondAuthorizationId = await fixture.authorizeClient(
           oauthClient,
         );
@@ -397,7 +395,7 @@ void main() {
 class AuthOauthApiFixture {
   AuthOauthApiFixture() {
     final env = DotEnv();
-    env.load(); // Load env variables from .env file
+    env.load();
 
     _authUrl = getAuthUrl(env);
     _serviceRoleToken = getServiceRoleToken(env);
@@ -422,8 +420,6 @@ class AuthOauthApiFixture {
   }
 
   Future<String> authorizeClient(OAuthClient client) async {
-    // Don't follow redirects: the authorize endpoint returns a 302 to the
-    // consent page with authorization_id as a query parameter.
     final httpClient = http.Client();
     final request = http.Request(
       'GET',

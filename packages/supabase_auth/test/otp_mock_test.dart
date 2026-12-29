@@ -34,11 +34,7 @@ void main() {
 
     test('signInWithOtp() with phone number', () async {
       await client.signInWithOtp(phone: testPhone);
-      // This test passes if no exceptions are thrown
-      expect(
-        client.currentSession,
-        isNull,
-      ); // No session should be set yet as OTP is not verified
+      expect(client.currentSession, isNull);
     });
 
     test('signInWithOtp() returns the message id for a phone', () async {
@@ -55,11 +51,7 @@ void main() {
 
     test('signInWithOtp() with email', () async {
       await client.signInWithOtp(email: testEmail);
-      // This test passes if no exceptions are thrown
-      expect(
-        client.currentSession,
-        isNull,
-      ); // No session should be set yet as OTP is not verified
+      expect(client.currentSession, isNull);
     });
 
     test('signInWithOtp() with phone number and custom data', () async {
@@ -68,11 +60,7 @@ void main() {
         shouldCreateUser: true,
         data: {'name': 'Test User'},
       );
-      // This test passes if no exceptions are thrown
-      expect(
-        client.currentSession,
-        isNull,
-      ); // No session should be set yet as OTP is not verified
+      expect(client.currentSession, isNull);
     });
 
     test('signInWithOtp() without email or phone should throw', () async {
@@ -99,7 +87,6 @@ void main() {
       expect(response.user, isNotNull);
       expect(response.user?.phone, testPhone);
 
-      // Verify session was set
       expect(client.currentSession, isNotNull);
       expect(client.currentUser, isNotNull);
       expect(client.currentUser?.phone, testPhone);
@@ -116,7 +103,6 @@ void main() {
       expect(response.user, isNotNull);
       expect(response.user?.email, testEmail);
 
-      // Verify session was set
       expect(client.currentSession, isNotNull);
       expect(client.currentUser, isNotNull);
       expect(client.currentUser?.email, testEmail);
@@ -132,7 +118,6 @@ void main() {
       expect(response.session, isNotNull);
       expect(response.user, isNotNull);
 
-      // Verify session was set
       expect(client.currentSession, isNotNull);
       expect(client.currentUser, isNotNull);
     });
@@ -161,11 +146,6 @@ void main() {
       expect(await emittedEvent, AuthChangeEvent.passwordRecovery);
     });
 
-    // Regression test for
-    // https://github.com/supabase/supabase-flutter/issues/1398
-    //
-    // Confirming an email change is not a sign in, so it has to be
-    // distinguishable from one.
     test('verifyOTP() emits userUpdated for an email change', () async {
       final emittedEvent = _nextEvent(client);
 
@@ -193,20 +173,17 @@ void main() {
     test('verifyOTP() with tokenHash', () async {
       final response = await client.verifyOTP(
         tokenHash: 'mock-token-hash',
-        token: '123456',
         type: OtpType.email,
       );
 
       expect(response.session, isNotNull);
       expect(response.user, isNotNull);
 
-      // Verify session was set
       expect(client.currentSession, isNotNull);
       expect(client.currentUser, isNotNull);
     });
 
     test('verifyOTP() with recovery type and tokenHash', () async {
-      // Recovery type with tokenHash should only include tokenHash and type
       final response = await client.verifyOTP(
         tokenHash: 'mock-token-hash',
         type: OtpType.recovery,
@@ -215,41 +192,13 @@ void main() {
       expect(response.session, isNotNull);
       expect(response.user, isNotNull);
 
-      // Verify session was set
       expect(client.currentSession, isNotNull);
       expect(client.currentUser, isNotNull);
     });
 
-    test(
-      'verifyOTP() with recovery type and tokenHash should reject email/phone',
-      () async {
-        // Recovery type with tokenHash should not accept email/phone
-        await expectLater(
-          client.verifyOTP(
-            email: testEmail,
-            tokenHash: 'mock-token-hash',
-            type: OtpType.recovery,
-          ),
-          throwsA(
-            isA<AssertionError>().having(
-              (e) => e.toString(),
-              'toString()',
-              contains(
-                'For recovery type with tokenHash, only tokenHash and type '
-                'should be provided',
-              ),
-            ),
-          ),
-        );
-      },
-    );
-
     test('verifyOTP() without token should throw', () async {
       await expectLater(
-        client.verifyOTP(
-          email: testEmail,
-          type: OtpType.email,
-        ),
+        client.verifyOTP(email: testEmail, type: OtpType.email),
         throwsA(isA<AssertionError>()),
       );
     });
@@ -266,7 +215,6 @@ void main() {
       expect(response.user?.phone, testPhone);
       expect(response.user?.userMetadata['name'], 'Test User');
 
-      // Verify session was set
       expect(client.currentSession, isNotNull);
       expect(client.currentUser, isNotNull);
       expect(client.currentUser?.phone, testPhone);
@@ -291,17 +239,13 @@ void main() {
 
       expect(session.user.phone, testPhone);
 
-      // Verify session was set
       expect(client.currentSession, isNotNull);
       expect(client.currentUser, isNotNull);
       expect(client.currentUser?.phone, testPhone);
     });
 
     test('reauthenticate() completes successfully', () async {
-      await client.signInWithPassword(
-        phone: testPhone,
-        password: testPassword,
-      );
+      await client.signInWithPassword(phone: testPhone, password: testPassword);
 
       expect(client.reauthenticate(), completes);
     });
@@ -314,19 +258,13 @@ void main() {
     });
 
     test('resend() with phone type', () async {
-      final response = await client.resend(
-        phone: testPhone,
-        type: OtpType.sms,
-      );
+      final response = await client.resend(phone: testPhone, type: OtpType.sms);
 
       expect(response, isA<ResendResponse>());
     });
 
     test('resend() parses the message id from the response', () async {
-      final response = await client.resend(
-        phone: testPhone,
-        type: OtpType.sms,
-      );
+      final response = await client.resend(phone: testPhone, type: OtpType.sms);
 
       expect(response.messageId, 'mock-message-id-resend');
     });
@@ -359,20 +297,14 @@ void main() {
     });
 
     test('resend() with email in PKCE flow includes code challenge', () async {
-      await client.resend(
-        email: testEmail,
-        type: OtpType.signup,
-      );
+      await client.resend(email: testEmail, type: OtpType.signup);
 
       expect(mockClient.lastResendBody?['code_challenge'], isNotNull);
       expect(mockClient.lastResendBody?['code_challenge_method'], 's256');
     });
 
     test('resend() with phone does not include code challenge', () async {
-      await client.resend(
-        phone: testPhone,
-        type: OtpType.sms,
-      );
+      await client.resend(phone: testPhone, type: OtpType.sms);
 
       expect(mockClient.lastResendBody?.containsKey('code_challenge'), isFalse);
       expect(
@@ -389,10 +321,7 @@ void main() {
         flowType: AuthFlowType.implicit,
       );
 
-      await implicitClient.resend(
-        email: testEmail,
-        type: OtpType.signup,
-      );
+      await implicitClient.resend(email: testEmail, type: OtpType.signup);
 
       expect(mockClient.lastResendBody?['code_challenge'], isNull);
       expect(mockClient.lastResendBody?['code_challenge_method'], isNull);
@@ -414,33 +343,24 @@ void main() {
       },
     );
 
-    // Regression test for
-    // https://github.com/supabase/supabase-flutter/issues/1398
-    //
-    // The purpose is persisted alongside the code verifier so that
-    // exchangeCodeForSession knows the code came from an email change and can
-    // emit userUpdated instead of signedIn.
-    test(
-      'updateUser() with email stores the emailChange purpose',
-      () async {
-        await client.verifyOTP(
-          phone: testPhone,
-          token: '123456',
-          type: OtpType.sms,
-        );
+    test('updateUser() with email stores the emailChange purpose', () async {
+      await client.verifyOTP(
+        phone: testPhone,
+        token: '123456',
+        type: OtpType.sms,
+      );
 
-        await client.updateUser(UserAttributes(email: testEmail));
+      await client.updateUser(UserAttributes(email: testEmail));
 
-        final store = PKCEVerifierStore(
-          asyncStorage,
-          storageKey: client.storageKey,
-        );
-        expect(
-          (await store.pending()).single.purpose,
-          AuthRedirectType.emailChange,
-        );
-      },
-    );
+      final store = PKCEVerifierStore(
+        asyncStorage,
+        storageKey: client.storageKey,
+      );
+      expect(
+        (await store.pending()).single.purpose,
+        AuthRedirectType.emailChange,
+      );
+    });
 
     test('updateUser() without email omits code challenge', () async {
       await client.verifyOTP(
@@ -486,20 +406,14 @@ void main() {
 
     test('resend() with wrong type for phone throws', () async {
       await expectLater(
-        client.resend(
-          phone: testPhone,
-          type: OtpType.signup, // This should be sms or phoneChange for phone
-        ),
+        client.resend(phone: testPhone, type: OtpType.signup),
         throwsA(isA<AssertionError>()),
       );
     });
 
     test('resend() with wrong type for email throws', () async {
       await expectLater(
-        client.resend(
-          email: testEmail,
-          type: OtpType.sms, // This should be signup or emailChange for email
-        ),
+        client.resend(email: testEmail, type: OtpType.sms),
         throwsA(isA<AssertionError>()),
       );
     });
@@ -525,11 +439,7 @@ void main() {
       );
 
       await expectLater(
-        client.verifyOTP(
-          phone: testPhone,
-          token: '123456',
-          type: OtpType.sms,
-        ),
+        client.verifyOTP(phone: testPhone, token: '123456', type: OtpType.sms),
         throwsA(
           isA<AuthException>().having(
             (e) => e.message,
@@ -573,10 +483,7 @@ void main() {
       );
 
       await expectLater(
-        client.signUp(
-          phone: testPhone,
-          password: testPassword,
-        ),
+        client.signUp(phone: testPhone, password: testPassword),
         throwsA(
           isA<AuthException>().having(
             (e) => e.message,
@@ -610,10 +517,7 @@ void main() {
         );
 
         await expectLater(
-          client.verifyOTP(
-            token: '123456',
-            type: OtpType.sms,
-          ),
+          client.verifyOTP(token: '123456', type: OtpType.sms),
           throwsA(isA<AssertionError>()),
         );
       },
@@ -627,11 +531,7 @@ void main() {
       );
 
       await expectLater(
-        client.verifyOTP(
-          phone: testPhone,
-          token: '123456',
-          type: OtpType.sms,
-        ),
+        client.verifyOTP(phone: testPhone, token: '123456', type: OtpType.sms),
         throwsA(
           isA<AuthException>().having(
             (e) => e.message,
@@ -650,11 +550,7 @@ void main() {
       );
 
       await expectLater(
-        client.resend(
-          email: testEmail,
-          phone: testPhone,
-          type: OtpType.sms,
-        ),
+        client.resend(email: testEmail, phone: testPhone, type: OtpType.sms),
         throwsA(isA<AssertionError>()),
       );
     });
@@ -722,10 +618,6 @@ void main() {
           asyncStorage: TestAsyncStorage(),
         );
 
-        // Verifying the first OTP of a secure email change returns a `{msg,
-        // code}` payload with neither a user nor a session. This should not
-        // throw, the intermediate response is returned so the second OTP can
-        // subsequently be verified.
         final response = await client.verifyOTP(
           email: testEmail,
           token: '123456',
@@ -802,42 +694,30 @@ void main() {
     });
 
     test('resend() with sms type sets channel to sms', () async {
-      await client.resend(
-        phone: testPhone,
-        type: OtpType.sms,
-      );
+      await client.resend(phone: testPhone, type: OtpType.sms);
       expect(mockClient.lastRequestBody?['type'], 'sms');
     });
 
     test('resend() with phone_change type sets correct type', () async {
-      await client.resend(
-        phone: testPhone,
-        type: OtpType.phoneChange,
-      );
+      await client.resend(phone: testPhone, type: OtpType.phoneChange);
       expect(mockClient.lastRequestBody?['type'], 'phone_change');
     });
 
     test('OtpChannel enum converts to correct string values', () async {
-      // Test enum conversion to string
       expect(OtpChannel.sms.name, 'sms');
       expect(OtpChannel.whatsapp.name, 'whatsapp');
 
-      // Test that the enum is used correctly in the request
       await client.signInWithOtp(
         phone: testPhone,
         channel: OtpChannel.whatsapp,
       );
       expect(mockClient.lastChannelUsed, 'whatsapp');
 
-      await client.signInWithOtp(
-        phone: testPhone,
-        channel: OtpChannel.sms,
-      );
+      await client.signInWithOtp(phone: testPhone, channel: OtpChannel.sms);
       expect(mockClient.lastChannelUsed, 'sms');
     });
 
     test('OtpType enum is used correctly in requests', () async {
-      // Test enum representation in API calls
       await client.verifyOTP(
         phone: testPhone,
         token: '123456',

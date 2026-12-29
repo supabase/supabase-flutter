@@ -128,7 +128,7 @@ class Push {
       _cancelRefEvent();
       _cancelTimeout();
       final reply = jsonObject(message, description: 'a reply');
-      final status = PushStatus.fromValue(reply.field<String>('status'));
+      final status = PushStatus.fromValue(reply.field('status'));
       if (status != null) {
         _receive(status, reply['response']);
       }

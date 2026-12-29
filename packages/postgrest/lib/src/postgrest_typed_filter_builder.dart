@@ -24,10 +24,8 @@ class PostgrestTypedFilterBuilder<Row, T>
   );
 
   @override
-  PostgrestTypedFilterBuilder<Row, T> retry({
-    bool enabled = true,
-    int? count,
-  }) => _filtered(request._retry(enabled, count));
+  PostgrestTypedFilterBuilder<Row, T> retry({bool enabled = true}) =>
+      _filtered(request._retry(enabled));
 
   @override
   PostgrestTypedFilterBuilder<Row, T> requestTimeout(Duration timeout) =>

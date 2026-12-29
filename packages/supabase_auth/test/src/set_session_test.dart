@@ -3,7 +3,6 @@ import 'package:test/test.dart';
 
 import '../utils.dart';
 
-// Minimal user payload accepted by User.fromJson.
 Map<String, dynamic> get _mockUserJson => {
   'id': 'mock-user-id',
   'aud': 'authenticated',
@@ -25,7 +24,6 @@ void main() {
   setUp(() {
     mockClient = MockSupabaseHttpClient()
       ..stubUser(user: _mockUserJson)
-      // Refresh-token fallback response with a freshly minted access token.
       ..stubHandler((_) {
         final expiresAt = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600;
         return jsonResponse({
@@ -61,14 +59,12 @@ void main() {
         client.setSession('', accessToken: accessToken),
         throwsA(isA<AuthSessionMissingException>()),
       );
-      // No network call should have been made.
       expect(mockClient.requestsTo('/user'), isEmpty);
     });
 
     test('access token with exp within the 30-second expiry margin is treated '
         'as expired and falls back to the refresh-token path', () async {
       final timeNow = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-      // exp is 20 s in the future, inside the 30 s AuthConstants.expiryMargin.
       final accessToken = unsignedTestJwt({
         'exp': timeNow + 20,
         'iat': timeNow - 3580,
@@ -80,15 +76,12 @@ void main() {
         accessToken: accessToken,
       );
 
-      // The returned token must be the freshly refreshed one, not our
-      // near-expired JWT.
       expect(session.accessToken, isNot(equals(accessToken)));
-      expect(mockClient.requestsTo('/user'), isEmpty); // /user was NOT called
+      expect(mockClient.requestsTo('/user'), isEmpty);
     });
 
     test('access token with no exp claim is treated as expired and falls back '
         'to the refresh-token path', () async {
-      // JWT without an exp claim: decodeJwt succeeds but exp == null.
       final accessToken = unsignedTestJwt({
         'role': 'authenticated',
         'sub': 'mock-user-id',
@@ -121,14 +114,12 @@ void main() {
           accessToken: accessToken,
         );
 
-        // expiresIn should be the total token lifetime (exp - iat = 3600).
         expect(session.expiresIn, equals(expiresAt - issuedAt));
       },
     );
 
     test('expiresIn is null when iat claim is absent', () async {
       final expiresAt = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600;
-      // JWT without iat.
       final accessToken = unsignedTestJwt({
         'exp': expiresAt,
         'sub': 'mock-user-id',
@@ -156,7 +147,6 @@ void main() {
         accessToken: accessToken,
       );
 
-      // expiresAt is re-derived from the JWT's own exp, not from expiresIn.
       expect(
         session.expiresAt,
         equals(
@@ -214,7 +204,6 @@ void main() {
 
     test('expired-fallback path emits signedIn (not tokenRefreshed)', () async {
       final timeNow = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-      // Clearly expired token (exp well in the past).
       final accessToken = unsignedTestJwt({
         'exp': timeNow - 100,
         'iat': timeNow - 3700,

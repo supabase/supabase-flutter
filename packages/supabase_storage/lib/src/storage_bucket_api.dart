@@ -11,8 +11,9 @@ class StorageBucketApi {
     Map<String, String> headers, {
     Client? httpClient,
     Duration? requestTimeout,
+    bool autoRetry = true,
   }) : _headers = {...headers} {
-    storageFetch = Fetch(httpClient, requestTimeout);
+    storageFetch = Fetch(httpClient, requestTimeout, autoRetry: autoRetry);
   }
 
   /// The storage endpoint requests are sent to.

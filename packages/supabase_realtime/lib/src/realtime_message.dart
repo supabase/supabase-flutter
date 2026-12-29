@@ -88,8 +88,6 @@ class RealtimeMessage {
   }) {
     return RealtimeMessage(
       topic: topic,
-      // The heartbeat is the one event the server does not expect a `phx_`
-      // prefix on.
       event: event == ChannelEvent.heartbeat ? 'heartbeat' : event.eventName(),
       payload: _withoutBindings(payload),
       ref: ref,
@@ -105,8 +103,6 @@ class RealtimeMessage {
     if (payload is Binding) {
       return {'type': payload.type, 'filter': payload.filter.toJson()};
     }
-    // Binary payloads (Uint8List and other TypedData/ByteBuffer) are opaque
-    // bytes for a binary broadcast, not a JSON list to recurse into.
     if (payload is TypedData || payload is ByteBuffer) {
       return payload;
     }

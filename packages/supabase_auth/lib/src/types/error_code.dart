@@ -1,5 +1,3 @@
-// All error codes from the Supabase Auth API. The whole list can be found here:
-// https://github.com/supabase/auth/blob/master/internal/api/errorcodes.go
 import 'package:collection/collection.dart';
 
 /// A machine-readable identifier for an [AuthApiException], returned by the

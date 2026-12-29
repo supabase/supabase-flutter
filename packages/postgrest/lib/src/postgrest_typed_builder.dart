@@ -1,4 +1,3 @@
-// The Postgres value types of supabase_common are experimental with this API.
 // ignore_for_file: experimental_member_use
 
 import 'dart:async';
@@ -9,9 +8,15 @@ import 'package:crypto/crypto.dart' show sha256;
 import 'package:meta/meta.dart';
 import 'package:postgrest/postgrest.dart';
 import 'package:postgrest/src/abortable_timeout.dart';
-import 'package:postgrest/src/postgrest_builder.dart' show withPostgrestHeader;
+import 'package:postgrest/src/postgrest_builder.dart'
+    show withPostgrestAttemptObservers, withPostgrestHeader;
 import 'package:supabase_common/supabase_common.dart'
-    show ClientInfoFeature, JsonFields, SortDirection, postgresTimestampLiteral;
+    show
+        ClientInfoFeature,
+        JsonFields,
+        SortDirection,
+        postgresTimestampLiteral,
+        postgrestIdentifier;
 
 part 'postgrest_column_expression.dart';
 part 'postgrest_typed_count_builder.dart';
@@ -183,8 +188,8 @@ void checkPostgrestRange(int from, int to) {
 /// The per-request options the typed builders set, see
 /// [PostgrestRequestOptions].
 extension on PostgrestRequestOptions {
-  PostgrestRequestOptions _retry(bool enabled, int? count) =>
-      copyWith(retryEnabled: enabled, retryCount: count);
+  PostgrestRequestOptions _retry(bool enabled) =>
+      copyWith(retryEnabled: enabled);
 
   PostgrestRequestOptions _requestTimeout(Duration timeout) =>
       copyWith(requestTimeout: timeout);
@@ -197,8 +202,8 @@ extension on PostgrestRequestOptions {
 }
 
 extension on PostgrestTableRequest {
-  PostgrestTableRequest _retry(bool enabled, int? count) =>
-      copyWith(options: options._retry(enabled, count));
+  PostgrestTableRequest _retry(bool enabled) =>
+      copyWith(options: options._retry(enabled));
 
   PostgrestTableRequest _requestTimeout(Duration timeout) =>
       copyWith(options: options._requestTimeout(timeout));
@@ -299,9 +304,9 @@ class PostgrestTypedBuilder<T> implements Future<T> {
 
   /// Overrides the retry behavior for this request.
   ///
-  /// See [PostgrestBuilder.retry] for [enabled] and [count].
-  PostgrestTypedBuilder<T> retry({bool enabled = true, int? count}) =>
-      _with(request._retry(enabled, count));
+  /// See [PostgrestBuilder.retry].
+  PostgrestTypedBuilder<T> retry({bool enabled = true}) =>
+      _with(request._retry(enabled));
 
   /// Bounds how long a single attempt of this request may go without
   /// progress, overriding the timeout configured on [PostgrestClient].

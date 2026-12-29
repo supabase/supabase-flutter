@@ -45,6 +45,7 @@ updates:
       - dependency-name: "supabase_flutter_web_auth"
       - dependency-name: "supabase_functions"
       - dependency-name: "supabase_lints"
+      - dependency-name: "supabase_opentelemetry"
       - dependency-name: "supabase_realtime"
       - dependency-name: "supabase_storage"
       - dependency-name: "supabase_test"

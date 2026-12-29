@@ -55,7 +55,6 @@ void main() {
   });
 
   test('listUsers() reports no next page on the last page', () async {
-    // The server omits the `next` link once there is nothing left to fetch.
     final mockClient = listUsersClient(
       link: '</admin/users?page=5&per_page=1>; rel="last"',
       totalCount: '5',
@@ -91,8 +90,6 @@ void main() {
   });
 
   test('listUsers() ignores a link holding an unparseable URI', () async {
-    // A malformed URI must cost the metadata, not fail the whole call with a
-    // FormatException from outside the AuthException hierarchy.
     final mockClient = listUsersClient(
       link:
           '<http://host:notaport/admin/users?page=2>; rel="next", '

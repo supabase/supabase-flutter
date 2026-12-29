@@ -241,8 +241,6 @@ class _WordCountCardState extends State<_WordCountCard> {
     if (_running) return;
     setState(() => _running = true);
     try {
-      // Send the text unchanged so the function counts the submitted
-      // characters; it trims internally to validate and split into words.
       final result = await widget.repository.countWords(_text.text);
       if (mounted) setState(() => _result = result);
     } catch (error) {
@@ -356,9 +354,6 @@ class _Result extends StatelessWidget {
 }
 
 void _showError(Object error) {
-  // A function that responds with a non-2xx status throws a FunctionsException.
-  // Its `details` hold the response body, which is the `{ "error": ... }` JSON
-  // the word-count function returns when validation fails.
   String message;
   if (error is FunctionsException) {
     final details = error.details;

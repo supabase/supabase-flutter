@@ -1,5 +1,3 @@
-// The composed helpers of this package legitimately build on its own
-// test-only primitives outside of a test directory.
 // ignore_for_file: invalid_use_of_visible_for_testing_member
 
 import 'dart:async';
@@ -976,6 +974,7 @@ class MockSupabaseHttpClient extends BaseClient {
 
   @override
   Future<StreamedResponse> send(BaseRequest request) async {
+    final body = request.finalize();
     final headers = LinkedHashMap<String, String>(
       equals: (a, b) => a.toLowerCase() == b.toLowerCase(),
       hashCode: (key) => key.toLowerCase().hashCode,
@@ -985,7 +984,7 @@ class MockSupabaseHttpClient extends BaseClient {
       request.method,
       request.url,
       UnmodifiableMapView(headers),
-      await request.finalize().toBytes(),
+      await body.toBytes(),
     );
     requests.add(recorded);
     for (final registered in _stubs.reversed) {

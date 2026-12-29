@@ -191,17 +191,17 @@ class ResumableUploadRecord {
 
   factory ResumableUploadRecord._fromJson(Map<String, dynamic> json) {
     return ResumableUploadRecord._(
-      id: json.field<String>('id'),
-      bucketId: json.field<String>('bucketId'),
-      path: json.field<String>('path'),
-      totalBytes: json.field<int>('totalBytes'),
-      createdAt: DateTime.parse(json.field<String>('createdAt')),
-      uploadUrl: Uri.parse(json.field<String>('uploadUrl')),
-      upsert: json.field<bool>('upsert'),
-      contentType: json.field<String>('contentType'),
-      cacheControl: json.field<String>('cacheControl'),
-      metadata: json.field<Map<String, dynamic>?>('metadata'),
-      token: json.field<String?>('token'),
+      id: json.field('id'),
+      bucketId: json.field('bucketId'),
+      path: json.field('path'),
+      totalBytes: json.field('totalBytes'),
+      createdAt: DateTime.parse(json.field('createdAt')),
+      uploadUrl: Uri.parse(json.field('uploadUrl')),
+      upsert: json.field('upsert'),
+      contentType: json.field('contentType'),
+      cacheControl: json.field('cacheControl'),
+      metadata: json.field('metadata'),
+      token: json.field('token'),
     );
   }
 
@@ -439,8 +439,6 @@ class ResumableUploadRegistry {
     for (final upload in uploading) {
       upload.pause();
     }
-    // Awaiting a future resumes in the zone it was created in, so a completed
-    // one from the fake async zone of a widget test would never resume here.
     await Future.wait([for (final upload in uploading) upload._running]);
     if (_pendingOperations > 0) await _operations;
   }
@@ -907,16 +905,16 @@ class ResumableUpload {
   /// for another offset than the server holds is, once the offset is read
   /// again.
   static bool _isRetryable(Exception error, _Step step) => switch (error) {
-    StorageTransportException() => true,
+    SupabaseTransportException() => true,
     StorageApiException(statusCode: 409) =>
       step == _Step.append && !_isDuplicate(error),
-    StorageApiException() => _isTransient(error),
+    SupabaseApiException() => _isTransient(error),
     _ => false,
   };
 
   /// Whether the upload may still succeed after the server answered with
   /// [exception], so its record is worth keeping.
-  static bool _isTransient(StorageApiException exception) =>
+  static bool _isTransient(SupabaseApiException exception) =>
       switch (exception.statusCode) {
         409 when _isDuplicate(exception) => false,
         408 || 409 || 429 => true,
@@ -925,7 +923,7 @@ class ResumableUpload {
 
   /// Whether [exception] reports an object that already exists, by the code
   /// the server sends or by the `error` older servers send in its place.
-  static bool _isDuplicate(StorageApiException exception) =>
+  static bool _isDuplicate(SupabaseApiException exception) =>
       exception.errorCode == _duplicateCode ||
       exception.errorCode == _legacyDuplicateCode;
 
@@ -967,7 +965,7 @@ class ResumableUpload {
       'bucketName ${encode(bucketId)}',
       'objectName ${encode(path)}',
       'contentType ${encode(_contentType)}',
-      'cacheControl ${encode(_cacheControl)}',
+      'cacheControl ${encode(_cacheControlMetadata(_cacheControl))}',
       if (metadata != null) 'metadata ${encode(jsonEncode(metadata))}',
     ].join(',');
   }
@@ -1095,7 +1093,6 @@ class ResumableUpload {
       );
       _throwUnlessSuccessful(response);
     } on Object {
-      // The chunk is no longer in flight, so only the confirmed bytes count.
       _setBytesUploaded(start);
       rethrow;
     }
@@ -1150,3 +1147,8 @@ class ResumableUpload {
     );
   }
 }
+
+final _maxAge = RegExp(r'^max-age=(\d+)$', caseSensitive: false);
+
+String _cacheControlMetadata(String cacheControl) =>
+    _maxAge.firstMatch(cacheControl)?.group(1) ?? cacheControl;

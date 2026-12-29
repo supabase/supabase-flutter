@@ -3,6 +3,191 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## 2026-12-22
+
+### Changes
+
+---
+
+Packages with breaking changes:
+
+ - [`postgrest` - `v3.0.0-dev.23`](#postgrest---v300-dev23)
+ - [`supabase` - `v3.0.0-dev.23`](#supabase---v300-dev23)
+ - [`supabase_flutter` - `v3.0.0-dev.23`](#supabase_flutter---v300-dev23)
+ - [`supabase_realtime` - `v3.0.0-dev.21`](#supabase_realtime---v300-dev21)
+ - [`supabase_typegen` - `v0.12.0`](#supabase_typegen---v0120)
+
+Packages with other changes:
+
+ - [`supabase_auth` - `v3.0.0-dev.20`](#supabase_auth---v300-dev20)
+ - [`supabase_storage` - `v3.0.0-dev.20`](#supabase_storage---v300-dev20)
+ - [`supabase_test` - `v0.10.1`](#supabase_test---v0101)
+ - [`supabase_flutter_web_auth` - `v0.4.3`](#supabase_flutter_web_auth---v043)
+
+Packages with dependency updates only:
+
+> Packages listed below depend on other packages in this workspace that have had changes. Their versions have been incremented to bump the minimum dependency versions of the packages they depend upon in this project.
+
+ - `supabase_flutter_web_auth` - `v0.4.3`
+
+---
+
+#### `postgrest` - `v3.0.0-dev.23`
+
+ - **FIX**(postgrest): quote an embed null check on a relation keyed as a request option ([#2409](https://github.com/supabase/supabase-flutter/issues/2409)). ([6947e0aa](https://github.com/supabase/supabase-flutter/commit/6947e0aa26361fb6249e9da8ccba2bc823437988))
+ - **FIX**(postgrest): quote a filter column that PostgREST reads as a request option ([#2405](https://github.com/supabase/supabase-flutter/issues/2405)). ([eee0d33a](https://github.com/supabase/supabase-flutter/commit/eee0d33a2a7b608b81dfdce95c33f61c0265ec50))
+ - **BREAKING** **FIX**(supabase_typegen): read a JSON column as PostgrestJson on the full row ([#2390](https://github.com/supabase/supabase-flutter/issues/2390)). ([568048fe](https://github.com/supabase/supabase-flutter/commit/568048fe278d9295abc81d97b3a79077688e7555))
+
+#### `supabase` - `v3.0.0-dev.23`
+
+ - **DOCS**: drop the typegen null note from the migration guide ([#2391](https://github.com/supabase/supabase-flutter/issues/2391)). ([48a12ae7](https://github.com/supabase/supabase-flutter/commit/48a12ae7942ad3fa8c62f83ceed5f98c8eb7c997))
+ - **DOCS**: state the minimum Dart and Flutter versions for the v3 migration ([#2389](https://github.com/supabase/supabase-flutter/issues/2389)). ([cfca334d](https://github.com/supabase/supabase-flutter/commit/cfca334d938c165b0e8c31eb20c49bd14feee4c7))
+ - **BREAKING** **FIX**(realtime): keep postgres changes values as the server sent them ([#2406](https://github.com/supabase/supabase-flutter/issues/2406)). ([4e5a4f7d](https://github.com/supabase/supabase-flutter/commit/4e5a4f7d4b66d1c3e34488637faa620c9af69824))
+ - **BREAKING** **FIX**(supabase_typegen): read a JSON column as PostgrestJson on the full row ([#2390](https://github.com/supabase/supabase-flutter/issues/2390)). ([568048fe](https://github.com/supabase/supabase-flutter/commit/568048fe278d9295abc81d97b3a79077688e7555))
+
+#### `supabase_flutter` - `v3.0.0-dev.23`
+
+ - **DOCS**: drop the typegen null note from the migration guide ([#2391](https://github.com/supabase/supabase-flutter/issues/2391)). ([48a12ae7](https://github.com/supabase/supabase-flutter/commit/48a12ae7942ad3fa8c62f83ceed5f98c8eb7c997))
+ - **DOCS**: state the minimum Dart and Flutter versions for the v3 migration ([#2389](https://github.com/supabase/supabase-flutter/issues/2389)). ([cfca334d](https://github.com/supabase/supabase-flutter/commit/cfca334d938c165b0e8c31eb20c49bd14feee4c7))
+ - **BREAKING** **FIX**(realtime): keep postgres changes values as the server sent them ([#2406](https://github.com/supabase/supabase-flutter/issues/2406)). ([4e5a4f7d](https://github.com/supabase/supabase-flutter/commit/4e5a4f7d4b66d1c3e34488637faa620c9af69824))
+ - **BREAKING** **FIX**(supabase_typegen): read a JSON column as PostgrestJson on the full row ([#2390](https://github.com/supabase/supabase-flutter/issues/2390)). ([568048fe](https://github.com/supabase/supabase-flutter/commit/568048fe278d9295abc81d97b3a79077688e7555))
+
+#### `supabase_realtime` - `v3.0.0-dev.21`
+
+ - **BREAKING** **FIX**(realtime): keep postgres changes values as the server sent them ([#2406](https://github.com/supabase/supabase-flutter/issues/2406)). ([4e5a4f7d](https://github.com/supabase/supabase-flutter/commit/4e5a4f7d4b66d1c3e34488637faa620c9af69824))
+
+#### `supabase_typegen` - `v0.12.0`
+
+ - **BREAKING** **FIX**(supabase_typegen): give a colliding type name to the object that owns it ([#2413](https://github.com/supabase/supabase-flutter/issues/2413)). ([2581b08d](https://github.com/supabase/supabase-flutter/commit/2581b08d413a236581650505ed174a3f4a8e0e4b))
+ - **BREAKING** **FIX**(supabase_typegen): read a JSON column as PostgrestJson on the full row ([#2390](https://github.com/supabase/supabase-flutter/issues/2390)). ([568048fe](https://github.com/supabase/supabase-flutter/commit/568048fe278d9295abc81d97b3a79077688e7555))
+
+#### `supabase_auth` - `v3.0.0-dev.20`
+
+ - **FIX**(auth): send verifyOTP fields as given instead of dropping them for recovery ([#2414](https://github.com/supabase/supabase-flutter/issues/2414)). ([961f0f87](https://github.com/supabase/supabase-flutter/commit/961f0f879fd0e3381f5991b797c283cd3eb36468))
+ - **FIX**(auth): keep the session when removing a spent PKCE verifier fails ([#2408](https://github.com/supabase/supabase-flutter/issues/2408)). ([64d3f244](https://github.com/supabase/supabase-flutter/commit/64d3f244ab471d9c318bd4dd3cf10508f1213e4b))
+
+#### `supabase_storage` - `v3.0.0-dev.20`
+
+ - **FIX**(storage): accept any Cache-Control value in FileOptions.cacheControl ([#2415](https://github.com/supabase/supabase-flutter/issues/2415)). ([a975c044](https://github.com/supabase/supabase-flutter/commit/a975c044c774c3991bfc47949abd2dacddea2064))
+ - **FEAT**(storage): support the abortIncompleteMultipartUpload lifecycle action ([#2402](https://github.com/supabase/supabase-flutter/issues/2402)). ([f773a869](https://github.com/supabase/supabase-flutter/commit/f773a869908fe2af1dc8d495240488cee29ce938))
+
+#### `supabase_test` - `v0.10.1`
+
+ - **FEAT**(storage): support the abortIncompleteMultipartUpload lifecycle action ([#2402](https://github.com/supabase/supabase-flutter/issues/2402)). ([f773a869](https://github.com/supabase/supabase-flutter/commit/f773a869908fe2af1dc8d495240488cee29ce938))
+
+
+## 2026-12-17
+
+### Changes
+
+---
+
+Packages with breaking changes:
+
+ - [`postgrest` - `v3.0.0-dev.22`](#postgrest---v300-dev22)
+ - [`supabase` - `v3.0.0-dev.22`](#supabase---v300-dev22)
+ - [`supabase_common` - `v3.0.0-dev.15`](#supabase_common---v300-dev15)
+ - [`supabase_flutter` - `v3.0.0-dev.22`](#supabase_flutter---v300-dev22)
+ - [`supabase_storage` - `v3.0.0-dev.19`](#supabase_storage---v300-dev19)
+ - [`supabase_test` - `v0.10.0`](#supabase_test---v0100)
+ - [`supabase_typegen` - `v0.11.0`](#supabase_typegen---v0110)
+
+Packages with other changes:
+
+ - [`iceberg` - `v0.6.2`](#iceberg---v062)
+ - [`supabase_auth` - `v3.0.0-dev.19`](#supabase_auth---v300-dev19)
+ - [`supabase_flutter_web_auth` - `v0.4.2`](#supabase_flutter_web_auth---v042)
+ - [`supabase_functions` - `v3.0.0-dev.17`](#supabase_functions---v300-dev17)
+ - [`supabase_realtime` - `v3.0.0-dev.20`](#supabase_realtime---v300-dev20)
+ - [`yet_another_json_isolate` - `v3.0.0-dev.4`](#yet_another_json_isolate---v300-dev4)
+
+---
+
+#### `postgrest` - `v3.0.0-dev.22`
+
+ - **REFACTOR**: remove code comments ([#2386](https://github.com/supabase/supabase-flutter/issues/2386)). ([53dcfa63](https://github.com/supabase/supabase-flutter/commit/53dcfa63a403e7a53a89ba8406696586ecf21281))
+ - **FIX**(postgrest): return the plan of explain() after maybeSingle() ([#2359](https://github.com/supabase/supabase-flutter/issues/2359)). ([bf2b6d07](https://github.com/supabase/supabase-flutter/commit/bf2b6d07b414a8dcf04a149e15363853222eba42))
+ - **FIX**(postgrest): read the result of an rpc typed as a list of scalars ([#2376](https://github.com/supabase/supabase-flutter/issues/2376)). ([409a5e7e](https://github.com/supabase/supabase-flutter/commit/409a5e7e04ce679496f48e0d51cf1de570515bbf))
+ - **BREAKING** **FEAT**: align PostgREST and Storage automatic retry with the auto_retry specs ([#2379](https://github.com/supabase/supabase-flutter/issues/2379)). ([0d4ea14e](https://github.com/supabase/supabase-flutter/commit/0d4ea14eed98e256bee3e0b4ffff0b49c1d0038f))
+
+#### `supabase` - `v3.0.0-dev.22`
+
+ - **REFACTOR**: remove code comments ([#2386](https://github.com/supabase/supabase-flutter/issues/2386)). ([53dcfa63](https://github.com/supabase/supabase-flutter/commit/53dcfa63a403e7a53a89ba8406696586ecf21281))
+ - **FIX**(supabase): report a stream join the server rejects for good ([#2360](https://github.com/supabase/supabase-flutter/issues/2360)). ([7b0f871b](https://github.com/supabase/supabase-flutter/commit/7b0f871bb3b23368c99aec986fcb0f9740da59a2))
+ - **FIX**(supabase): push the Authorization header token to realtime at sign-out ([#2347](https://github.com/supabase/supabase-flutter/issues/2347)). ([647170dd](https://github.com/supabase/supabase-flutter/commit/647170dde529af3e9ab5ea5f8ee782d6fac44646))
+ - **FEAT**(realtime): typed broadcasts with channel.broadcast(event) ([#2373](https://github.com/supabase/supabase-flutter/issues/2373)). ([ccec61c1](https://github.com/supabase/supabase-flutter/commit/ccec61c143b0a192731d02030b0e2676541d3f5f))
+ - **FEAT**(supabase): let a library add its own X-Client-Info parameters ([#2336](https://github.com/supabase/supabase-flutter/issues/2336)). ([7394f932](https://github.com/supabase/supabase-flutter/commit/7394f9325423c90fef608f8e0d3303f249192bee))
+ - **DOCS**: bring the package skills up to date with main ([#2381](https://github.com/supabase/supabase-flutter/issues/2381)). ([f07bab53](https://github.com/supabase/supabase-flutter/commit/f07bab53eff5af2297c1880e3c825b4084089eb7))
+ - **DOCS**: fix the first steps of the v3 migration for agents ([#2383](https://github.com/supabase/supabase-flutter/issues/2383)). ([72eb8ae5](https://github.com/supabase/supabase-flutter/commit/72eb8ae57185204a04243ac7dac2e215ffa70b0c))
+ - **DOCS**: point agents to the migration skill and keep the skills updated ([#2380](https://github.com/supabase/supabase-flutter/issues/2380)). ([96c5ef74](https://github.com/supabase/supabase-flutter/commit/96c5ef7432607b16560c96b92d7b68deb3495c9c))
+ - **BREAKING** **FEAT**: align PostgREST and Storage automatic retry with the auto_retry specs ([#2379](https://github.com/supabase/supabase-flutter/issues/2379)). ([0d4ea14e](https://github.com/supabase/supabase-flutter/commit/0d4ea14eed98e256bee3e0b4ffff0b49c1d0038f))
+
+#### `supabase_common` - `v3.0.0-dev.15`
+
+ - **REFACTOR**: remove code comments ([#2386](https://github.com/supabase/supabase-flutter/issues/2386)). ([53dcfa63](https://github.com/supabase/supabase-flutter/commit/53dcfa63a403e7a53a89ba8406696586ecf21281))
+ - **FIX**: read and write BC timestamps ([#2375](https://github.com/supabase/supabase-flutter/issues/2375)). ([fe261df1](https://github.com/supabase/supabase-flutter/commit/fe261df19fa29132be2fb07c444ee612a7e4bdd3))
+ - **FEAT**(supabase): let a library add its own X-Client-Info parameters ([#2336](https://github.com/supabase/supabase-flutter/issues/2336)). ([7394f932](https://github.com/supabase/supabase-flutter/commit/7394f9325423c90fef608f8e0d3303f249192bee))
+ - **BREAKING** **FEAT**: align PostgREST and Storage automatic retry with the auto_retry specs ([#2379](https://github.com/supabase/supabase-flutter/issues/2379)). ([0d4ea14e](https://github.com/supabase/supabase-flutter/commit/0d4ea14eed98e256bee3e0b4ffff0b49c1d0038f))
+
+#### `supabase_flutter` - `v3.0.0-dev.22`
+
+ - **REFACTOR**: remove code comments ([#2386](https://github.com/supabase/supabase-flutter/issues/2386)). ([53dcfa63](https://github.com/supabase/supabase-flutter/commit/53dcfa63a403e7a53a89ba8406696586ecf21281))
+ - **FIX**(supabase_flutter): cancel the armed reconnect of a dropped socket on pause ([#2353](https://github.com/supabase/supabase-flutter/issues/2353)). ([387f99b8](https://github.com/supabase/supabase-flutter/commit/387f99b889268fd29ec74bcef2b2d2e390cdda16))
+ - **FEAT**(realtime): typed broadcasts with channel.broadcast(event) ([#2373](https://github.com/supabase/supabase-flutter/issues/2373)). ([ccec61c1](https://github.com/supabase/supabase-flutter/commit/ccec61c143b0a192731d02030b0e2676541d3f5f))
+ - **FEAT**(supabase): let a library add its own X-Client-Info parameters ([#2336](https://github.com/supabase/supabase-flutter/issues/2336)). ([7394f932](https://github.com/supabase/supabase-flutter/commit/7394f9325423c90fef608f8e0d3303f249192bee))
+ - **DOCS**: bring the package skills up to date with main ([#2381](https://github.com/supabase/supabase-flutter/issues/2381)). ([f07bab53](https://github.com/supabase/supabase-flutter/commit/f07bab53eff5af2297c1880e3c825b4084089eb7))
+ - **DOCS**: fix the first steps of the v3 migration for agents ([#2383](https://github.com/supabase/supabase-flutter/issues/2383)). ([72eb8ae5](https://github.com/supabase/supabase-flutter/commit/72eb8ae57185204a04243ac7dac2e215ffa70b0c))
+ - **DOCS**: point agents to the migration skill and keep the skills updated ([#2380](https://github.com/supabase/supabase-flutter/issues/2380)). ([96c5ef74](https://github.com/supabase/supabase-flutter/commit/96c5ef7432607b16560c96b92d7b68deb3495c9c))
+ - **BREAKING** **FEAT**: align PostgREST and Storage automatic retry with the auto_retry specs ([#2379](https://github.com/supabase/supabase-flutter/issues/2379)). ([0d4ea14e](https://github.com/supabase/supabase-flutter/commit/0d4ea14eed98e256bee3e0b4ffff0b49c1d0038f))
+
+#### `supabase_storage` - `v3.0.0-dev.19`
+
+ - **REFACTOR**: remove code comments ([#2386](https://github.com/supabase/supabase-flutter/issues/2386)). ([53dcfa63](https://github.com/supabase/supabase-flutter/commit/53dcfa63a403e7a53a89ba8406696586ecf21281))
+ - **DOCS**(storage): describe list key as the last path segment and note FeatureNotEnabled ([#2368](https://github.com/supabase/supabase-flutter/issues/2368)). ([a5e314d4](https://github.com/supabase/supabase-flutter/commit/a5e314d42c8bff63aaa603386f7d4b86064ab845))
+ - **BREAKING** **FEAT**: align PostgREST and Storage automatic retry with the auto_retry specs ([#2379](https://github.com/supabase/supabase-flutter/issues/2379)). ([0d4ea14e](https://github.com/supabase/supabase-flutter/commit/0d4ea14eed98e256bee3e0b4ffff0b49c1d0038f))
+
+#### `supabase_test` - `v0.10.0`
+
+ - **REFACTOR**: remove code comments ([#2386](https://github.com/supabase/supabase-flutter/issues/2386)). ([53dcfa63](https://github.com/supabase/supabase-flutter/commit/53dcfa63a403e7a53a89ba8406696586ecf21281))
+ - **FIX**(realtime): end a subscription only on a join error marked not retryable ([#2378](https://github.com/supabase/supabase-flutter/issues/2378)). ([52d09867](https://github.com/supabase/supabase-flutter/commit/52d0986706c1a3663274312e25c7b084237dd856))
+ - **DOCS**: bring the package skills up to date with main ([#2381](https://github.com/supabase/supabase-flutter/issues/2381)). ([f07bab53](https://github.com/supabase/supabase-flutter/commit/f07bab53eff5af2297c1880e3c825b4084089eb7))
+ - **BREAKING** **FEAT**: align PostgREST and Storage automatic retry with the auto_retry specs ([#2379](https://github.com/supabase/supabase-flutter/issues/2379)). ([0d4ea14e](https://github.com/supabase/supabase-flutter/commit/0d4ea14eed98e256bee3e0b4ffff0b49c1d0038f))
+
+#### `supabase_typegen` - `v0.11.0`
+
+ - **REFACTOR**: remove code comments ([#2386](https://github.com/supabase/supabase-flutter/issues/2386)). ([53dcfa63](https://github.com/supabase/supabase-flutter/commit/53dcfa63a403e7a53a89ba8406696586ecf21281))
+ - **DOCS**: bring the package skills up to date with main ([#2381](https://github.com/supabase/supabase-flutter/issues/2381)). ([f07bab53](https://github.com/supabase/supabase-flutter/commit/f07bab53eff5af2297c1880e3c825b4084089eb7))
+ - **BREAKING** **FIX**(supabase_typegen): keep contextual keywords such as type as member names ([#2384](https://github.com/supabase/supabase-flutter/issues/2384)). ([0e63cacf](https://github.com/supabase/supabase-flutter/commit/0e63cacf35d349b9814bd32b0544f07262116bef))
+ - **BREAKING** **FEAT**: align PostgREST and Storage automatic retry with the auto_retry specs ([#2379](https://github.com/supabase/supabase-flutter/issues/2379)). ([0d4ea14e](https://github.com/supabase/supabase-flutter/commit/0d4ea14eed98e256bee3e0b4ffff0b49c1d0038f))
+
+#### `iceberg` - `v0.6.2`
+
+ - **REFACTOR**: remove code comments ([#2386](https://github.com/supabase/supabase-flutter/issues/2386)). ([53dcfa63](https://github.com/supabase/supabase-flutter/commit/53dcfa63a403e7a53a89ba8406696586ecf21281))
+
+#### `supabase_auth` - `v3.0.0-dev.19`
+
+ - **REFACTOR**: remove code comments ([#2386](https://github.com/supabase/supabase-flutter/issues/2386)). ([53dcfa63](https://github.com/supabase/supabase-flutter/commit/53dcfa63a403e7a53a89ba8406696586ecf21281))
+ - **FIX**(auth): keep a sign-out over a late MFA verify or identity link ([#2364](https://github.com/supabase/supabase-flutter/issues/2364)). ([8ca51480](https://github.com/supabase/supabase-flutter/commit/8ca51480c9804c28c0e858d55b5c3222cd825134))
+
+#### `supabase_flutter_web_auth` - `v0.4.2`
+
+ - **REFACTOR**: remove code comments ([#2386](https://github.com/supabase/supabase-flutter/issues/2386)). ([53dcfa63](https://github.com/supabase/supabase-flutter/commit/53dcfa63a403e7a53a89ba8406696586ecf21281))
+
+#### `supabase_functions` - `v3.0.0-dev.17`
+
+ - **REFACTOR**: remove code comments ([#2386](https://github.com/supabase/supabase-flutter/issues/2386)). ([53dcfa63](https://github.com/supabase/supabase-flutter/commit/53dcfa63a403e7a53a89ba8406696586ecf21281))
+
+#### `supabase_realtime` - `v3.0.0-dev.20`
+
+ - **REFACTOR**: remove code comments ([#2386](https://github.com/supabase/supabase-flutter/issues/2386)). ([53dcfa63](https://github.com/supabase/supabase-flutter/commit/53dcfa63a403e7a53a89ba8406696586ecf21281))
+ - **FIX**(realtime): end a subscription only on a join error marked not retryable ([#2378](https://github.com/supabase/supabase-flutter/issues/2378)). ([52d09867](https://github.com/supabase/supabase-flutter/commit/52d0986706c1a3663274312e25c7b084237dd856))
+ - **FEAT**(realtime): typed broadcasts with channel.broadcast(event) ([#2373](https://github.com/supabase/supabase-flutter/issues/2373)). ([ccec61c1](https://github.com/supabase/supabase-flutter/commit/ccec61c143b0a192731d02030b0e2676541d3f5f))
+
+#### `yet_another_json_isolate` - `v3.0.0-dev.4`
+
+ - **REFACTOR**: remove code comments ([#2386](https://github.com/supabase/supabase-flutter/issues/2386)). ([53dcfa63](https://github.com/supabase/supabase-flutter/commit/53dcfa63a403e7a53a89ba8406696586ecf21281))
+
+
 ## 2026-12-10
 
 ### Changes

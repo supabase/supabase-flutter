@@ -31,7 +31,6 @@ void main() {
       publishableKey: supabasePublishableKey,
     );
     repository = StorageRepository(Supabase.instance.client);
-    // Start from an empty bucket so the gallery is deterministic.
     await _clearBucket(repository);
   });
 
@@ -40,7 +39,6 @@ void main() {
   });
 
   tearDown(() async {
-    // Remove anything a test uploaded so it can run repeatedly.
     await _clearBucket(repository);
   });
 
@@ -49,14 +47,11 @@ void main() {
     final name = 'e2e-${DateTime.now().microsecondsSinceEpoch}.png';
     final bytes = await generateSampleImagePng(color: Colors.teal, size: 640);
 
-    // Upload returns the stored path, and the object then shows up in the list.
     final path = await repository.uploadImage(name: name, bytes: bytes);
     expect(path, contains(name));
     final images = await repository.listImages();
     expect(images.map((image) => image.path), contains(name));
 
-    // A public URL with a transform points at the render endpoint and carries
-    // the transform query parameters.
     final url = repository.imageUrl(
       name,
       transform: const TransformOptions(width: 100, height: 100),
@@ -64,11 +59,9 @@ void main() {
     expect(url, contains('/render/image/'));
     expect(url, contains('width=100'));
 
-    // The original downloads at its full size.
     final original = await repository.downloadImage(name);
     expect(await _decodeSize(original), const Size(640, 640));
 
-    // Downloading with a transform resizes the image server-side.
     final resized = await repository.downloadImage(
       name,
       transform: const TransformOptions(
@@ -79,7 +72,6 @@ void main() {
     );
     expect(await _decodeSize(resized), const Size(100, 100));
 
-    // Delete removes it from the bucket.
     await repository.deleteImage(name);
     final remaining = await repository.listImages();
     expect(remaining.map((image) => image.path), isNot(contains(name)));
@@ -88,10 +80,8 @@ void main() {
   testWidgets('uploads and deletes an image through the UI', (tester) async {
     await tester.pumpWidget(const StorageExampleApp());
 
-    // A freshly cleared bucket shows the empty state.
     await _pumpUntil(tester, find.text('No images yet. Upload one to start.'));
 
-    // Uploading through the FAB adds a tile to the gallery.
     await tester.tap(find.widgetWithText(FloatingActionButton, 'Upload'));
     await _pumpUntilGone(
       tester,
@@ -99,13 +89,11 @@ void main() {
     );
     expect(find.byType(Card), findsWidgets);
 
-    // Opening the tile shows the transformation variants by name.
     await tester.tap(find.byType(InkWell).first);
     await tester.pumpAndSettle();
     expect(find.text('Original'), findsOneWidget);
     expect(find.text('120×120 cover'), findsOneWidget);
 
-    // Deleting from the detail view returns to an empty gallery.
     await tester.tap(find.byIcon(Icons.delete));
     await _pumpUntil(tester, find.text('No images yet. Upload one to start.'));
   });

@@ -157,13 +157,13 @@ sealed class PostgrestColumnExpression<Row, Value extends Object>
   /// {@macro postgrest_derived_response_key}
   /// {@endtemplate}
   PostgrestDerivedExpression<Row, double> sum() =>
-      _derive(_AggregateFunction.sum.suffix, fromJson: _toDouble);
+      _derive(_AggregateFunction.sum.suffix, fromJson: postgrestJsonToDouble);
 
   /// The mean of this expression across the group.
   ///
   /// {@macro postgrest_aggregate}
   PostgrestDerivedExpression<Row, double> avg() =>
-      _derive(_AggregateFunction.avg.suffix, fromJson: _toDouble);
+      _derive(_AggregateFunction.avg.suffix, fromJson: postgrestJsonToDouble);
 
   /// The smallest value of this expression in the group, keeping the
   /// expression's own type.
@@ -190,7 +190,8 @@ sealed class PostgrestColumnExpression<Row, Value extends Object>
 
 /// Reads a number PostgREST may have sent as a JSON integer, or as a string
 /// for `NaN` and `Infinity`, as a [double].
-double _toDouble(Object json) => switch (json) {
+@internal
+double postgrestJsonToDouble(Object json) => switch (json) {
   final num number => number.toDouble(),
   _ => double.parse(json as String),
 };
@@ -272,7 +273,7 @@ base mixin PostgrestFilterableExpression<Row, Value extends Object>
   /// The operand is sent unescaped, so keep the filter out of any subtree
   /// beneath `|` or [PostgrestFilter.not] unless it is valid inside `or=(…)`.
   PostgrestFilter<Row> raw(String operand) =>
-      PostgrestFilter._raw(expression, operand);
+      PostgrestFilter._columnRaw(expression, operand);
 
   /// Only rows where this expression equals one of [values].
   ///
@@ -415,7 +416,7 @@ sealed class PostgrestStoredColumn<Row, Value extends Object>
   final Value Function(Object json)? _fromJson;
 
   @override
-  String get expression => name;
+  String get expression => postgrestIdentifier(name);
 
   @override
   String get responseKey => name;
@@ -444,19 +445,19 @@ sealed class PostgrestStoredColumn<Row, Value extends Object>
 
   @override
   PostgrestJsonPath<Row, String> jsonText(String key) =>
-      PostgrestJsonPath._('$name->>${_quoted(key)}', encodesJson: false);
+      PostgrestJsonPath._('$expression->>${_quoted(key)}', encodesJson: false);
 
   @override
   PostgrestJsonPath<Row, String> jsonTextAt(int index) =>
-      PostgrestJsonPath._('$name->>$index', encodesJson: false);
+      PostgrestJsonPath._('$expression->>$index', encodesJson: false);
 
   @override
   PostgrestJsonPath<Row, PostgrestJson> jsonObject(String key) =>
-      PostgrestJsonPath._('$name->${_quoted(key)}', encodesJson: true);
+      PostgrestJsonPath._('$expression->${_quoted(key)}', encodesJson: true);
 
   @override
   PostgrestJsonPath<Row, PostgrestJson> jsonObjectAt(int index) =>
-      PostgrestJsonPath._('$name->$index', encodesJson: true);
+      PostgrestJsonPath._('$expression->$index', encodesJson: true);
 }
 
 /// A stored `NOT NULL` column, see [PostgrestStoredColumn].
@@ -552,26 +553,26 @@ final class PostgrestComputedField<Row, Value extends Object>
   final Value Function(Object json)? _fromJson;
 
   @override
-  String get expression => name;
+  String get expression => postgrestIdentifier(name);
 
   @override
   String get responseKey => name;
 
   @override
   PostgrestJsonPath<Row, String> jsonText(String key) =>
-      PostgrestJsonPath._('$name->>${_quoted(key)}', encodesJson: false);
+      PostgrestJsonPath._('$expression->>${_quoted(key)}', encodesJson: false);
 
   @override
   PostgrestJsonPath<Row, String> jsonTextAt(int index) =>
-      PostgrestJsonPath._('$name->>$index', encodesJson: false);
+      PostgrestJsonPath._('$expression->>$index', encodesJson: false);
 
   @override
   PostgrestJsonPath<Row, PostgrestJson> jsonObject(String key) =>
-      PostgrestJsonPath._('$name->${_quoted(key)}', encodesJson: true);
+      PostgrestJsonPath._('$expression->${_quoted(key)}', encodesJson: true);
 
   @override
   PostgrestJsonPath<Row, PostgrestJson> jsonObjectAt(int index) =>
-      PostgrestJsonPath._('$name->$index', encodesJson: true);
+      PostgrestJsonPath._('$expression->$index', encodesJson: true);
 
   @override
   Value? _read(Object? json, _NestedSelection nested) => switch (json) {

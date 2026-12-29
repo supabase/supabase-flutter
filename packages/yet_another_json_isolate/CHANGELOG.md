@@ -1,3 +1,7 @@
+## 3.0.0-dev.4
+
+ - **REFACTOR**: remove code comments ([#2386](https://github.com/supabase/supabase-flutter/issues/2386)). ([53dcfa63](https://github.com/supabase/supabase-flutter/commit/53dcfa63a403e7a53a89ba8406696586ecf21281))
+
 ## 3.0.0-dev.3
 
 > Note: This release has breaking changes.

@@ -13,7 +13,6 @@ void main() {
   const supabaseUrl = 'https://project.supabase.co';
   const supabaseKey = 'publishable-key';
 
-  // The tabs of a browser share their storage.
   late MockAsyncStorage storage;
 
   setUp(() => storage = MockAsyncStorage());

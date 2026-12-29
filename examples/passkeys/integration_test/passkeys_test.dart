@@ -22,7 +22,6 @@ const supabasePublishableKey = String.fromEnvironment(
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  // A unique account each run so sign up never collides with an existing user.
   final email =
       'passkeys-e2e-${DateTime.now().microsecondsSinceEpoch}@example.com';
   const password = 'password123';
@@ -45,8 +44,6 @@ void main() {
     await tester.pumpWidget(const PasskeyExampleApp());
     await tester.pumpAndSettle();
 
-    // Create an account. Email confirmations are disabled in the shared config,
-    // so this returns a session and lands on the passkey management screen.
     await tester.enterText(find.widgetWithText(TextField, 'Email'), email);
     await tester.enterText(
       find.widgetWithText(TextField, 'Password'),
@@ -54,7 +51,6 @@ void main() {
     );
     await tester.tap(find.widgetWithText(OutlinedButton, 'Create an account'));
 
-    // The signed-in screen lists passkeys; a fresh account has none.
     await _pumpUntil(tester, find.text('No passkeys yet.'));
     expect(find.text(email), findsOneWidget);
     expect(
@@ -62,14 +58,12 @@ void main() {
       findsOneWidget,
     );
 
-    // Sign out returns to the sign-in screen.
     await tester.tap(find.widgetWithText(OutlinedButton, 'Sign out'));
     await _pumpUntil(
       tester,
       find.widgetWithText(FilledButton, 'Sign in with password'),
     );
 
-    // A wrong password surfaces an error instead of signing in.
     await tester.enterText(find.widgetWithText(TextField, 'Email'), email);
     await tester.enterText(
       find.widgetWithText(TextField, 'Password'),
@@ -81,7 +75,6 @@ void main() {
     await _pumpUntil(tester, find.byType(SnackBar));
     expect(find.text('No passkeys yet.'), findsNothing);
 
-    // The correct password signs in again.
     await tester.enterText(find.widgetWithText(TextField, 'Email'), email);
     await tester.enterText(
       find.widgetWithText(TextField, 'Password'),

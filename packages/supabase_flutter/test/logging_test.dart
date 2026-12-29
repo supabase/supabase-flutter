@@ -35,9 +35,7 @@ void main() {
     Logger.root.level = previousLevel;
     try {
       await Supabase.instance.dispose();
-    } catch (_) {
-      // Ignore dispose errors
-    }
+    } catch (_) {}
   });
 
   Future<void> initialize() {

@@ -27,9 +27,11 @@ The repository follows a layered dependency structure:
 - **supabase_auth**: Authentication client (sessions, JWT, OAuth)
 - **postgrest**: Database query client with ORM-style API
 - **supabase_realtime**: WebSocket client for real-time subscriptions
-- **supabase_storage**: File storage client with retry logic
+- **supabase_storage**: File storage client that retries reads
 - **iceberg**: Apache Iceberg REST Catalog client used by storage analytics buckets
 - **supabase_functions**: Edge functions invocation client
+- **supabase_opentelemetry**: OpenTelemetry client spans and request duration metrics for the
+  typed database requests, as an interceptor
 - **yet_another_json_isolate**: JSON parsing in separate isolate for performance
 
 Key architectural patterns:
@@ -165,6 +167,14 @@ Build tests on the `supabase_test` package instead of writing mocks by hand:
 - Tag a test file that uses the local Supabase stack with `@Tags(['integration'])`. CI runs
   the tagged files one at a time and every other file concurrently, so an untagged file
   that uses the stack can collide with another test.
+- The files under `packages/<package>/test/spec/` hold spec tests: the tests of the scenarios
+  in the capability specs of supabase/sdk. The spec test sync of supabase/sdk creates them and
+  adds the stub of each new scenario. A spec test is a call of `specTest` from
+  `package:spec_test/spec_test.dart`. Write the body, and leave the link, the id and
+  `mock: true` as they are. The `skip` argument holds the state of the test, as one value of
+  the sealed class `SpecSkip`: remove `skip: SpecSkip.notImplemented` with the body you write.
+  `specTest` tags a test `integration` unless it is mocked, so a spec file has no `@Tags`. See
+  `packages/spec_test/README.md`.
 
 Fakes for things `supabase_test` does not cover, such as a platform plugin
 interface, are written in the test file itself.
@@ -242,7 +252,7 @@ Each package has its own exception hierarchy:
 - **supabase_auth**: `AuthException` (base), with specialized subclasses like `AuthApiException`, `AuthRetryableFetchException`
 - **postgrest**: HTTP-based error responses
 - **realtime**: `RealtimeSubscribeException` with status tracking
-- **storage**: Retry logic with exponential backoff, opt-in through `SupabaseRetryOptions`
+- **storage**: Reads retry with backoff, switched by `StorageClientOptions.autoRetry`
 
 ### Platform Differences
 
@@ -262,7 +272,7 @@ This enables:
 All clients accept options classes for customization:
 - `PostgrestClientOptions`: Custom schema access
 - `AuthClientOptions`: Auto-refresh tokens, PKCE vs implicit flow
-- `StorageClientOptions`: Retry configuration for uploads
+- `StorageClientOptions`: Retry of reads, resumable uploads
 - `FunctionsClientOptions`: Edge function region selection
 - `RealtimeClientOptions`: WebSocket timeout configuration
 
@@ -302,6 +312,13 @@ await Supabase.initialize(
   "Package skills" CI check fails. The script also pads every Markdown table.
   The skills symlink `MIGRATION.md`, so links in it must be absolute URLs or
   anchors
+- A change to behavior or public API that a package skill describes updates
+  the skill in `skills_src/` in the same pull request, so agents are not taught
+  code that no longer works. A change that `MIGRATION.md` lists under "Changes
+  the compiler will not catch" also gets a row in step 7 of
+  `skills_src/migrate-v3`. When package code changes but no skill needs to,
+  write `Skills: no change` on its own line in the pull request description,
+  or the "Skill updates" CI check fails
 - Every ```dart block in a Markdown file other than a changelog must compile:
   `melos run check-skill-snippets` analyzes them against the workspace and the
   supabase_typegen schema golden. A plain block is checked as a function body,
@@ -315,6 +332,9 @@ await Supabase.initialize(
 - Line length limit is 80 characters
 - Never suppress a lint with `// ignore:` or `// ignore_for_file:`, for the
   analyzer or DCM. Change the code so the lint no longer applies
+- Never add code comments. Document public API with dartdocs only, kept as
+  brief as possible: describe current behavior, not history or rationale,
+  which belong in the pull request description
 - The "Pana" CI check scores the published packages a pull request changes and
   their dependents, or every package in a release pull request, and fails when
   one loses pub.dev points. It runs

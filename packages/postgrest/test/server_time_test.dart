@@ -1,4 +1,3 @@
-// The Postgres value types under test are annotated @experimental.
 // ignore_for_file: experimental_member_use
 
 @Tags(['integration'])

@@ -111,8 +111,6 @@ class SupabaseAuth with WidgetsBindingObserver {
     _widgetsBindingInstance.addObserver(this);
 
     if (options.detectSessionInUri) {
-      // Exchanged after [Supabase.initialize] completes, so that a listener
-      // subscribing to `onAuthStateChange` right after it gets the outcome.
       unawaited(Future(_handleLaunchDeeplinks));
     }
   }
@@ -176,8 +174,6 @@ class SupabaseAuth with WidgetsBindingObserver {
     if (!kIsWeb) {
       flutterLogger.fine('Starting deeplink observer');
       _pendingDeeplinks = [];
-      // It will handle app links while the app is already started - be it in
-      // the foreground or in the background.
       _deeplinkSubscription = _appLinks.uriLinkStream.listen(
         _onDeeplink,
         onError: (Object err, StackTrace stackTrace) {
@@ -233,7 +229,6 @@ class SupabaseAuth with WidgetsBindingObserver {
       }
     } on PlatformException catch (err, stackTrace) {
       _onErrorReceivingDeeplink(err.message ?? err, stackTrace);
-      // Platform messages may fail but we ignore the exception
     } on FormatException catch (err, stackTrace) {
       _onErrorReceivingDeeplink(err.message, stackTrace);
     } catch (err, stackTrace) {

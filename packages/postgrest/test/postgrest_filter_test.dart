@@ -1,4 +1,3 @@
-// The timestamp codec is annotated @experimental.
 // ignore_for_file: experimental_member_use
 
 import 'package:postgrest/postgrest.dart';
@@ -25,7 +24,6 @@ List<String> rendered(PostgrestFilter<Todo> filter) => [
 void main() {
   group('rendering', () {
     test('a top-level AND flattens to separate query parameters', () {
-      // PostgREST ANDs separate query parameters implicitly.
       expect(rendered(Todos.a.eq(1) & Todos.b.gt(2)), ['a=eq.1', 'b=gt.2']);
     });
 
@@ -40,8 +38,6 @@ void main() {
     });
 
     test('a repeated OR flattens', () {
-      // Without associative flattening this renders `or=(or(a,b),c)`, which
-      // PostgREST accepts but is not what was written.
       final filter = Todos.a.eq(1) | Todos.b.eq(2) | Todos.c.eq(3);
 
       expect(rendered(filter), ['or=(a.eq.1,b.eq.2,c.eq.3)']);
@@ -91,8 +87,6 @@ void main() {
     });
 
     test('group operands are escaped and top-level ones are not', () {
-      // Unescaped, `or=(name.eq.p(q),id.eq.3)` answers 200 with zero rows.
-      // Top level must not be quoted: `name=eq.a,b` is already correct there.
       expect(rendered(Todos.name.eq('a,b')), ['name=eq.a,b']);
       expect(rendered(Todos.name.eq('a,b') | Todos.id.eq(3)), [
         'or=(name.eq."a,b",id.eq.3)',
@@ -115,8 +109,6 @@ void main() {
     });
 
     test('double negation collapses in both positions', () {
-      // `group` must collapse too, or `a.not().not() | b` renders `not.not.`
-      // and 400s.
       expect(rendered(Todos.id.eq(2).not().not()), ['id=eq.2']);
       expect(rendered(Todos.id.eq(2).not().not() | Todos.id.eq(3)), [
         'or=(id.eq.2,id.eq.3)',
@@ -124,9 +116,6 @@ void main() {
     });
 
     test('a negated leaf inside a group moves not next to the operator', () {
-      // `or=(not.id.eq.2,…)` is a PGRST100; `or=(id.not.eq.2,…)` is the
-      // accepted form. The escaping is pinned here too, since a negated leaf
-      // takes a different branch than a plain one.
       expect(rendered(Todos.a.eq(1).not() | Todos.b.eq(2)), [
         'or=(a.not.eq.1,b.eq.2)',
       ]);
@@ -147,9 +136,6 @@ void main() {
     test(
       'a raw leaf under an AND nested in an OR reaches the group grammar',
       () {
-        // The group grammar reaches a raw node by ancestry, not by its
-        // immediate
-        // combinator, so a `::` in the column still 400s here.
         final filter =
             (Todos.id.eq(1) & PostgrestFilter.raw('cost::text', 'eq.10')) |
             Todos.id.eq(3);

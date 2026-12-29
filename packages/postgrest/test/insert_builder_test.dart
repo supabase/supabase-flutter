@@ -99,6 +99,17 @@ void main() {
       expect(request.queryParameters.containsKey('columns'), isFalse);
     });
 
+    test('$name escapes quotes and backslashes in column names', () async {
+      await write(postgrest.from('users'), [
+        {'a"b': 1, r'c\d': 2},
+      ]);
+
+      expect(
+        httpClient.requests.last.queryParameters['columns'],
+        r'"a\"b","c\\d"',
+      );
+    });
+
     test('$name of a row with a non-String key throws', () {
       expect(
         () => write(postgrest.from('users'), [

@@ -1,5 +1,3 @@
-// The composed helpers of this package legitimately build on its own
-// test-only primitives outside of a test directory.
 // ignore_for_file: invalid_use_of_visible_for_testing_member
 
 import 'package:clock/clock.dart';
@@ -18,10 +16,11 @@ const _testPublishableKey = 'sb_publishable_supabase_test';
 /// Compared to constructing one directly, this turns off the token auto
 /// refresh so no timer outlives the test, and defaults [publishableKey] to
 /// an `sb_publishable_` key, so signed-out requests carry the headers a
-/// production publishable key produces. Database requests and token
-/// refreshes are not retried, so a stubbed failure surfaces at once instead
-/// of after the real backoff delays; pass [retryOptions] to exercise retry
-/// handling. Answer its requests by passing a `MockSupabaseHttpClient` as
+/// production publishable key produces. Database and storage requests and
+/// token refreshes are not retried, so a stubbed failure surfaces at once
+/// instead of after the real backoff delays; set [autoRetry] to exercise
+/// retry handling, and wrap the requests in [withoutRetryDelays] to skip the
+/// delays. Answer its requests by passing a `MockSupabaseHttpClient` as
 /// [httpClient], and its realtime traffic by passing the `call` method of a
 /// [MockRealtimeTransport] as [realtimeTransport]:
 ///
@@ -45,9 +44,7 @@ SupabaseClient testSupabaseClient({
   String? publishableKey,
   WebSocketTransport? realtimeTransport,
   bool autoRefreshToken = false,
-  SupabaseRetryOptions retryOptions = const SupabaseRetryOptions(
-    enabled: false,
-  ),
+  bool autoRetry = false,
   // ignore: experimental_member_use
   @experimental List<SupabaseClientInterceptor> interceptors = const [],
 }) {
@@ -55,10 +52,13 @@ SupabaseClient testSupabaseClient({
     url,
     publishableKey ?? _testPublishableKey,
     httpClient: httpClient,
-    postgrestOptions: PostgrestClientOptions(retryOptions: retryOptions),
+    postgrestOptions: PostgrestClientOptions(autoRetry: autoRetry),
+    storageOptions: StorageClientOptions(autoRetry: autoRetry),
     authOptions: AuthClientOptions(
       autoRefreshToken: autoRefreshToken,
-      retryOptions: retryOptions,
+      retryOptions: const AuthClientOptions().retryOptions.copyWith(
+        enabled: autoRetry,
+      ),
     ),
     realtimeOptions: RealtimeClientOptions(transport: realtimeTransport),
     // ignore: experimental_member_use

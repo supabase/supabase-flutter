@@ -460,8 +460,6 @@ void main() {
         'flow-two',
       ]);
 
-      // An untracked slot is one removeAll cannot reach, so a verifier would
-      // outlive the sign out that was supposed to clear it.
       await slowStore.removeAll();
       expect(await slowStorage.getItem(slotKey('flow-one')), isNull);
       expect(await slowStorage.getItem(slotKey('flow-two')), isNull);
@@ -1056,6 +1054,36 @@ void main() {
         );
       },
     );
+
+    for (final withFlowId in [true, false]) {
+      test(
+        '${withFlowId ? 'with' : 'without'} a flow id stores the session '
+        'when removing the spent flow fails',
+        () async {
+          final failingClient = AuthClient(
+            url: 'https://example.com',
+            httpClient: httpClient,
+            asyncStorage: _FailingRemoveStorage(),
+          );
+          addTearDown(failingClient.dispose);
+          final flow = await failingClient.getOAuthSignInUrl(
+            provider: OAuthProvider.google,
+          );
+          httpClient.stubSignIn();
+
+          final response = await failingClient.exchangeCodeForSession(
+            'auth-code',
+            flowId: withFlowId ? flow.flowId : null,
+          );
+
+          expect(failingClient.currentSession, isNotNull);
+          expect(
+            failingClient.currentSession?.accessToken,
+            response.session.accessToken,
+          );
+        },
+      );
+    }
 
     test('without a flow id keeps the flow the server rejected', () async {
       final flow = await client.getOAuthSignInUrl(

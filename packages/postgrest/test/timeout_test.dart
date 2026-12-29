@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:http/http.dart' show Abortable;
 import 'package:postgrest/postgrest.dart';
+import 'package:supabase_common/supabase_common.dart' show runWithRetryJitter;
 import 'package:supabase_test/supabase_test.dart';
 import 'package:test/test.dart';
 
@@ -26,9 +27,6 @@ void main() {
   PostgrestClient client() => PostgrestClient(
     'https://example.com',
     httpClient: httpClient,
-    retryOptions: const SupabaseRetryOptions(
-      initialDelay: Duration(milliseconds: 150),
-    ),
   );
 
   setUp(() {
@@ -45,7 +43,10 @@ void main() {
       test('sends no retry after the time limit passes', () async {
         httpClient.stubStatuses([503], body: {'message': 'unavailable'});
 
-        await expectLater(select(client()), throwsA(isA<TimeoutException>()));
+        await expectLater(
+          runWithRetryJitter(0.15, () => select(client())),
+          throwsA(isA<TimeoutException>()),
+        );
         await Future<void>.delayed(_afterRetry);
 
         expect(httpClient.requests, hasLength(1));

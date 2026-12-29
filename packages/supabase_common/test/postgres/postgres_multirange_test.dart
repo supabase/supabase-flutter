@@ -71,8 +71,6 @@ void main() {
     });
 
     test('finds an empty member after a bound that lowercases longer', () {
-      // 'İ' lowercases to two code units, which shifted a lowercased copy of
-      // the literal against the original.
       expect(
         PostgresMultirange.parse('{["İ",z),empty}', (bound) => bound).ranges,
         [

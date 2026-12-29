@@ -220,9 +220,6 @@ void main() {
     test(
       'error response with a streaming content type exposes the body',
       () async {
-        // The error body must be drained and decoded into `details` rather than
-        // handed back as an unconsumed stream (which also leaks the
-        // connection).
         await expectLater(
           functionsCustomHttpClient.invoke('error-sse'),
           throwsA(
@@ -255,9 +252,6 @@ void main() {
     test(
       'a success response labeled JSON with a non-JSON body still throws',
       () async {
-        // On a 2xx the JSON label is a promise of structured data. A body that
-        // doesn't parse is a real anomaly, so the FormatException must surface
-        // rather than silently degrading to a raw String.
         await expectLater(
           functionsCustomHttpClient.invoke('success-invalid-json'),
           throwsA(
@@ -336,8 +330,6 @@ void main() {
       );
       await client.invoke('function');
 
-      // No log at all, whether from the constructor or the request, may carry
-      // the values.
       expect(messages, isNotEmpty);
       for (final message in messages) {
         expect(message, isNot(contains('super-secret-token')));

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart' show mergeSort;
 import 'package:meta/meta.dart';
 import 'package:supabase/src/logger.dart';
 import 'package:supabase/supabase.dart';
@@ -102,15 +103,22 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
   final List<String>? _select;
 
   /// The columns PostgREST and the realtime server are asked for: [_select]
-  /// plus the column of [_orderBy], which [_sortData] reads from every row.
+  /// plus the columns of [_orderBy], which PostgREST separates at a comma that
+  /// is not inside double quotes.
   List<String>? get _effectiveSelect {
     final select = _select;
     final orderColumn = _orderBy?.column;
     if (select == null || orderColumn == null || select.contains(orderColumn)) {
       return select;
     }
-    return [...select, orderColumn];
+    return {
+      ...select,
+      for (final column in _orderColumns.allMatches(orderColumn))
+        column[0]!.trim(),
+    }.toList();
   }
+
+  static final _orderColumns = RegExp(r'(?:"(?:\\.|[^"\\])*"|[^,])+');
 
   /// StreamController for `stream()` method.
   ReplaySubject<SupabaseStreamEvent>? _streamController;
@@ -329,7 +337,7 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
             unawaited(_fetchSnapshot());
           }
           // ignore: invalid_use_of_internal_member
-          if (channel.isErrored) {
+          if (channel.isErrored && !channel.isJoinRejected) {
             clientLogger.fine(
               'stream channel for table: $_table rejoins after '
               '${change.status.name}',
@@ -363,21 +371,39 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
       pendingChanges.add(payload);
       return;
     }
-    final limit = _limit;
-    final removesVisibleRow =
-        payload.eventType == PostgresChangeEvent.delete &&
-        limit != null &&
-        _streamData.length >= limit &&
-        _streamData
-            .take(limit)
-            .any((record) => _isTargetRecord(record: record, payload: payload));
+    final movesVisibleRowOut = _movesVisibleRowOut(payload);
     if (_hasSnapshot && _applyChange(payload)) {
       _addStream();
-      if (removesVisibleRow) {
+      if (movesVisibleRowOut) {
         _requestRefetch();
       }
     }
   }
+
+  bool _movesVisibleRowOut(PostgresChangePayload change) {
+    final limit = _limit;
+    if (limit == null || limit <= 0 || _streamData.length < limit) {
+      return false;
+    }
+    final targetIndex = _targetIndex(_streamData, change);
+    return targetIndex >= 0 &&
+        targetIndex < limit &&
+        _leavesWindow(change, _streamData[limit - 1]);
+  }
+
+  /// Whether [change] to a visible row removes it or moves it after
+  /// [lastVisibleRow], so a row that is not loaded may take its place.
+  bool _leavesWindow(
+    PostgresChangePayload change,
+    Map<String, dynamic> lastVisibleRow,
+  ) => switch (change.eventType) {
+    PostgresChangeEvent.delete => true,
+    PostgresChangeEvent.update =>
+      _orderBy != null && _compareRows(change.newRecord, lastVisibleRow) > 0,
+    PostgresChangeEvent.insert ||
+    PostgresChangeEvent.all ||
+    PostgresChangeEvent.unknown => false,
+  };
 
   /// Fetches a new snapshot once the one in flight or the pending retry is
   /// done, so that a burst of changes causes one fetch.
@@ -393,9 +419,7 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
   bool _applyChange(PostgresChangePayload payload) {
     switch (payload.eventType) {
       case PostgresChangeEvent.insert || PostgresChangeEvent.update:
-        final index = _streamData.indexWhere(
-          (element) => _isTargetRecord(record: element, payload: payload),
-        );
+        final index = _targetIndex(_streamData, payload);
 
         final record = payload.newRecord;
         if (index >= 0) {
@@ -405,9 +429,7 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
         }
         return true;
       case PostgresChangeEvent.delete:
-        final deletedIndex = _streamData.indexWhere(
-          (element) => _isTargetRecord(record: element, payload: payload),
-        );
+        final deletedIndex = _targetIndex(_streamData, payload);
         if (deletedIndex < 0) {
           return false;
         }
@@ -434,13 +456,14 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
     _refetchRequested = false;
 
     PostgrestFilterBuilder<PostgrestList> query = _queryBuilder.select(
-      _effectiveSelect?.join(',') ?? '*',
+      _effectiveSelect?.map(_postgrestColumn).join(',') ?? '*',
     );
     for (final filter in _streamFilters) {
+      final column = _postgrestColumn(filter.column);
       final token = filter.type.token;
       query = filter.negated
-          ? query.not(filter.column, token, filter.value)
-          : query.filter(filter.column, token, filter.value);
+          ? query.not(column, token, filter.value)
+          : query.filter(column, token, filter.value);
     }
     PostgrestTransformBuilder<PostgrestList>? transformQuery;
     if (_orderBy != null) {
@@ -505,53 +528,74 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
     _streamData = SupabaseStreamEvent.of(data);
     final pendingChanges = _pendingChanges ?? const [];
     _pendingChanges = null;
-    final removedFromFullSnapshot =
-        data.length == _limit &&
-        pendingChanges.any(
-          (change) =>
-              change.eventType == PostgresChangeEvent.delete &&
-              data.any(
-                (record) => _isTargetRecord(record: record, payload: change),
-              ),
-        );
-    pendingChanges.forEach(_applyChange);
+    final isFullSnapshot = data.length == _limit;
+    var leftFullSnapshot = false;
+    for (final change in pendingChanges) {
+      if (isFullSnapshot &&
+          (_movesVisibleRowOut(change) ||
+              _targetIndex(data, change) >= 0 &&
+                  _leavesWindow(change, data.last))) {
+        leftFullSnapshot = true;
+      }
+      if (_applyChange(change) && isFullSnapshot && _orderBy != null) {
+        _sortData();
+      }
+    }
     _addStream();
-    if (_refetchRequested || removedFromFullSnapshot) {
+    if (_refetchRequested || leftFullSnapshot) {
       unawaited(_fetchSnapshot());
     }
   }
 
-  bool _isTargetRecord({
-    required Map<String, dynamic> record,
-    required PostgresChangePayload payload,
-  }) {
-    final targetRecord = payload.eventType == PostgresChangeEvent.delete
-        ? payload.oldRecord
-        : payload.newRecord;
-    return _uniqueColumns.every(
-      (column) => record[column] == targetRecord[column],
-    );
+  /// [column] as PostgREST reads it, with `*` and a JSON path left as they are.
+  String _postgrestColumn(String column) =>
+      column == '*' || column.contains('->')
+      ? column
+      : postgrestIdentifier(column);
+
+  int _targetIndex(
+    List<Map<String, dynamic>> records,
+    PostgresChangePayload payload,
+  ) {
+    if (payload.eventType == PostgresChangeEvent.delete) {
+      return _indexOfKey(records, payload.oldRecord);
+    }
+    final index = _indexOfKey(records, payload.newRecord);
+    final hasOldKey =
+        payload.eventType == PostgresChangeEvent.update &&
+        _uniqueColumns.every(payload.oldRecord.containsKey);
+    return index < 0 && hasOldKey
+        ? _indexOfKey(records, payload.oldRecord)
+        : index;
   }
 
-  void _sortData() {
-    final orderModifier = _orderBy!.ascending ? 1 : -1;
-    _streamData.sort((a, b) {
-      final columnA = a[_orderBy!.column];
-      final columnB = b[_orderBy!.column];
+  int _indexOfKey(
+    List<Map<String, dynamic>> records,
+    Map<String, dynamic> target,
+  ) => records.indexWhere(
+    (record) =>
+        _uniqueColumns.every((column) => record[column] == target[column]),
+  );
 
-      if (columnA == null) {
-        return columnB == null ? 0 : orderModifier;
-      } else if (columnB == null) {
-        return -orderModifier;
-      } else if (columnA is num && columnB is num) {
-        return orderModifier * columnA.compareTo(columnB);
-      } else if (columnA is String && columnB is String) {
-        return orderModifier * columnA.compareTo(columnB);
-      } else if (columnA is bool && columnB is bool) {
-        return orderModifier * (columnA ? 1 : 0).compareTo(columnB ? 1 : 0);
-      }
-      return 0;
-    });
+  void _sortData() => mergeSort(_streamData, compare: _compareRows);
+
+  int _compareRows(Map<String, dynamic> a, Map<String, dynamic> b) {
+    final orderModifier = _orderBy!.ascending ? 1 : -1;
+    final columnA = a[_orderBy!.column];
+    final columnB = b[_orderBy!.column];
+
+    if (columnA == null) {
+      return columnB == null ? 0 : orderModifier;
+    } else if (columnB == null) {
+      return -orderModifier;
+    } else if (columnA is num && columnB is num) {
+      return orderModifier * columnA.compareTo(columnB);
+    } else if (columnA is String && columnB is String) {
+      return orderModifier * columnA.compareTo(columnB);
+    } else if (columnA is bool && columnB is bool) {
+      return orderModifier * (columnA ? 1 : 0).compareTo(columnB ? 1 : 0);
+    }
+    return 0;
   }
 
   /// Will add new data to the stream if streamController is not closed
@@ -580,14 +624,12 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
   Stream<E> asyncMap<E>(
     FutureOr<E> Function(SupabaseStreamEvent event) convert,
   ) {
-    // Copied from [Stream.asyncMap]
-
     final controller = ReplaySubject<E>();
 
     controller.onListen = () {
       StreamSubscription<SupabaseStreamEvent> subscription = listen(
         null,
-        onError: controller.addError, // Avoid Zone error replacement.
+        onError: controller.addError,
         onDone: () => unawaited(controller.close()),
       );
       FutureOr<void> add(E value) {
@@ -625,12 +667,11 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
   Stream<E> asyncExpand<E>(
     Stream<E>? Function(SupabaseStreamEvent event) convert,
   ) {
-    //Copied from [Stream.asyncExpand]
     final controller = ReplaySubject<E>();
     controller.onListen = () {
       StreamSubscription<SupabaseStreamEvent> subscription = listen(
         null,
-        onError: controller.addError, // Avoid Zone error replacement.
+        onError: controller.addError,
         onDone: () => unawaited(controller.close()),
       );
       subscription.onData((SupabaseStreamEvent event) {

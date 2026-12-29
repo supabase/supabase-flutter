@@ -47,11 +47,10 @@ class PostgrestTypedQueryBuilder<Row, Insert, Update> {
 
   /// Overrides the retry behavior of the requests built by this builder.
   ///
-  /// See [PostgrestBuilder.retry] for [enabled] and [count].
+  /// See [PostgrestBuilder.retry].
   PostgrestTypedQueryBuilder<Row, Insert, Update> retry({
     bool enabled = true,
-    int? count,
-  }) => _with(_currentOptions._retry(enabled, count));
+  }) => _with(_currentOptions._retry(enabled));
 
   /// Bounds how long a single attempt of the requests built by this builder
   /// may take.
