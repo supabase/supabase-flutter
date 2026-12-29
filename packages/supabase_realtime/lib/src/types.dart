@@ -745,6 +745,9 @@ class PostgresChangeFilter {
   final String column;
 
   /// The value to perform the filter on.
+  ///
+  /// A [DateTime] is sent in ISO 8601 with its offset from UTC, and a [Map]
+  /// as JSON.
   final dynamic value;
 
   /// When `true`, the operator is negated with the `not.` prefix
