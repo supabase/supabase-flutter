@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -469,24 +470,55 @@ class FunctionsClient {
   static String _queryValue(Object? value) =>
       value is DateTime ? value.toUtc().toIso8601String() : '$value';
 
-  /// [json] with each [DateTime] in it, in a map or a list, replaced by its
+  /// [body] with each [DateTime] in it, in a map or a list, replaced by its
   /// ISO 8601 text in UTC.
-  static Object? _withDateTimesInUtc(Object? json) => switch (json) {
-    DateTime() => json.toUtc().toIso8601String(),
-    Map() => {
-      for (final MapEntry(:key, :value) in json.entries)
-        key: _withDateTimesInUtc(value),
-    },
-    List() => [for (final element in json) _withDateTimesInUtc(element)],
-    _ => json,
-  };
+  ///
+  /// The elements of a top level list are converted in slices of at most two
+  /// milliseconds, yielding to the event loop between them.
+  static Future<Object?> _withDateTimesInUtc(Object body) async {
+    final path = HashSet<Object>.identity();
+    if (body is! List) return _inUtc(body, path);
+    path.add(body);
+    final slice = Stopwatch()..start();
+    final converted = <Object?>[];
+    for (final element in body) {
+      converted.add(_inUtc(element, path));
+      if (slice.elapsedMicroseconds >= 2000) {
+        await Future<void>.delayed(Duration.zero);
+        slice.reset();
+      }
+    }
+    return converted;
+  }
+
+  /// [json] with each [DateTime] in it replaced by its ISO 8601 text in UTC.
+  ///
+  /// [path] holds the maps and lists that contain [json], and a [json] already
+  /// in it throws a [JsonCyclicError].
+  static Object? _inUtc(Object? json, Set<Object> path) {
+    if (json is DateTime) return json.toUtc().toIso8601String();
+    if (json is! Map && json is! List) return json;
+    if (!path.add(json!)) throw JsonCyclicError(json);
+    try {
+      return switch (json) {
+        Map() => {
+          for (final MapEntry(:key, :value) in json.entries)
+            key: _inUtc(value, path),
+        },
+        List() => [for (final element in json) _inUtc(element, path)],
+        _ => json,
+      };
+    } finally {
+      path.remove(json);
+    }
+  }
 
   Future<T> _encodeJson<T>(
     Object body,
     Future<T> Function(Object? json) encode,
   ) async {
     try {
-      return await encode(_withDateTimesInUtc(body));
+      return await encode(await _withDateTimesInUtc(body));
     } on JsonUnsupportedObjectError catch (error) {
       throw FunctionsFetchException(
         message: 'Failed to encode the request body as JSON',

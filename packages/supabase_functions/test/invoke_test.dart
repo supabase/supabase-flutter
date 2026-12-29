@@ -238,6 +238,32 @@ void main() {
         },
       ]);
     });
+
+    test('a container in the body twice is sent twice', () async {
+      httpClient.stubEdgeFunction('echo');
+      final at = {'at': DateTime.utc(2026, 10, 22, 8, 30)};
+
+      await functions.invoke('echo', body: {'first': at, 'second': at});
+
+      expect(httpClient.requests.single.jsonBody, {
+        'first': {'at': '2026-10-22T08:30:00.000Z'},
+        'second': {'at': '2026-10-22T08:30:00.000Z'},
+      });
+    });
+
+    test('every element of a long list is sent in UTC', () async {
+      httpClient.stubEdgeFunction('echo');
+      final days = [
+        for (var day = 0; day < 20000; day++)
+          {'day': DateTime.utc(2026).add(Duration(days: day))},
+      ];
+
+      await functions.invoke('echo', body: days);
+
+      expect(httpClient.requests.single.jsonBody, [
+        for (final day in days) {'day': day['day']!.toIso8601String()},
+      ]);
+    });
   });
 
   group('function name', () {
@@ -458,6 +484,23 @@ void main() {
             (exception) => exception.cause,
             'cause',
             isA<JsonUnsupportedObjectError>(),
+          ),
+        ),
+      );
+      expect(httpClient.requests, isEmpty);
+    });
+
+    test('a JSON body that contains itself', () async {
+      final body = <Object?>[DateTime.utc(2026)];
+      body.add({'self': body});
+
+      await expectLater(
+        functions.invoke('hello', body: body),
+        throwsA(
+          isA<FunctionsFetchException>().having(
+            (exception) => exception.cause,
+            'cause',
+            isA<JsonCyclicError>(),
           ),
         ),
       );
