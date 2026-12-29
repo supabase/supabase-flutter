@@ -343,6 +343,31 @@ void main() {
       });
     });
 
+    test('several order columns are selected one by one', () async {
+      final subscription = supabase
+          .from('users')
+          .stream(primaryKey: ['username'], select: ['status', 'age'])
+          .order('age,first name')
+          .listen(null);
+      addTearDown(subscription.cancel);
+
+      await _eventually(
+        () => postgresChanges.isNotEmpty && restQueries.isNotEmpty,
+        'the channel to join and the PostgREST request to arrive',
+      );
+
+      expect(postgresChanges.single['select'], [
+        'status',
+        'age',
+        'username',
+        'first name',
+      ]);
+      expect(restQueries.single, {
+        'select': 'status,age,username,"first name"',
+        'order': 'age,first name.asc',
+      });
+    });
+
     test('a wildcard and a JSON path are not quoted', () async {
       final subscription = supabase
           .from('users')

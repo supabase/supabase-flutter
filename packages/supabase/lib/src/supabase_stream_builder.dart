@@ -103,14 +103,17 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
   final List<String>? _select;
 
   /// The columns PostgREST and the realtime server are asked for: [_select]
-  /// plus the column of [_orderBy], which [_sortData] reads from every row.
+  /// plus the columns of [_orderBy], which PostgREST separates at a comma.
   List<String>? get _effectiveSelect {
     final select = _select;
     final orderColumn = _orderBy?.column;
     if (select == null || orderColumn == null || select.contains(orderColumn)) {
       return select;
     }
-    return [...select, orderColumn];
+    return {
+      ...select,
+      for (final column in orderColumn.split(',')) column.trim(),
+    }.toList();
   }
 
   /// StreamController for `stream()` method.
