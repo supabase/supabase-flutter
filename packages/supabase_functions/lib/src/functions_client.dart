@@ -132,7 +132,8 @@ class FunctionsClient {
   ///
   /// [body] of the request when [files] is null and can be of type String,
   /// [Uint8List], or an Object that is encodable to JSON with `jsonEncode`.
-  /// If [files] is not null, [body] represents the fields of the
+  /// A [DateTime] in a JSON body, in a map or a list, is sent in ISO 8601 in
+  /// UTC. If [files] is not null, [body] represents the fields of the
   /// [MultipartRequest] and must be a map of strings to strings. A body that
   /// cannot be encoded throws a [FunctionsFetchException] before anything is
   /// sent.
@@ -485,18 +486,27 @@ class FunctionsClient {
   }
 
   /// A query parameter [value] as text, a [DateTime] in ISO 8601 in UTC.
-  ///
-  /// A local [DateTime] is converted first: its own ISO 8601 text carries no
-  /// offset, so the function would read it as a time in its own zone.
   static String _queryValue(Object? value) =>
       value is DateTime ? value.toUtc().toIso8601String() : '$value';
+
+  /// [json] with each [DateTime] in it, in a map or a list, replaced by its
+  /// ISO 8601 text in UTC.
+  static Object? _withDateTimesInUtc(Object? json) => switch (json) {
+    DateTime() => json.toUtc().toIso8601String(),
+    Map() => {
+      for (final MapEntry(:key, :value) in json.entries)
+        key: _withDateTimesInUtc(value),
+    },
+    List() => [for (final element in json) _withDateTimesInUtc(element)],
+    _ => json,
+  };
 
   Future<T> _encodeJson<T>(
     Object body,
     Future<T> Function(Object? json) encode,
   ) async {
     try {
-      return await encode(body);
+      return await encode(_withDateTimesInUtc(body));
     } on JsonUnsupportedObjectError catch (error) {
       throw FunctionsFetchException(
         message: 'Failed to encode the request body as JSON',

@@ -206,6 +206,40 @@ void main() {
     );
   });
 
+  group('JSON request bodies', () {
+    test('a DateTime is sent in ISO 8601', () async {
+      httpClient.stubEdgeFunction('echo');
+
+      await functions.invoke(
+        'echo',
+        body: {'at': DateTime.utc(2026, 10, 22, 8, 30)},
+      );
+
+      expect(httpClient.requests.single.jsonBody, {
+        'at': '2026-10-22T08:30:00.000Z',
+      });
+    });
+
+    test('a local DateTime in a nested list is sent in UTC', () async {
+      httpClient.stubEdgeFunction('echo');
+      final days = [DateTime(2026, 10, 22), DateTime(2026, 10, 23)];
+
+      await functions.invoke(
+        'echo',
+        body: [
+          {'days': days, 'name': 'trip'},
+        ],
+      );
+
+      expect(httpClient.requests.single.jsonBody, [
+        {
+          'days': [for (final day in days) day.toUtc().toIso8601String()],
+          'name': 'trip',
+        },
+      ]);
+    });
+  });
+
   group('function name', () {
     test('a subpath and a query string are kept', () async {
       httpClient.stub({}, path: '/functions/v1/api/users/1');
