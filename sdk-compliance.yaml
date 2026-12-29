@@ -3234,6 +3234,9 @@ features:
       - SupabaseClientInterceptor.attach
       - SupabaseClientInterceptor.resume
       - SupabaseClientInterceptor.dispose
+  client.request_configuration.date_time_encoding:
+    status: partially_implemented
+    note: "Edge Function query parameters and JSON bodies send a DateTime in UTC. PostgREST and Realtime filters send it with its local offset joined by T, which time and timetz columns reject, and an untyped PostgREST request body with a DateTime fails to encode."
   client.request_configuration.global_headers:
     status: implemented
     symbols:
