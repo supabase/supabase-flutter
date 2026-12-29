@@ -238,7 +238,9 @@ name is imported.
   `List<String>`), since Postgres cannot declare them so; an array containing
   SQL NULL elements throws when the column is read. Arrays of views,
   materialized views and function results, where `array_agg` over a nullable
-  column puts NULL in them, have nullable elements (`List<String?>`).
+  column puts NULL in them, have nullable elements (`List<String?>`). A
+  function returning rows of a table, `RETURNS SETOF books`, reuses the
+  table's row type and its non-null elements.
   Elements convert like a column of their type, so `date[]` is
   `List<PostgresDate>` and `mood[]` a list of the generated enum, except for
   pgvector elements, which stay in their wire representation
