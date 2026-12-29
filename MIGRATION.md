@@ -2261,10 +2261,13 @@ token, so a channel opened for one user kept its listeners, presence and buffere
 next user of the device. Now `SupabaseClient` unsubscribes and removes every channel when the user
 is signed out by `signOut()` or because the session could no longer be refreshed.
 Each subscribed channel reports `closed`, and the streams of its listeners and of `stream()` close.
+A sign-out when there was no session keeps the channels.
 
-Subscribe the channels again after the next sign-in. A channel that does not need a signed-in user,
-such as a public lobby, can be subscribed again from a listener of `onAuthStateChange` that reacts
-to `AuthSignedOut`.
+This includes channels that were created but not subscribed yet, and subscribing a removed channel
+throws a `StateError`. After the next sign-in, create new channels with `channel()` and listen to
+their streams before subscribing them, since the streams of the removed channels have closed. A
+channel that does not need a signed-in user, such as a public lobby, can be created again from a
+listener of `onAuthStateChange` that reacts to an `AuthSignedOut` that ended a session.
 
 #### Realtime listener callbacks are now streams
 
