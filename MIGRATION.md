@@ -2260,9 +2260,10 @@ next user of the device. Now `SupabaseClient` unsubscribes and removes every cha
 is signed out by `signOut()` or because the session could no longer be refreshed.
 Each subscribed channel reports `closed`, and the streams of its listeners and of `stream()` close.
 
-Subscribe the channels again after the next sign-in. A channel that does not need a signed-in user,
-such as a public lobby, can be subscribed again from a listener of `onAuthStateChange` that reacts
-to `AuthSignedOut`.
+This includes channels that were created but not subscribed yet, and subscribing a removed channel
+throws a `StateError`. Create new channels with `channel()` after the next sign-in. A channel that
+does not need a signed-in user, such as a public lobby, can be created again from a listener of
+`onAuthStateChange` that reacts to `AuthSignedOut`.
 
 #### Realtime listener callbacks are now streams
 
