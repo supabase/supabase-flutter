@@ -95,6 +95,30 @@ void main() {
       );
     });
 
+    test('sends a Map as JSON', () {
+      final settings = {
+        'theme': 'dark',
+        'tabs': [1, null],
+      };
+
+      expect(
+        PostgresChangeFilter(
+          type: PostgresChangeFilterType.eq,
+          column: 'settings',
+          value: settings,
+        ).toString(),
+        r'settings=eq."{\"theme\":\"dark\",\"tabs\":[1,null]}"',
+      );
+      expect(
+        PostgresChangeFilter(
+          type: PostgresChangeFilterType.inFilter,
+          column: 'settings',
+          value: [settings, <String, dynamic>{}],
+        ).toString(),
+        r'settings=in.("{\"theme\":\"dark\",\"tabs\":[1,null]}","{}")',
+      );
+    });
+
     test('quotes a scalar value containing a reserved character', () {
       final filter = PostgresChangeFilter(
         type: PostgresChangeFilterType.eq,

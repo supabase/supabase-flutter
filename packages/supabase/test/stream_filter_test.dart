@@ -606,6 +606,12 @@ final _testCases = <_TestCase>[
     restQuery: {'select': '*', 'username': 'eq.supa,bot'},
   ),
   (
+    name: 'a map is sent as JSON',
+    filter: (stream) => stream.eq('settings', {'theme': 'dark'}),
+    realtimeFilter: 'settings=eq."{\\"theme\\":\\"dark\\"}"',
+    restQuery: {'select': '*', 'settings': 'eq.{"theme":"dark"}'},
+  ),
+  (
     name: 'not eq',
     filter: (stream) =>
         stream.not('status', PostgresChangeFilterType.eq, 'ONLINE'),
