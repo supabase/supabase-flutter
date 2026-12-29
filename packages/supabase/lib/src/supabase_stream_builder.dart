@@ -103,15 +103,22 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
   final List<String>? _select;
 
   /// The columns PostgREST and the realtime server are asked for: [_select]
-  /// plus the column of [_orderBy], which [_sortData] reads from every row.
+  /// plus the columns of [_orderBy], which PostgREST separates at a comma that
+  /// is not inside double quotes.
   List<String>? get _effectiveSelect {
     final select = _select;
     final orderColumn = _orderBy?.column;
     if (select == null || orderColumn == null || select.contains(orderColumn)) {
       return select;
     }
-    return [...select, orderColumn];
+    return {
+      ...select,
+      for (final column in _orderColumns.allMatches(orderColumn))
+        column[0]!.trim(),
+    }.toList();
   }
+
+  static final _orderColumns = RegExp(r'(?:"(?:\\.|[^"\\])*"|[^,])+');
 
   /// StreamController for `stream()` method.
   ReplaySubject<SupabaseStreamEvent>? _streamController;
@@ -449,13 +456,14 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
     _refetchRequested = false;
 
     PostgrestFilterBuilder<PostgrestList> query = _queryBuilder.select(
-      _effectiveSelect?.join(',') ?? '*',
+      _effectiveSelect?.map(_postgrestColumn).join(',') ?? '*',
     );
     for (final filter in _streamFilters) {
+      final column = _postgrestColumn(filter.column);
       final token = filter.type.token;
       query = filter.negated
-          ? query.not(filter.column, token, filter.value)
-          : query.filter(filter.column, token, filter.value);
+          ? query.not(column, token, filter.value)
+          : query.filter(column, token, filter.value);
     }
     PostgrestTransformBuilder<PostgrestList>? transformQuery;
     if (_orderBy != null) {
@@ -538,6 +546,12 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
       unawaited(_fetchSnapshot());
     }
   }
+
+  /// [column] as PostgREST reads it, with `*` and a JSON path left as they are.
+  String _postgrestColumn(String column) =>
+      column == '*' || column.contains('->')
+      ? column
+      : postgrestIdentifier(column);
 
   int _targetIndex(
     List<Map<String, dynamic>> records,
