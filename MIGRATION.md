@@ -655,6 +655,8 @@ explicitly:
   `onDone` no longer fires after a failed fetch that a retry can fix
 - [`stream().order()` takes one column and stacks](#streamorder-takes-one-column-and-stacks), so
   a comma-separated list fails and a second call no longer replaces the first
+- [A listened stream cannot change its query](#a-listened-stream-cannot-change-its-query), so
+  `order()`, `limit()` or a filter on a stream that is listened to throws a `StateError`
 - [Realtime reconnects with full jitter up to 30 seconds](#realtime-reconnects-with-full-jitter-up-to-30-seconds),
   and `reconnectAfter` no longer sets the channel rejoin delays
 - [A join error marked not retryable is not retried](#a-join-error-marked-not-retryable-is-not-retried),
@@ -2499,6 +2501,13 @@ supabase
     .order('priority', ascending: false)
     .order('created_at');
 ```
+
+#### A listened stream cannot change its query
+
+`order()`, `limit()` and the filters of a `stream()` throw a `StateError` while it is listened to.
+They used to change only the local sorting or the next fetch, not the Realtime subscription. Set
+them before `listen()`, or cancel every subscription first. To change them on a live stream, such
+as raising the limit to load more rows, create a new stream instead.
 
 #### Realtime reconnects with full jitter up to 30 seconds
 

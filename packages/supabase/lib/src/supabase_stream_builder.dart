@@ -55,6 +55,8 @@ typedef SupabaseStreamEvent = List<Map<String, dynamic>>;
 
 /// A stream of a table's rows kept up to date over Realtime, created with
 /// `SupabaseQueryBuilder.stream`.
+///
+/// Its order, limit and filters throw a [StateError] while it is listened to.
 class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
   SupabaseStreamBuilder({
     required PostgrestQueryBuilder queryBuilder,
@@ -210,6 +212,7 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
   ///     .order('created_at', ascending: false);
   /// ```
   SupabaseStreamBuilder order(String column, {bool ascending = true}) {
+    _checkNotListened();
     _orderBy.add((column: column, ascending: ascending));
     return this;
   }
@@ -220,8 +223,18 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
   /// supabase.from('users').stream(primaryKey: ['id']).limit(10);
   /// ```
   SupabaseStreamBuilder limit(int count) {
+    _checkNotListened();
     _limit = count;
     return this;
+  }
+
+  void _checkNotListened() {
+    if (_streamController != null) {
+      throw StateError(
+        'cannot change the order, limit or filters of the stream of $_table '
+        'while it is listened to. Set them before `listen()`.',
+      );
+    }
   }
 
   @override

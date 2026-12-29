@@ -66,6 +66,10 @@ or `|` throws an `ArgumentError`.
 descending, so `.nullsFirst()`, `.nullsLast()`, or an ordering by anything but
 a stored column, such as a computed field, does not compile.
 
+Set the filters, order and limit before listening. Changing them on a stream
+that is listened to throws a `StateError`, so create a new stream instead, for
+example to raise the limit and load more rows.
+
 To receive only some columns:
 
 ```dart
