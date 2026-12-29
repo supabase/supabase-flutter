@@ -1249,7 +1249,7 @@ class RealtimeChannel {
       return Future.error(_persistOnPublicChannel);
     }
 
-    if (_joinedOnce && (isLeaving || isClosed)) {
+    if (isLeaving || _hasClosed) {
       return Future.value(ChannelResponse.error);
     }
 
