@@ -619,6 +619,29 @@ void main() {
         expect(events, [AuthChangeEvent.initialSession]);
       });
 
+      test('exchanges a code next to a message in the query', () async {
+        httpClient.stubSignIn();
+        await pkceClient.getOAuthSignInUrl(provider: OAuthProvider.google);
+
+        final result = await pkceClient.getSessionFromUrl(
+          Uri.parse('myapp://callback?message=welcome&code=c'),
+        );
+
+        expect(result, isA<AuthSessionUrlResponse>());
+        expect(httpClient.requestsTo('/token'), hasLength(1));
+      });
+
+      test(
+        'returns no auth redirect for a message only in the query',
+        () async {
+          final result = await pkceClient.getSessionFromUrl(
+            Uri.parse('myapp://callback?message=welcome'),
+          );
+
+          expect(result, isA<AuthSessionUrlNotAuthRedirect>());
+        },
+      );
+
       test('reports an error before a message or a code', () async {
         await expectLater(
           pkceClient.getSessionFromUrl(

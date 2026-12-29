@@ -1688,7 +1688,8 @@ class AuthClient {
   ///
   /// 1. `error`, `error_code` or `error_description`: throws an
   ///    [AuthException] with `error_code` as its [AuthException.errorCode].
-  /// 2. `message`: returns an [AuthSessionUrlEmailChangePending].
+  /// 2. `message` in the fragment: returns an
+  ///    [AuthSessionUrlEmailChangePending].
   /// 3. `code`: exchanges the code like [exchangeCodeForSession], with the
   ///    `sb_flow_id` parameter as the flow id.
   /// 4. `access_token`: throws unless [acceptImplicitTokens] is on, and
@@ -1723,12 +1724,11 @@ class AuthClient {
     Uri url, {
     bool storeSession = true,
   }) async {
+    final Map<String, String> fragment;
     final Map<String, String> parameters;
     try {
-      parameters = {
-        ...Uri.splitQueryString(url.query),
-        ...Uri.splitQueryString(url.fragment),
-      };
+      fragment = Uri.splitQueryString(url.fragment);
+      parameters = {...Uri.splitQueryString(url.query), ...fragment};
     } on FormatException {
       throw AuthException(
         'The callback URL contains a parameter that is not valid '
@@ -1748,7 +1748,7 @@ class AuthClient {
       );
     }
 
-    final message = parameters['message'];
+    final message = fragment['message'];
     if (message != null) {
       return AuthSessionUrlEmailChangePending(message: message);
     }
