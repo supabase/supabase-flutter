@@ -449,13 +449,14 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
     _refetchRequested = false;
 
     PostgrestFilterBuilder<PostgrestList> query = _queryBuilder.select(
-      _effectiveSelect?.join(',') ?? '*',
+      _effectiveSelect?.map(_postgrestColumn).join(',') ?? '*',
     );
     for (final filter in _streamFilters) {
+      final column = _postgrestColumn(filter.column);
       final token = filter.type.token;
       query = filter.negated
-          ? query.not(filter.column, token, filter.value)
-          : query.filter(filter.column, token, filter.value);
+          ? query.not(column, token, filter.value)
+          : query.filter(column, token, filter.value);
     }
     PostgrestTransformBuilder<PostgrestList>? transformQuery;
     if (_orderBy != null) {
@@ -538,6 +539,12 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
       unawaited(_fetchSnapshot());
     }
   }
+
+  /// [column] as PostgREST reads it, with `*` and a JSON path left as they are.
+  String _postgrestColumn(String column) =>
+      column == '*' || column.contains('->')
+      ? column
+      : postgrestIdentifier(column);
 
   int _targetIndex(
     List<Map<String, dynamic>> records,

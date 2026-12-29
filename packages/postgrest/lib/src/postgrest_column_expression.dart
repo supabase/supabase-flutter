@@ -416,7 +416,7 @@ sealed class PostgrestStoredColumn<Row, Value extends Object>
   final Value Function(Object json)? _fromJson;
 
   @override
-  String get expression => _identifier(name);
+  String get expression => postgrestIdentifier(name);
 
   @override
   String get responseKey => name;
@@ -553,7 +553,7 @@ final class PostgrestComputedField<Row, Value extends Object>
   final Value Function(Object json)? _fromJson;
 
   @override
-  String get expression => _identifier(name);
+  String get expression => postgrestIdentifier(name);
 
   @override
   String get responseKey => name;

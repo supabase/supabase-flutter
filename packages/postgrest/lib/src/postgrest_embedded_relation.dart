@@ -95,16 +95,16 @@ sealed class PostgrestRelation<Row, Target> {
   /// How the embed is spelled in the `select` list.
   String get _selectName => switch (alias) {
     null => _hintedName,
-    final renamed => '${_identifier(renamed)}:$_hintedName',
+    final renamed => '${postgrestIdentifier(renamed)}:$_hintedName',
   };
 
   /// [name] with the table or function name and each foreign key hint
   /// quoted as needed.
-  String get _hintedName => name.split('!').map(_identifier).join('!');
+  String get _hintedName => name.split('!').map(postgrestIdentifier).join('!');
 
   /// How the embed is addressed outside the `select` list, where PostgREST
   /// matches the alias or the table name but not a foreign key hint.
-  String get _reference => _identifier(key);
+  String get _reference => postgrestIdentifier(key);
 
   /// The columns of this table the relation joins on; empty for a computed
   /// relationship.

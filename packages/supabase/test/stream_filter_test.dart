@@ -269,6 +269,93 @@ void main() {
       expect(restQueries.single['select'], 'status,username,age');
     });
 
+    test('a column name that needs quoting is quoted for PostgREST', () async {
+      final subscription = supabase
+          .from('users')
+          .stream(
+            primaryKey: ['k:ids'],
+            select: ['first name', 'c,d', 'a"b', r'c\d', 'status'],
+          )
+          .listen(null);
+      addTearDown(subscription.cancel);
+
+      await expectSelected(
+        realtimeSelect: [
+          'first name',
+          'c,d',
+          'a"b',
+          r'c\d',
+          'status',
+          'k:ids',
+        ],
+        restSelect: r'"first name","c,d","a\"b","c\\d",status,"k:ids"',
+      );
+    });
+
+    test('the typed streamOnly quotes a column name that needs it', () async {
+      final subscription = supabase
+          .table(_Users.table)
+          .streamOnly(
+            primaryKey: [_Users.keyIds],
+            columns: [_Users.status, _Users.dottedName],
+          )
+          .filter(_Users.dottedName.eq('Ada'))
+          .listen(null);
+      addTearDown(subscription.cancel);
+
+      await _eventually(
+        () => postgresChanges.isNotEmpty && restQueries.isNotEmpty,
+        'the channel to join and the PostgREST request to arrive',
+      );
+
+      expect(postgresChanges.single['select'], [
+        'status',
+        'first.name',
+        'k:ids',
+      ]);
+      expect(restQueries.single, {
+        'select': 'status,"first.name","k:ids"',
+        '"first.name"': 'eq.Ada',
+      });
+    });
+
+    test('an order column that needs quoting is quoted in select', () async {
+      final subscription = supabase
+          .from('users')
+          .stream(primaryKey: ['username'], select: ['status'])
+          .order('first name')
+          .listen(null);
+      addTearDown(subscription.cancel);
+
+      await _eventually(
+        () => postgresChanges.isNotEmpty && restQueries.isNotEmpty,
+        'the channel to join and the PostgREST request to arrive',
+      );
+
+      expect(postgresChanges.single['select'], [
+        'status',
+        'username',
+        'first name',
+      ]);
+      expect(restQueries.single, {
+        'select': 'status,username,"first name"',
+        'order': 'first name.asc',
+      });
+    });
+
+    test('a wildcard and a JSON path are not quoted', () async {
+      final subscription = supabase
+          .from('users')
+          .stream(primaryKey: ['username'], select: ['*', 'data->>name'])
+          .listen(null);
+      addTearDown(subscription.cancel);
+
+      await expectSelected(
+        realtimeSelect: ['*', 'data->>name', 'username'],
+        restSelect: '*,data->>name,username',
+      );
+    });
+
     test('the typed streamOnly needs at least one column', () {
       expect(
         () => supabase
@@ -501,6 +588,38 @@ final _testCases = <_TestCase>[
       'username': 'not.like.%bot%',
     },
   ),
+  (
+    name: 'a column name that needs quoting is only quoted for PostgREST',
+    filter: (stream) => stream
+        .eq('first name', 'Ada')
+        .not('k:ids', PostgresChangeFilterType.eq, 1)
+        .gt('a.b', 2),
+    realtimeFilter: 'first name=eq.Ada,k:ids=not.eq.1,a.b=gt.2',
+    restQuery: {
+      'select': '*',
+      '"first name"': 'eq.Ada',
+      '"k:ids"': 'not.eq.1',
+      '"a.b"': 'gt.2',
+    },
+  ),
+  (
+    name: 'quotes and backslashes in a column name are escaped',
+    filter: (stream) => stream.eq('a"b', 1).eq(r'c\d', 2),
+    realtimeFilter: r'a"b=eq.1,c\d=eq.2',
+    restQuery: {'select': '*', r'"a\"b"': 'eq.1', r'"c\\d"': 'eq.2'},
+  ),
+  (
+    name: 'a JSON path is not quoted',
+    filter: (stream) => stream.eq('data->>name', 'Ada'),
+    realtimeFilter: 'data->>name=eq.Ada',
+    restQuery: {'select': '*', 'data->>name': 'eq.Ada'},
+  ),
+  (
+    name: 'a column named like a request option is quoted once',
+    filter: (stream) => stream.eq('limit', 1),
+    realtimeFilter: 'limit=eq.1',
+    restQuery: {'select': '*', '"limit"': 'eq.1'},
+  ),
 ];
 
 extension type const _User(Map<String, dynamic> _json) implements Object {
@@ -516,6 +635,8 @@ class _Users {
   static const username = PostgrestColumn<_User, String>('username');
   static const status = PostgrestColumn<_User, String>('status');
   static const age = PostgrestColumn<_User, int>('age');
+  static const dottedName = PostgrestColumn<_User, String>('first.name');
+  static const keyIds = PostgrestColumn<_User, int>('k:ids');
   static const data = PostgrestNullableColumn<_User, String>('data');
   static const keys = PostgrestIntegerVectorColumn<_User>('keys');
   static const previousKeys = PostgrestNullableIntegerVectorColumn<_User>(

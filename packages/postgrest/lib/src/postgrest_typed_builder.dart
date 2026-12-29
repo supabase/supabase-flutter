@@ -11,7 +11,12 @@ import 'package:postgrest/src/abortable_timeout.dart';
 import 'package:postgrest/src/postgrest_builder.dart'
     show withPostgrestAttemptObservers, withPostgrestHeader;
 import 'package:supabase_common/supabase_common.dart'
-    show ClientInfoFeature, JsonFields, SortDirection, postgresTimestampLiteral;
+    show
+        ClientInfoFeature,
+        JsonFields,
+        SortDirection,
+        postgresTimestampLiteral,
+        postgrestIdentifier;
 
 part 'postgrest_column_expression.dart';
 part 'postgrest_typed_count_builder.dart';

@@ -26,6 +26,7 @@ export 'src/postgres/postgres_values.dart';
 export 'src/pkce.dart';
 export 'src/platform/default_http_client.dart';
 export 'src/platform/platform_info.dart';
+export 'src/postgrest_identifier.dart';
 export 'src/random.dart';
 export 'src/redaction.dart';
 export 'src/replay_subject.dart';
