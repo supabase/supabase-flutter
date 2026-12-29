@@ -730,6 +730,22 @@ void main() {
   });
 
   group('recorded requests', () {
+    test('the content type includes the boundary used in the body', () async {
+      httpClient.stubEdgeFunction('upload');
+
+      await supabase.functions.invoke(
+        'upload',
+        files: [http.MultipartFile.fromString('file', 'hello')],
+      );
+
+      final request = httpClient.requests.single;
+      const prefix = 'multipart/form-data; boundary=';
+      final contentType = request.headers['Content-Type'];
+      expect(contentType, startsWith(prefix));
+      final boundary = contentType!.substring(prefix.length);
+      expect(request.body, startsWith('--$boundary\r\n'));
+    });
+
     test('headers are looked up case-insensitively', () async {
       httpClient.stubTable('todos', rows: []);
       final session = await signInTestUser(supabase.auth);

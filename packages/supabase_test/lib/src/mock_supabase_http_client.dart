@@ -974,6 +974,7 @@ class MockSupabaseHttpClient extends BaseClient {
 
   @override
   Future<StreamedResponse> send(BaseRequest request) async {
+    final body = request.finalize();
     final headers = LinkedHashMap<String, String>(
       equals: (a, b) => a.toLowerCase() == b.toLowerCase(),
       hashCode: (key) => key.toLowerCase().hashCode,
@@ -983,7 +984,7 @@ class MockSupabaseHttpClient extends BaseClient {
       request.method,
       request.url,
       UnmodifiableMapView(headers),
-      await request.finalize().toBytes(),
+      await body.toBytes(),
     );
     requests.add(recorded);
     for (final registered in _stubs.reversed) {
