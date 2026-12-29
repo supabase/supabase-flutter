@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:collection/collection.dart' show mergeSort;
+import 'package:collection/collection.dart'
+    show DeepCollectionEquality, mergeSort;
 import 'package:meta/meta.dart';
 import 'package:supabase/src/logger.dart';
 import 'package:supabase/supabase.dart';
@@ -580,10 +581,6 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
 
   void _sortData() => mergeSort(_streamData, compare: _compareRows);
 
-  /// Compares [a] and [b] by each order column in turn, and stops at a column
-  /// that the rows do not hold or whose values cannot be compared locally, such
-  /// as a JSON path, an array or a `jsonb` value, so the rows keep the order
-  /// the server sent them in.
   int _compareRows(Map<String, dynamic> a, Map<String, dynamic> b) {
     for (final order in _orderBy) {
       if (!a.containsKey(order.column) && !b.containsKey(order.column)) {
@@ -608,7 +605,9 @@ class SupabaseStreamBuilder extends Stream<SupabaseStreamEvent> {
   }) {
     final orderModifier = ascending ? 1 : -1;
 
-    if (columnA == null) {
+    if (const DeepCollectionEquality().equals(columnA, columnB)) {
+      return 0;
+    } else if (columnA == null) {
       return columnB == null ? 0 : orderModifier;
     } else if (columnB == null) {
       return -orderModifier;

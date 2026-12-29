@@ -742,6 +742,45 @@ void main() {
     expect(byRank.single.map((row) => row['id']), [2, 1]);
   });
 
+  test('equal array values fall through to the next order column', () async {
+    httpClient.stubTable(
+      'todos',
+      rows: [
+        {
+          'id': 1,
+          'tags': ['a'],
+        },
+        {
+          'id': 2,
+          'tags': ['a'],
+        },
+      ],
+    );
+    final snapshots = <SupabaseStreamEvent>[];
+    final subscription = supabase
+        .from('todos')
+        .stream(primaryKey: ['id'])
+        .order('tags')
+        .order('id')
+        .listen(snapshots.add);
+    addTearDown(subscription.cancel);
+    await waitFor(
+      () => realtime.joinedTopics.isNotEmpty && snapshots.isNotEmpty,
+    );
+
+    realtime.emitPostgresChange(
+      table: 'todos',
+      event: PostgresChangeEvent.insert,
+      newRecord: {
+        'id': 0,
+        'tags': ['a'],
+      },
+    );
+
+    await waitFor(() => snapshots.length == 2);
+    expect(snapshots.last.map((row) => row['id']), [0, 1, 2]);
+  });
+
   group('typed order', () {
     Future<List<List<_Todo>>> listenToTypedTodos(
       PostgrestColumnOrdering<_Todo> ordering,
