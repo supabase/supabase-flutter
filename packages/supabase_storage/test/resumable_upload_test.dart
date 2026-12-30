@@ -370,6 +370,84 @@ void main() {
     expect(server.received.toBytes(), data);
   });
 
+  test('waits for the server to commit when the last answer is lost', () async {
+    httpClient
+      ..stubHandler(
+        (request) {
+          server.received.add(request.bodyBytes);
+          throw ClientException('Connection closed');
+        },
+        method: HttpMethod.patch,
+        times: 1,
+      )
+      ..stubText(
+        'The resource is locked',
+        statusCode: 423,
+        method: HttpMethod.head,
+        times: 1,
+      );
+
+    final response = await storage
+        .from('videos')
+        .resumableUploadBinary('note.txt', data.sublist(0, 4))
+        .done;
+
+    expect(response.id, 'object-1');
+    expect(patches(), hasLength(1));
+    expect(heads(), hasLength(2));
+    expect(await storage.resumableUploads(), isEmpty);
+  });
+
+  test('retries a chunk the server answered as locked', () async {
+    httpClient.stubText(
+      'The resource is locked',
+      statusCode: 423,
+      method: HttpMethod.patch,
+      times: 1,
+    );
+
+    await storage.from('videos').resumableUploadBinary('clip.mp4', data).done;
+
+    expect(heads(), hasLength(1));
+    expect(server.received.toBytes(), data);
+  });
+
+  test('keeps the record when the upload stays locked', () async {
+    httpClient
+      ..stubError(
+        ClientException('Offline'),
+        method: HttpMethod.patch,
+        times: 1,
+      )
+      ..stubText(
+        'The resource is locked',
+        statusCode: 423,
+        method: HttpMethod.head,
+        times: 2,
+      );
+    final upload = storage
+        .from('videos')
+        .resumableUploadBinary('clip.mp4', data);
+
+    await expectLater(
+      upload.done,
+      throwsA(
+        isA<StorageApiException>().having(
+          (error) => error.statusCode,
+          'statusCode',
+          423,
+        ),
+      ),
+    );
+    expect(heads(), hasLength(2));
+    expect(await storage.resumableUploads(), hasLength(1));
+
+    upload.resume();
+    await upload.done;
+
+    expect(server.received.toBytes(), data);
+  });
+
   test('sends the retries of a request in one trace scope', () async {
     Response unavailable(RecordedRequest _) {
       server.traceScopes.add(TraceScope.current);

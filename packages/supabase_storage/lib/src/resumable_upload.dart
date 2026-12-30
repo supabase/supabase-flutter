@@ -80,8 +80,8 @@ class ResumableUploadOptions {
   final int chunkSize;
 
   /// The waits before each retry of a request that failed on the network, or
-  /// that the server answered with HTTP 408, 429 or a 5xx status. There are as
-  /// many retries as delays.
+  /// that the server answered with HTTP 408, 423, 429 or a 5xx status. There
+  /// are as many retries as delays.
   final List<Duration> retryDelays;
 
   /// How long a chunk may keep failing, counted from its first failure. The
@@ -605,8 +605,8 @@ enum _Step { create, resync, append }
 ///
 /// Each chunk is sent from the offset the server confirmed, never from a
 /// local count, so bytes the server holds are not sent twice. A request that
-/// fails on the network, or that the server answers with HTTP 408, 429 or a
-/// 5xx status, is retried as [ResumableUploadOptions] configures. An upload
+/// fails on the network, or that the server answers with HTTP 408, 423, 429 or
+/// a 5xx status, is retried as [ResumableUploadOptions] configures. An upload
 /// the server no longer knows, because it expired, starts over.
 ///
 /// Every request goes to the origin of the storage client. When the server
@@ -917,7 +917,7 @@ class ResumableUpload {
   static bool _isTransient(SupabaseApiException exception) =>
       switch (exception.statusCode) {
         409 when _isDuplicate(exception) => false,
-        408 || 409 || 429 => true,
+        408 || 409 || 423 || 429 => true,
         final statusCode => statusCode >= 500,
       };
 
