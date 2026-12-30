@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:supabase_auth/supabase_auth.dart';
 import 'package:test/test.dart';
 
@@ -80,4 +81,27 @@ void main() {
 
     expect(tracker.activeTimers, isEmpty);
   });
+
+  test(
+    'stopAutoRefresh right after startAutoRefresh skips the first tick',
+    () async {
+      final client = AuthClient(
+        url: authUrl,
+        asyncStorage: TestAsyncStorage(),
+        httpClient: httpClient,
+        autoRefreshToken: false,
+      );
+      addTearDown(client.dispose);
+      final session = await signInTestUser(client);
+
+      final nearExpiry = session.expiresAt!.subtract(
+        const Duration(seconds: 20),
+      );
+      await withClock(Clock.fixed(nearExpiry), () async {
+        client.startAutoRefresh();
+        client.stopAutoRefresh();
+        await pumpEventQueue();
+      });
+    },
+  );
 }

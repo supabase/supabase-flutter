@@ -491,6 +491,13 @@ enum AuthenticationMethodReference {
   /// Signed in with a passkey.
   passkey('passkey'),
 
+  /// Signed in with a Web3 wallet.
+  web3('web3'),
+
+  /// Signed in by exchanging an authorization code issued by this project's
+  /// OAuth server.
+  oauthProviderAuthorizationCode('oauth_provider/authorization_code'),
+
   /// Returned when the backend sends an unknown method.
   /// This allows forward compatibility with new methods.
   unknown('unknown');
