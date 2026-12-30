@@ -135,6 +135,39 @@ void main() {
     );
   });
 
+  test('arrays with nullable elements read and send null elements', () async {
+    httpClient.stub([
+      {
+        "quote'name\u2029tail": 'key',
+        'samples': <double>[],
+        'postgres_bytea': r'\x',
+        'days': ['2024-01-01', null],
+      },
+    ]);
+
+    final List<hostile.PostgrestTableRow> rows = await client
+        .table(hostile.PostgrestTable$.table)
+        .select();
+
+    expect(rows.single.days, [PostgresDate(2024, 1, 1), null]);
+
+    httpClient.stub(null);
+    await client
+        .table(hostile.PostgrestTable$.table)
+        .insert(
+          hostile.PostgrestTableInsert(
+            quoteNameTail: 'key',
+            samples: [],
+            postgresBytea$: Uint8List(0),
+            postgresVector$: [1],
+            days: [null, PostgresDate(2024, 1, 2)],
+          ),
+        );
+
+    final sent = httpClient.requests.last.jsonBody as Map<String, dynamic>;
+    expect(sent['days'], [null, '2024-01-02']);
+  });
+
   test('tables outside public are queried in their schema', () async {
     httpClient.stubTable(
       'stock',

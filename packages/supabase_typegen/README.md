@@ -234,13 +234,18 @@ name is imported.
 - `Insert`/`Update` values wrap a map, so `==` compares identity. Compare
   their `toJson()` output, the values as they are sent, with deep equality
   instead.
-- Array elements are assumed non-null (`text[]` maps to `List<String>`),
-  matching the supabase-js type generator; an array containing SQL NULL
-  elements throws when the column is read. Elements convert like a column of
-  their type, so `date[]` is `List<PostgresDate>` and `mood[]` a list of the
-  generated enum, except for pgvector elements, which stay in their wire
-  representation (`List<String>`) because a filter could not tell a vector
-  element from a nested array; `postgresVector` decodes them.
+- Array elements of table columns are assumed non-null (`text[]` maps to
+  `List<String>`), since Postgres cannot declare them so; an array containing
+  SQL NULL elements throws when the column is read. Arrays of views,
+  materialized views and function results, where `array_agg` over a nullable
+  column puts NULL in them, have nullable elements (`List<String?>`). A
+  function returning rows of a table, `RETURNS SETOF books`, reuses the
+  table's row type and its non-null elements.
+  Elements convert like a column of their type, so `date[]` is
+  `List<PostgresDate>` and `mood[]` a list of the generated enum, except for
+  pgvector elements, which stay in their wire representation
+  (`List<String>`) because a filter could not tell a vector element from a
+  nested array; `postgresVector` decodes them.
 - `timestamptz` values are written back in UTC and naive `timestamp` values
   as local wall time. `infinity` and `-infinity` read as
   `postgresTimestamp.infinity` and `postgresTimestamp.negativeInfinity` and

@@ -425,6 +425,7 @@ DatabaseDescription _parseGeneratorMetadata(
           isRequired: !isView && !isNullable && !hasDefault,
           hasDefault: hasDefault,
           isNullable: isNullable,
+          hasNullableElements: isView && isArray,
           isReadOnly:
               column['identity_generation'] == 'ALWAYS' ||
               column.field<bool>('is_generated') ||
@@ -933,6 +934,7 @@ ColumnDescription _resultColumn(
   isRequired: false,
   hasDefault: false,
   isNullable: column.field('is_nullable') ?? true,
+  hasNullableElements: type.typeKind == ColumnTypeKind.array,
   isReadOnly: true,
 );
 

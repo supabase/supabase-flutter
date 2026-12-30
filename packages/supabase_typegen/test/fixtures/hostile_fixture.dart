@@ -113,6 +113,7 @@ const DatabaseDescription hostileSchema = DatabaseDescription(
           isRequired: false,
           hasDefault: false,
           isNullable: true,
+          hasNullableElements: true,
         ),
         // Named like the codecs the generated conversions call.
         ColumnDescription(
@@ -1517,6 +1518,7 @@ const DatabaseDescription hostileSchema = DatabaseDescription(
               hasDefault: false,
               isNullable: true,
               isReadOnly: true,
+              hasNullableElements: true,
             ),
           ]),
         ),
