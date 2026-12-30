@@ -67,6 +67,27 @@ void main() {
       expect(entry.method, AuthenticationMethodReference.mfaWebauthn);
     });
 
+    test('fromJson parses web3 method', () {
+      final entry = AuthenticationMethodReferenceEntry.fromJson({
+        'method': 'web3',
+        'timestamp': 1735689600,
+      });
+
+      expect(entry.method, AuthenticationMethodReference.web3);
+    });
+
+    test('fromJson parses oauth_provider/authorization_code method', () {
+      final entry = AuthenticationMethodReferenceEntry.fromJson({
+        'method': 'oauth_provider/authorization_code',
+        'timestamp': 1735689600,
+      });
+
+      expect(
+        entry.method,
+        AuthenticationMethodReference.oauthProviderAuthorizationCode,
+      );
+    });
+
     test('fromJson falls back to unknown for unrecognized methods', () {
       final entry = AuthenticationMethodReferenceEntry.fromJson({
         'method': 'something-new',

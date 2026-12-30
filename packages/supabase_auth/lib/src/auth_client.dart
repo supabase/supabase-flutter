@@ -2323,7 +2323,7 @@ class AuthClient {
   /// Does nothing once the client has been disposed, so that a late call (for
   /// example from an app lifecycle observer that has not been removed yet)
   /// cannot install a timer that outlives [dispose].
-  void startAutoRefresh() async {
+  void startAutoRefresh() {
     stopAutoRefresh();
 
     if (_isDisposed) {
@@ -2332,13 +2332,17 @@ class AuthClient {
     }
 
     authLogger.fine('Starting auto refresh');
-    _autoRefreshTicker = Timer.periodic(
+    final ticker = Timer.periodic(
       AuthConstants.autoRefreshTickDuration,
       (Timer t) => _autoRefreshTokenTick(),
     );
+    _autoRefreshTicker = ticker;
 
-    await Future.delayed(Duration.zero);
-    await _autoRefreshTokenTick();
+    Timer.run(() {
+      if (ticker.isActive) {
+        unawaited(_autoRefreshTokenTick());
+      }
+    });
   }
 
   /// Stops an active auto refresh process running in the background (if any).
