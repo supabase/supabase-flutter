@@ -92,7 +92,6 @@ void main() {
           'version': '1',
           'name': 'folder/file.txt',
           'bucket_id': 'bucket',
-          'updated_at': '2024-01-01T00:00:00Z',
           'created_at': '2024-01-01T00:00:00Z',
           'size': 3,
           'cache_control': 'no-cache',

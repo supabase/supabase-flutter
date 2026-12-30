@@ -878,6 +878,7 @@ Two logger names changed, so update any listeners that filter on `LogRecord.logg
 | `RealtimeClient.longpollerTimeout`                         | none, there is no longpoll transport         | `supabase_realtime` |
 | `ChannelResponse.rateLimited`                              | none, it was never returned                  | `supabase_realtime` |
 | `FileObject.lastAccessedAt`, `FileObjectV2.lastAccessedAt` | none, the server does not populate it        | `supabase_storage`  |
+| `FileObjectV2.updatedAt`                                   | `FileObjectV2.lastModified`                  | `supabase_storage`  |
 | `AuthUser`                                                 | `User`                                       | `supabase`          |
 | `RealtimeClientOptions.eventsPerSecond`                    | none, it was already ignored                 | `supabase`          |
 | `RemoveSubscriptionResult`                                 | none                                         | `supabase`          |
@@ -885,8 +886,8 @@ Two logger names changed, so update any listeners that filter on `LogRecord.logg
 | `SupabaseEventTypes` and `SupabaseEventTypesName`          | none, it was unused                          | `supabase`          |
 | `SupabaseStreamBuilder.execute()`                          | listen to the builder directly               | `supabase`          |
 
-Both `lastAccessedAt` fields were also required constructor parameters, so any code that builds a
-`FileObject` or `FileObjectV2` by hand drops that argument.
+Both `lastAccessedAt` fields and `FileObjectV2.updatedAt` were also required constructor
+parameters, so any code that builds a `FileObject` or `FileObjectV2` by hand drops those arguments.
 
 `User.toJson()` no longer contains a `confirmed_at` key.
 
@@ -3452,7 +3453,7 @@ timestamp `int`.
 | `Bucket`       | `createdAt`, `updatedAt`                                                                                                                      | `String`              | `DateTime`  |
 | `FileObject`   | `createdAt`, `updatedAt`                                                                                                                      | `String?`             | `DateTime?` |
 | `FileObjectV2` | `createdAt`                                                                                                                                   | `String`              | `DateTime`  |
-| `FileObjectV2` | `updatedAt`, `lastModified`                                                                                                                   | `String?`             | `DateTime?` |
+| `FileObjectV2` | `lastModified`                                                                                                                                | `String?`             | `DateTime?` |
 | `ListedFile`   | `createdAt`, `updatedAt`                                                                                                                      | `String?`             | `DateTime?` |
 
 ```dart skip

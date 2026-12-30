@@ -716,6 +716,7 @@ void main() {
 
     final objectMetadata = await storage.from(newBucketName).getMetadata(path);
     expect(objectMetadata.metadata, metadata);
+    expect(objectMetadata.lastModified, isNotNull);
   });
 
   test('upload a stream with its content length', () async {

@@ -352,7 +352,6 @@ class FileObjectV2 {
     required this.version,
     required this.name,
     required this.bucketId,
-    required this.updatedAt,
     required this.createdAt,
     required this.size,
     required this.cacheControl,
@@ -371,7 +370,6 @@ class FileObjectV2 {
       version: json.field('version'),
       name: json.field('name'),
       bucketId: json.field('bucket_id'),
-      updatedAt: tryParseIso8601(json, 'updated_at'),
       createdAt: parseIso8601(json, 'created_at'),
       size: json.field('size'),
       cacheControl: json.field('cache_control'),
@@ -397,9 +395,6 @@ class FileObjectV2 {
   /// The ID of the bucket the object belongs to.
   final String bucketId;
 
-  /// The last update timestamp.
-  final DateTime? updatedAt;
-
   /// The creation timestamp.
   final DateTime createdAt;
 
@@ -415,7 +410,7 @@ class FileObjectV2 {
   /// The object's ETag.
   final String? etag;
 
-  /// The last-modified timestamp reported by the underlying storage backend.
+  /// The last update timestamp.
   final DateTime? lastModified;
 
   /// The file metadata.
