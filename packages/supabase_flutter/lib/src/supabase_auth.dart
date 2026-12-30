@@ -270,16 +270,17 @@ class SupabaseAuth with WidgetsBindingObserver {
 
     flutterLogger.finest(() => 'handle deeplink uri: ${uri.loggable}');
 
+    final auth = Supabase.instance.client.auth;
     try {
-      final result = await Supabase.instance.client.auth.getSessionFromUrl(
-        uri,
-      );
+      final result = await auth.getSessionFromUrl(uri);
+      if (_isDisposed) return;
       if (kIsWeb && result is! AuthSessionUrlNotAuthRedirect) {
         _clearAuthUrlParameters();
       }
     } on AuthException catch (error, stackTrace) {
+      if (_isDisposed) return;
       // ignore: invalid_use_of_internal_member
-      Supabase.instance.client.auth.notifyException(error, stackTrace);
+      auth.notifyException(error, stackTrace);
     } catch (error, stackTrace) {
       flutterLogger.warning('Error while getSessionFromUrl', error, stackTrace);
     }

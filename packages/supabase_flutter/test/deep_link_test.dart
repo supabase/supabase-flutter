@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:app_links/app_links.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart';
 import 'package:logging/logging.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -841,6 +842,50 @@ void main() {
         eventChannelCalls.where((method) => method == 'cancel').length,
       );
       expect(httpClient.requests, isEmpty);
+    });
+
+    test('dispose while the code is exchanged reports no error', () async {
+      final exchangeStarted = Completer<void>();
+      final exchangeResponse = Completer<Response>();
+      final httpClient = MockSupabaseHttpClient()
+        ..stubHandler((_) {
+          exchangeStarted.complete();
+          return exchangeResponse.future;
+        });
+      mockNativeAppLinks(launchLink: launchLink);
+      await Supabase.initialize(
+        url: supabaseUrl,
+        publishableKey: supabaseKey,
+        httpClient: httpClient,
+        authOptions: FlutterAuthClientOptions(
+          asyncStorage: await storageWithCodeVerifier(),
+        ),
+      );
+      await exchangeStarted.future.timeout(const Duration(seconds: 5));
+
+      await Supabase.instance.dispose();
+      await Supabase.initialize(
+        url: supabaseUrl,
+        publishableKey: supabaseKey,
+        authOptions: FlutterAuthClientOptions(
+          asyncStorage: MockAsyncStorage(),
+          detectSessionInUri: false,
+        ),
+      );
+      final errors = <Object>[];
+      final subscription = Supabase.instance.client.auth.onAuthStateChange
+          .listen((_) {}, onError: errors.add);
+      addTearDown(subscription.cancel);
+
+      exchangeResponse.complete(
+        jsonResponse({
+          'code': 'flow_state_expired',
+          'msg': 'Flow state expired',
+        }, statusCode: 400),
+      );
+      await pumpEventQueue();
+
+      expect(errors, isEmpty);
     });
   });
 }
