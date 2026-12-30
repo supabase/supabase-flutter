@@ -3190,7 +3190,7 @@ exception for token failures. An exception that is already a `SupabaseException`
 
 | Before                                                          | After                                                                    |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `subscribe()` called twice throws a `String`                    | `StateError`                                                             |
+| `subscribe()` called twice throws a `String`                    | returns the channel; `StateError` once closed or its client is disposed  |
 | `onPostgresChanges()` after `subscribe()` throws a `String`     | `StateError`                                                             |
 | `track()` or `untrack()` before `subscribe()` throws a `String` | resolves with `ChannelResponse.error`                                    |
 | `httpSend()` times out with a `TimeoutException`                | `RealtimeTransportException` with the `TimeoutException` as `cause`      |
