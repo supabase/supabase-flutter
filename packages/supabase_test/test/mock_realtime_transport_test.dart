@@ -46,7 +46,12 @@ void main() {
         (message) => message.event == 'phx_join',
       );
       final config = (join.payload as Map)['config'] as Map;
-      expect(config['postgres_changes'], [containsPair('table', 'todos')]);
+      expect(
+        config['postgres_changes'],
+        [
+          containsPair('table', 'todos'),
+        ],
+      );
     });
 
     test('leaving a channel forgets its topic', () async {
@@ -98,19 +103,22 @@ void main() {
 
       connection.sink.add('["1","1","realtime:todos","phx_join",{}]');
 
-      expect(jsonDecode(await reply as String), [
-        '1',
-        '1',
-        'realtime:todos',
-        'phx_reply',
-        {
-          'status': 'error',
-          'response': {
-            'reason': 'Unauthorized: You do not have permissions',
-            'retryable': false,
+      expect(
+        jsonDecode(await reply as String),
+        [
+          '1',
+          '1',
+          'realtime:todos',
+          'phx_reply',
+          {
+            'status': 'error',
+            'response': {
+              'reason': 'Unauthorized: You do not have permissions',
+              'retryable': false,
+            },
           },
-        },
-      ]);
+        ],
+      );
     });
 
     test('a heartbeat is answered with an ok reply', () async {

@@ -16,7 +16,11 @@ const sessionDataUserId = '4d2583da-8de4-49d3-9cd1-37a9a74f55bd';
   final expiresAt = expireDateTime.millisecondsSinceEpoch ~/ 1000;
   final accessTokenMid = base64.encode(
     utf8.encode(
-      json.encode({'exp': expiresAt, 'sub': userId, 'role': 'authenticated'}),
+      json.encode({
+        'exp': expiresAt,
+        'sub': userId,
+        'role': 'authenticated',
+      }),
     ),
   );
   final accessToken = 'any.$accessTokenMid.any';

@@ -496,10 +496,10 @@ void main() {
         (request) {
           final row = request.jsonBody as Map<String, dynamic>;
           if (row['email'] == 'taken@example.com') {
-            return jsonResponse({
-              'message': 'duplicate key value',
-              'code': '23505',
-            }, statusCode: 409);
+            return jsonResponse(
+              {'message': 'duplicate key value', 'code': '23505'},
+              statusCode: 409,
+            );
           }
           return jsonResponse([row], statusCode: 201);
         },
@@ -556,27 +556,24 @@ void main() {
       expect(response.data, {'ready': true});
     });
 
-    test(
-      'header names are lowercased and replace the default content type',
-      () async {
-        const headers = {
-          'Content-Type': 'application/problem+json',
-          'X-Request-Id': 'abc',
-        };
-        httpClient.stubText('{}', headers: headers);
+    test('lowercases names and replaces the default content type', () async {
+      const headers = {
+        'Content-Type': 'application/problem+json',
+        'X-Request-Id': 'abc',
+      };
+      httpClient.stubText('{}', headers: headers);
 
-        for (final response in [
-          await httpClient.get(Uri.parse('https://example.com')),
-          jsonStreamedResponse({}, headers: headers),
-          jsonResponse({}, headers: headers),
-        ]) {
-          expect(response.headers, {
-            'content-type': 'application/problem+json',
-            'x-request-id': 'abc',
-          });
-        }
-      },
-    );
+      for (final response in [
+        await httpClient.get(Uri.parse('https://example.com')),
+        jsonStreamedResponse({}, headers: headers),
+        jsonResponse({}, headers: headers),
+      ]) {
+        expect(response.headers, {
+          'content-type': 'application/problem+json',
+          'x-request-id': 'abc',
+        });
+      }
+    });
   });
 
   group('stubError', () {
@@ -633,7 +630,9 @@ void main() {
         'http://localhost:54321',
         'apikey',
         httpClient: httpClient,
-        authOptions: AuthClientOptions(asyncStorage: MemoryAuthAsyncStorage()),
+        authOptions: AuthClientOptions(
+          asyncStorage: MemoryAuthAsyncStorage(),
+        ),
         postgrestOptions: const PostgrestClientOptions(
           requestTimeout: Duration(milliseconds: 50),
           autoRetry: false,
@@ -951,7 +950,10 @@ void main() {
           .from('todos')
           .select()
           .gt('id', 1)
-          .lt('id', 10);
+          .lt(
+            'id',
+            10,
+          );
 
       expect(rows, [
         {'id': 5},
