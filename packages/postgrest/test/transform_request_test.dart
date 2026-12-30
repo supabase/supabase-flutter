@@ -669,6 +669,16 @@ void main() {
       }
     });
 
+    test('an object whose toJson() returns rows inserts them', () async {
+      await client.from('readings').insert(_Readings([_Reading(at)]));
+
+      final request = httpClient.requests.single;
+      expect(request.queryParameters['columns'], '"taken_at","value"');
+      expect(request.jsonBody, [
+        {'taken_at': atText, 'value': 'NaN'},
+      ]);
+    });
+
     test('rpc() sends a DateTime as text in a POST body', () async {
       await client.rpc(
         'readings_after',
@@ -740,4 +750,12 @@ class _Reading {
   final DateTime takenAt;
 
   Map<String, Object?> toJson() => {'taken_at': takenAt, 'value': double.nan};
+}
+
+class _Readings {
+  const _Readings(this.readings);
+
+  final List<_Reading> readings;
+
+  List<_Reading> toJson() => readings;
 }
