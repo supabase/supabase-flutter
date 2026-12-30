@@ -75,6 +75,9 @@ class PostgrestQueryBuilder {
   /// For single row insertions, missing fields will be set to default values
   /// when applicable.
   ///
+  /// A [DateTime] in [values] is sent as its timestamp, and a `NaN` or
+  /// infinite [double] as the text `NaN`, `Infinity` or `-Infinity`.
+  ///
   /// Default (not returning data):
   /// ```dart
   /// await supabase.from('messages').insert(
@@ -101,9 +104,9 @@ class PostgrestQueryBuilder {
     }
 
     Uri url = _config.url;
-    Object body = values;
-    if (values is List) {
-      final rows = _jsonRows(values);
+    var body = _toJson(values);
+    if (body is List) {
+      final rows = _jsonRows(body);
       url = _setColumnsSearchParam(rows);
       body = rows;
     }
@@ -112,7 +115,7 @@ class PostgrestQueryBuilder {
       _config.copyWith(
         method: HttpMethod.post,
         headers: newHeaders,
-        body: body,
+        body: _jsonValue(body),
         url: url,
       ),
     );
@@ -133,6 +136,9 @@ class PostgrestQueryBuilder {
   ///
   /// For single row insertions, missing fields will be set to default values
   /// when applicable.
+  ///
+  /// A [DateTime] in [values] is sent as its timestamp, and a `NaN` or
+  /// infinite [double] as the text `NaN`, `Infinity` or `-Infinity`.
   ///
   /// Default (not returning data):
   /// ```dart
@@ -165,9 +171,9 @@ class PostgrestQueryBuilder {
     ]);
 
     Uri url = _config.url;
-    Object body = values;
-    if (values is List) {
-      final rows = _jsonRows(values);
+    var body = _toJson(values);
+    if (body is List) {
+      final rows = _jsonRows(body);
       url = _setColumnsSearchParam(rows);
       body = rows;
     }
@@ -185,7 +191,7 @@ class PostgrestQueryBuilder {
       _config.copyWith(
         method: HttpMethod.post,
         headers: newHeaders,
-        body: body,
+        body: _jsonValue(body),
         url: url,
       ),
     );
@@ -194,6 +200,9 @@ class PostgrestQueryBuilder {
   /// Perform an UPDATE on the table or view.
   ///
   /// By default no data is returned. Use a trailing [select] to return data.
+  ///
+  /// A [DateTime] in [values] is sent as its timestamp, and a `NaN` or
+  /// infinite [double] as the text `NaN`, `Infinity` or `-Infinity`.
   ///
   /// Default (not returning data):
   /// ```dart
@@ -218,7 +227,7 @@ class PostgrestQueryBuilder {
       _config.copyWith(
         method: HttpMethod.patch,
         headers: newHeaders,
-        body: values,
+        body: _jsonValue(_toJson(values)),
       ),
     );
   }
@@ -267,17 +276,7 @@ class PostgrestQueryBuilder {
   ];
 
   Map<String, dynamic> _jsonRow(Object? row) {
-    Object? json = row;
-    if (row is! Map) {
-      Object? toJson;
-      try {
-        // ignore: avoid_dynamic_calls
-        toJson = (row as dynamic).toJson;
-      } on NoSuchMethodError {
-        toJson = null;
-      }
-      json = toJson is Object? Function() ? toJson() : null;
-    }
+    final json = _toJson(row);
     if (json is Map<String, dynamic>) {
       return json;
     }
@@ -285,6 +284,20 @@ class PostgrestQueryBuilder {
       throw ArgumentError.value(row, 'values', 'Every row must be an object');
     }
     return Map.from(json);
+  }
+
+  /// The result of calling `toJson()` on [value] when it is neither a map
+  /// nor a list and has one, [value] itself otherwise.
+  Object? _toJson(Object? value) {
+    if (value is Map || value is List) return value;
+    Object? toJson;
+    try {
+      // ignore: avoid_dynamic_calls
+      toJson = (value as dynamic).toJson;
+    } on NoSuchMethodError {
+      toJson = null;
+    }
+    return toJson is Object? Function() ? toJson() : value;
   }
 
   /// Only performs a count query on the table or view.
