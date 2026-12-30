@@ -586,6 +586,93 @@ void main() {
     });
   });
 
+  group('writes with values JSON cannot carry', () {
+    final at = DateTime.utc(2026, 1, 2, 3, 4, 5);
+    const atText = '2026-01-02T03:04:05.000Z';
+
+    test('insert() sends them as text, at any depth', () async {
+      await client.from('readings').insert({
+        'taken_at': at,
+        'value': double.nan,
+        'samples': [1.5, double.infinity],
+        'meta': {
+          'low': double.negativeInfinity,
+          'steps': [
+            {'at': at},
+          ],
+        },
+      });
+
+      final request = httpClient.requests.single;
+      expect(request.method, 'POST');
+      expect(request.jsonBody, {
+        'taken_at': atText,
+        'value': 'NaN',
+        'samples': [1.5, 'Infinity'],
+        'meta': {
+          'low': '-Infinity',
+          'steps': [
+            {'at': atText},
+          ],
+        },
+      });
+    });
+
+    test('insert() of several rows sends them as text', () async {
+      await client.from('readings').insert([
+        {'taken_at': at, 'value': 1.5},
+        {'taken_at': at, 'value': double.infinity},
+      ]);
+
+      final request = httpClient.requests.single;
+      expect(request.queryParameters['columns'], '"taken_at","value"');
+      expect(request.jsonBody, [
+        {'taken_at': atText, 'value': 1.5},
+        {'taken_at': atText, 'value': 'Infinity'},
+      ]);
+    });
+
+    test('upsert() sends them as text', () async {
+      await client.from('readings').upsert({
+        'id': 1,
+        'taken_at': at,
+        'value': double.nan,
+      });
+
+      expect(httpClient.requests.single.jsonBody, {
+        'id': 1,
+        'taken_at': atText,
+        'value': 'NaN',
+      });
+    });
+
+    test('update() sends them as text', () async {
+      await client
+          .from('readings')
+          .update({'taken_at': at, 'value': double.negativeInfinity})
+          .eq('id', 1);
+
+      final request = httpClient.requests.single;
+      expect(request.method, 'PATCH');
+      expect(request.jsonBody, {'taken_at': atText, 'value': '-Infinity'});
+    });
+
+    test('rpc() sends a DateTime as text in a POST body', () async {
+      await client.rpc(
+        'readings_after',
+        params: {
+          'after': at,
+          'days': [at],
+        },
+      );
+
+      expect(httpClient.requests.single.jsonBody, {
+        'after': atText,
+        'days': [atText],
+      });
+    });
+  });
+
   group('range()', () {
     test('rejects an end before the start', () {
       final users = client.from('users').select();

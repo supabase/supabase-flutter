@@ -112,7 +112,7 @@ class PostgrestQueryBuilder {
       _config.copyWith(
         method: HttpMethod.post,
         headers: newHeaders,
-        body: body,
+        body: _jsonValue(body),
         url: url,
       ),
     );
@@ -185,7 +185,7 @@ class PostgrestQueryBuilder {
       _config.copyWith(
         method: HttpMethod.post,
         headers: newHeaders,
-        body: body,
+        body: _jsonValue(body),
         url: url,
       ),
     );
@@ -218,7 +218,7 @@ class PostgrestQueryBuilder {
       _config.copyWith(
         method: HttpMethod.patch,
         headers: newHeaders,
-        body: values,
+        body: _jsonValue(values),
       ),
     );
   }

@@ -40,12 +40,12 @@ class PostgrestRpcBuilder {
   /// JSON has no `NaN` or infinity, so a non-finite [double] in [params] is
   /// sent as the text `NaN`, `Infinity` or `-Infinity`. A numeric argument
   /// reads it back as the number, while a `json` or `jsonb` argument holds it
-  /// as a string.
+  /// as a string. A [DateTime] is sent as its timestamp text the same way.
   PostgrestFilterBuilder<T> rpc<T>([
     Object? params,
     bool get = false,
   ]) {
-    final arguments = _nonFiniteNumbersAsText(params);
+    final arguments = _jsonValue(params);
     final query = get && postgrestArgumentsFitQuery(arguments);
     return _filterBuilder(
       _config.copyWith(
@@ -58,25 +58,24 @@ class PostgrestRpcBuilder {
   }
 }
 
-/// [value] with each `NaN` or infinite [double] in it, at any depth, replaced
-/// by the text Postgres reads it from, `NaN`, `Infinity` or `-Infinity`,
-/// since JSON cannot carry them. [value] itself when it holds none.
-Object? _nonFiniteNumbersAsText(Object? value) =>
-    _hasNonFiniteNumber(value) ? _withNonFiniteNumbersAsText(value) : value;
+/// [value] with each `NaN` or infinite [double] and each [DateTime] in it, at
+/// any depth, replaced by the text Postgres reads it from, `NaN`, `Infinity`,
+/// `-Infinity` or the timestamp, since JSON cannot carry them. [value] itself
+/// when it holds none.
+Object? _jsonValue(Object? value) =>
+    _hasUnencodableValue(value) ? _withRenderedValues(value) : value;
 
-bool _hasNonFiniteNumber(Object? value) => switch (value) {
-  double(isFinite: false) => true,
-  Map() => value.values.any(_hasNonFiniteNumber),
-  List() when value is! Uint8List => value.any(_hasNonFiniteNumber),
+bool _hasUnencodableValue(Object? value) => switch (value) {
+  double(isFinite: false) || DateTime() => true,
+  Map() => value.values.any(_hasUnencodableValue),
+  List() when value is! Uint8List => value.any(_hasUnencodableValue),
   _ => false,
 };
 
-Object? _withNonFiniteNumbersAsText(Object? value) => switch (value) {
-  double(isFinite: false) => value.toString(),
-  Map() => value.map(
-    (key, item) => MapEntry(key, _nonFiniteNumbersAsText(item)),
-  ),
-  List() => value.map(_nonFiniteNumbersAsText).toList(),
+Object? _withRenderedValues(Object? value) => switch (value) {
+  double(isFinite: false) || DateTime() => renderPostgrestQueryValue(value),
+  Map() => value.map((key, item) => MapEntry(key, _jsonValue(item))),
+  List() => value.map(_jsonValue).toList(),
   _ => value,
 };
 
