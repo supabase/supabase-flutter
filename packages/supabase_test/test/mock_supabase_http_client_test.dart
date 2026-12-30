@@ -462,6 +462,23 @@ void main() {
   });
 
   group('stubHandler', () {
+    test('preserves the redirect and connection flags', () async {
+      httpClient.stubHandler(
+        (_) => http.Response(
+          '',
+          302,
+          headers: {'location': '/next'},
+          isRedirect: true,
+          persistentConnection: false,
+        ),
+      );
+
+      final response = await httpClient.get(Uri.parse('https://example.com'));
+
+      expect(response.isRedirect, isTrue);
+      expect(response.persistentConnection, isFalse);
+    });
+
     test('builds the response from the request body', () async {
       httpClient.stubHandler((request) {
         final params = request.jsonBody as Map<String, dynamic>;
