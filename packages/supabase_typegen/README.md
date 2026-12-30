@@ -46,9 +46,10 @@ For every table the generator emits:
   column, and a computed relationship named like the table of a foreign key
   embed replaces that embed, since PostgREST resolves the name to the
   function,
-- Dart enums for Postgres enums, with wire-name mapping and an `unknown`
-  value that a label added by a later migration reads as. Sending `unknown`
-  throws an `ArgumentError`. A text column whose check constraint limits it
+- Dart enums for Postgres enums, with wire-name mapping. Reading a label the
+  enum does not know, such as one a later migration added, throws an
+  `ArgumentError`; see [Adding an enum value](#adding-an-enum-value). A text
+  column whose check constraint limits it
   to a list of values, `CHECK (status IN ('draft', 'published'))`, gets an
   enum of the same shape named after the table and column, `BooksStatus`,
 - an extension type for a `json` or `jsonb` column whose check constraint
@@ -229,6 +230,21 @@ The typed function calls are the extension `DatabaseFunctions` on
 the file with `show` has to list it, since Dart only finds an extension whose
 name is imported.
 
+## Adding an enum value
+
+A generated enum only decodes the labels it was generated with, so a row
+holding a newer label throws when its column is read. Roll a new label out in
+this order:
+
+1. Add the label in a migration of its own, without code that writes it.
+2. Regenerate the file from a database that has run the migration, such as
+   the local stack, and deploy every app that uses it. An app installed
+   from a store keeps running its old build, so wait until those builds are
+   no longer in use, or require an update, before the next step.
+3. Run the migration in production, then ship the code that writes the label.
+
+The same goes for a value added to a `CHECK (… IN (…))` constraint.
+
 ## Known limitations
 
 - `Insert`/`Update` values wrap a map, so `==` compares identity. Compare
@@ -319,8 +335,8 @@ name is imported.
   as. Only a `text` or `varchar` column gets an enum, since `citext` and
   `char(n)` do not compare values exactly. The metadata does not record a
   column's collation, so one with a nondeterministic collation still gets
-  an enum, and a value that differs from the listed ones only in case reads
-  as `unknown`. A `NOT NULL` column whose JSON Schema allows `null` at its
+  an enum, and a value that differs from the listed ones only in case fails
+  to decode. A `NOT NULL` column whose JSON Schema allows `null` at its
   root is `PostgrestJson?`. A view column reading a check-constrained column
   is a `String`, and one reading a column with a JSON Schema is
   `PostgrestJson?`, since a view column has no constraints of its own. A

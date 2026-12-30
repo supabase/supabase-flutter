@@ -948,7 +948,7 @@ void main() {
           'untyped': true,
         },
       },
-      {'id': 2, 'status': 'archived', 'settings': null},
+      {'id': 2, 'status': 'active', 'settings': null},
     ]);
 
     final List<ProfilesRow> profiles = await client
@@ -965,7 +965,7 @@ void main() {
     expect(settings.shortcuts?.single.action, 'search');
     expect(settings.extra, [1, 'two']);
     expect(settings.toJson()['untyped'], isTrue);
-    expect(second.status, ProfilesStatus.unknown);
+    expect(second.status, ProfilesStatus.active);
     expect(second.settings == null, isTrue);
 
     httpClient.stub(null);
@@ -1019,20 +1019,18 @@ void main() {
     );
   });
 
-  test('an enum label this code does not know reads as unknown', () {
-    expect(Mood.fromWire('grumpy'), Mood.unknown);
+  test('an enum label this code does not know fails to decode', () async {
     expect(Mood.fromWire('happy'), Mood.happy);
-    expect(Mood.unknown.toString(), 'Mood.unknown');
-  });
+    expect(Mood.happy.toString(), 'happy');
+    expect(() => Mood.fromWire('grumpy'), throwsArgumentError);
 
-  test('the unknown enum value is never sent', () {
-    expect(() => Mood.unknown.wireName, throwsArgumentError);
-    expect(() => BooksUpdate(mood: Mood.unknown), throwsArgumentError);
-    expect(
-      () =>
-          client.table(Books.table).select().where(Books.mood.eq(Mood.unknown)),
-      throwsArgumentError,
-    );
+    httpClient.stub([
+      {'id': 1, 'status': 'archived', 'settings': null},
+    ]);
+    final List<ProfilesRow> profiles = await client
+        .table(Profiles.table)
+        .select();
+    expect(() => profiles.single.status, throwsArgumentError);
   });
 
   test('update sends only the provided columns', () async {

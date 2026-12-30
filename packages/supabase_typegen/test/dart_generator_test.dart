@@ -1195,7 +1195,7 @@ void main() {
     );
 
     expect(code, contains('enum String\$ '));
-    expect(code, contains('final String? _wireName;'));
+    expect(code, contains('final String wireName;'));
     expect(code, isNot(contains('extension type const PostgrestTable._')));
   });
 
@@ -2100,8 +2100,7 @@ void main() {
       );
 
       expect(code, contains("  unknown('unknown'),"));
-      expect(code, contains(r'  unknown$(null);'));
-      expect(code, contains(r'orElse: () => unknown$,'));
+      expect(code, isNot(contains(r'unknown$')));
     });
   });
 

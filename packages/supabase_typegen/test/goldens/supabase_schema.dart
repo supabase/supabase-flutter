@@ -21,117 +21,90 @@ import 'package:postgrest/postgrest.dart';
 /// Postgres enum `inventory.condition`.
 enum InventoryCondition implements PostgresValue {
   new$('new'),
-  used('used'),
+  used('used');
 
-  /// A label this code does not know, such as one a later migration added.
-  /// Sending it throws an [ArgumentError].
-  unknown(null);
-
-  const InventoryCondition(this._wireName);
-
-  final String? _wireName;
+  const InventoryCondition(this.wireName);
 
   /// The value as stored in the database.
-  ///
-  /// Throws an [ArgumentError] for [unknown].
-  String get wireName =>
-      _wireName ??
-      (throw ArgumentError.value(
-        this,
-        'value',
-        'An unknown InventoryCondition value cannot be sent',
-      ));
+  final String wireName;
 
   @override
   String get literal => wireName;
 
-  /// Parses the database representation of the enum, reading a
-  /// label this code does not know as [unknown].
+  /// Parses the database representation of the enum.
+  ///
+  /// Throws an [ArgumentError] for a label this code does not
+  /// know, such as one a later migration added.
   static InventoryCondition fromWire(String wireName) => values.firstWhere(
-    (value) => value._wireName == wireName,
-    orElse: () => unknown,
+    (value) => value.wireName == wireName,
+    orElse: () => throw ArgumentError.value(
+      wireName,
+      'wireName',
+      'Not a label of InventoryCondition',
+    ),
   );
 
   @override
-  String toString() => _wireName ?? 'InventoryCondition.unknown';
+  String toString() => wireName;
 }
 
 /// Postgres enum `public.mood`.
 enum Mood implements PostgresValue {
   happy('happy'),
   veryHappy('very happy'),
-  sad('sad'),
+  sad('sad');
 
-  /// A label this code does not know, such as one a later migration added.
-  /// Sending it throws an [ArgumentError].
-  unknown(null);
-
-  const Mood(this._wireName);
-
-  final String? _wireName;
+  const Mood(this.wireName);
 
   /// The value as stored in the database.
-  ///
-  /// Throws an [ArgumentError] for [unknown].
-  String get wireName =>
-      _wireName ??
-      (throw ArgumentError.value(
-        this,
-        'value',
-        'An unknown Mood value cannot be sent',
-      ));
+  final String wireName;
 
   @override
   String get literal => wireName;
 
-  /// Parses the database representation of the enum, reading a
-  /// label this code does not know as [unknown].
+  /// Parses the database representation of the enum.
+  ///
+  /// Throws an [ArgumentError] for a label this code does not
+  /// know, such as one a later migration added.
   static Mood fromWire(String wireName) => values.firstWhere(
-    (value) => value._wireName == wireName,
-    orElse: () => unknown,
+    (value) => value.wireName == wireName,
+    orElse: () =>
+        throw ArgumentError.value(wireName, 'wireName', 'Not a label of Mood'),
   );
 
   @override
-  String toString() => _wireName ?? 'Mood.unknown';
+  String toString() => wireName;
 }
 
 /// The values the check constraint of `profiles.status` allows.
 enum ProfilesStatus implements PostgresValue {
   active('active'),
   suspended('suspended'),
-  onHold('on hold'),
+  onHold('on hold');
 
-  /// A label this code does not know, such as one a later migration added.
-  /// Sending it throws an [ArgumentError].
-  unknown(null);
-
-  const ProfilesStatus(this._wireName);
-
-  final String? _wireName;
+  const ProfilesStatus(this.wireName);
 
   /// The value as stored in the database.
-  ///
-  /// Throws an [ArgumentError] for [unknown].
-  String get wireName =>
-      _wireName ??
-      (throw ArgumentError.value(
-        this,
-        'value',
-        'An unknown ProfilesStatus value cannot be sent',
-      ));
+  final String wireName;
 
   @override
   String get literal => wireName;
 
-  /// Parses the database representation of the enum, reading a
-  /// label this code does not know as [unknown].
+  /// Parses the database representation of the enum.
+  ///
+  /// Throws an [ArgumentError] for a label this code does not
+  /// know, such as one a later migration added.
   static ProfilesStatus fromWire(String wireName) => values.firstWhere(
-    (value) => value._wireName == wireName,
-    orElse: () => unknown,
+    (value) => value.wireName == wireName,
+    orElse: () => throw ArgumentError.value(
+      wireName,
+      'wireName',
+      'Not a label of ProfilesStatus',
+    ),
   );
 
   @override
-  String toString() => _wireName ?? 'ProfilesStatus.unknown';
+  String toString() => wireName;
 }
 
 /// The JSON Schema of `profiles.settings.notifications`.

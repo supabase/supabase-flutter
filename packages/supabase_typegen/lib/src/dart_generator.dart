@@ -384,11 +384,6 @@ void _writeEnum(
     enumDescription.values,
     reserved: reserved,
   );
-  final unknownName = _claimName({
-    ...reserved,
-    ...valueNames.values,
-  }, 'unknown');
-
   _writeDocComment(
     buffer,
     switch (enumDescription.checkedColumn) {
@@ -403,49 +398,35 @@ void _writeEnum(
     },
   );
   buffer.writeln('enum $typeName implements PostgresValue {');
-  for (final value in enumDescription.values) {
-    buffer.writeln("  ${valueNames[value]}(${_stringLiteral(value)}),");
-  }
-  _writeDocComment(
-    buffer,
-    'A label this code does not know, such as one a later migration added. '
-    'Sending it throws an [ArgumentError].',
-    indent: '  ',
-  );
   buffer
-    ..writeln('  $unknownName(null);')
+    ..writeAll([
+      for (final value in enumDescription.values)
+        '  ${valueNames[value]}(${_stringLiteral(value)})',
+    ], ',\n')
+    ..writeln(';')
     ..writeln()
-    ..writeln('  const $typeName(this._wireName);')
-    ..writeln()
-    ..writeln('  final String? _wireName;')
+    ..writeln('  const $typeName(this.wireName);')
     ..writeln()
     ..writeln('  /// The value as stored in the database.')
-    ..writeln('  ///')
-    ..writeln('  /// Throws an [ArgumentError] for [$unknownName].')
-    ..writeln('  String get wireName =>')
-    ..writeln('      _wireName ??')
-    ..writeln('      (throw ArgumentError.value(')
-    ..writeln('        this,')
-    ..writeln("        'value',")
-    ..writeln(
-      '        ${_stringLiteral('An unknown $typeName value cannot be sent')},',
-    )
-    ..writeln('      ));')
+    ..writeln('  final String wireName;')
     ..writeln()
     ..writeln('  @override\n  String get literal => wireName;')
     ..writeln()
-    ..writeln('  /// Parses the database representation of the enum, reading a')
-    ..writeln('  /// label this code does not know as [$unknownName].')
+    ..writeln('  /// Parses the database representation of the enum.')
+    ..writeln('  ///')
+    ..writeln('  /// Throws an [ArgumentError] for a label this code does not')
+    ..writeln('  /// know, such as one a later migration added.')
     ..writeln('  static $typeName fromWire(String wireName) =>')
     ..writeln('      values.firstWhere(')
-    ..writeln('        (value) => value._wireName == wireName,')
-    ..writeln('        orElse: () => $unknownName,')
+    ..writeln('        (value) => value.wireName == wireName,')
+    ..writeln('        orElse: () => throw ArgumentError.value(')
+    ..writeln('          wireName,')
+    ..writeln("          'wireName',")
+    ..writeln('          ${_stringLiteral('Not a label of $typeName')},')
+    ..writeln('        ),')
     ..writeln('      );')
     ..writeln()
-    ..writeln(
-      '  @override\n  String toString() => '
-      '_wireName ?? ${_stringLiteral('$typeName.$unknownName')};',
-    )
+    ..writeln('  @override\n  String toString() => wireName;')
     ..writeln('}')
     ..writeln();
 }
