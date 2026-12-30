@@ -90,4 +90,34 @@ void main() {
       throwsNoSuchMethodError,
     );
   });
+
+  group('count', () {
+    test('throws when the response reports no total', () async {
+      httpClient.stub(
+        [],
+        path: '/users',
+        headers: {'content-range': '0-1/*'},
+      );
+
+      await expectLater(
+        () => postgrest.from('users').select().count(CountOption.estimated),
+        throwsA(
+          isA<PostgrestException>().having(
+            (e) => e.message,
+            'message',
+            contains('no row count'),
+          ),
+        ),
+      );
+    });
+
+    test('throws on a head request without a Content-Range', () async {
+      httpClient.stub(null, path: '/users', method: HttpMethod.head);
+
+      await expectLater(
+        () => postgrest.from('users').count(),
+        throwsA(isA<PostgrestException>()),
+      );
+    });
+  });
 }

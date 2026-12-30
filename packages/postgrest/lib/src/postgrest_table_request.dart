@@ -113,7 +113,8 @@ final class PostgrestRequestOptions {
        attemptObservers = List.unmodifiable(attemptObservers);
 
   /// The headers sent on top of the ones the request produces, see
-  /// [PostgrestBuilder.setHeader].
+  /// [PostgrestBuilder.setHeader]. A result shape such as `single()` or
+  /// `csv()` replaces an `Accept` header set here.
   final Map<String, String> headers;
 
   /// Whether a failed attempt is retried, or `null` for the client's

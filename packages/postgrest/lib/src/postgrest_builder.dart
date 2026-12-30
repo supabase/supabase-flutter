@@ -305,7 +305,14 @@ Map<Type, Object Function(Object body)> _decodersOf<E extends Object>(
 }
 
 /// The decoder of a `HEAD` request that only asks for the row count.
-int _rowCountDecoder(Object? body, int? count) => count as int;
+int _rowCountDecoder(Object? body, int? count) => _reportedCount(count);
+
+/// [count], or a [PostgrestException] when the response reported none.
+int _reportedCount(int? count) =>
+    count ??
+    (throw const PostgrestException(
+      'The response reported no row count in its Content-Range header',
+    ));
 
 /// Wraps [config] in the executable transform phase once a table operation
 /// that has no rows to filter, such as an insert, has been chosen, decoding
@@ -479,6 +486,8 @@ class PostgrestBuilder<T> implements Future<T> {
   /// This wraps what the request resolves to in a [PostgrestResponse] carrying
   /// both the data and the count.
   ///
+  /// Throws a [PostgrestException] when the response reports no row count.
+  ///
   /// ```dart
   /// final response = await postgrest
   ///    .from('users')
@@ -493,7 +502,7 @@ class PostgrestBuilder<T> implements Future<T> {
     config: _config.copyWith(count: count),
     decode: (body, rowCount) => PostgrestResponse(
       data: _decode(body, rowCount),
-      count: rowCount!,
+      count: _reportedCount(rowCount),
     ),
   );
 
@@ -900,9 +909,7 @@ class PostgrestBuilder<T> implements Future<T> {
       }
 
       if (contentRange != null && contentRange.length > 1) {
-        count = contentRange.split('/').last == '*'
-            ? null
-            : int.parse(contentRange.split('/').last);
+        count = int.tryParse(contentRange.split('/').last);
       }
 
       return _decode(body, count);
