@@ -23,11 +23,7 @@ class JsonResponseMockClient extends BaseClient {
   Future<StreamedResponse> send(BaseRequest request) async {
     lastUri = request.url;
 
-    return jsonStreamedResponse(
-      body,
-      statusCode: statusCode,
-      request: request,
-    );
+    return jsonStreamedResponse(body, statusCode: statusCode, request: request);
   }
 }
 
@@ -38,11 +34,7 @@ class JsonResponseMockClient extends BaseClient {
 class FailingHttpClient extends BaseClient {
   @override
   Future<StreamedResponse> send(BaseRequest request) async {
-    return StreamedResponse(
-      const Stream.empty(),
-      420,
-      request: request,
-    );
+    return StreamedResponse(const Stream.empty(), 420, request: request);
   }
 }
 

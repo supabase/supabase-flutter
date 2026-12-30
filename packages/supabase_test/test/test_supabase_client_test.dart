@@ -199,10 +199,7 @@ void main() {
       await supabase.from('todos').select();
 
       final request = httpClient.requests.single;
-      expect(
-        request.headers['Authorization'],
-        'Bearer ${session.accessToken}',
-      );
+      expect(request.headers['Authorization'], 'Bearer ${session.accessToken}');
     });
 
     test('emits signedIn', () async {
@@ -306,10 +303,7 @@ void main() {
         ),
       );
 
-      expect(
-        withClock(Clock.fixed(ahead), () => session.isExpired),
-        isFalse,
-      );
+      expect(withClock(Clock.fixed(ahead), () => session.isExpired), isFalse);
     });
   });
 

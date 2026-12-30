@@ -41,10 +41,7 @@ Map<String, dynamic> testUserJson({
     {
       'id': id,
       'user_id': id,
-      'identity_data': {
-        'email': email,
-        'sub': id,
-      },
+      'identity_data': {'email': email, 'sub': id},
       'provider': 'email',
       'last_sign_in_at': '2023-04-01T09:38:59.784028Z',
       'created_at': '2023-04-01T09:38:59.784028Z',

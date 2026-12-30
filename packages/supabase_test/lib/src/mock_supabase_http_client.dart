@@ -620,12 +620,7 @@ class MockSupabaseHttpClient extends BaseClient {
     int? times,
   }) {
     for (final endpoint in ['/token', '/verify']) {
-      _stubSession(
-        endpoint,
-        user: user,
-        expiresAt: expiresAt,
-        times: times,
-      );
+      _stubSession(endpoint, user: user, expiresAt: expiresAt, times: times);
     }
   }
 
@@ -637,12 +632,7 @@ class MockSupabaseHttpClient extends BaseClient {
     DateTime? expiresAt,
     int? times,
   }) {
-    _stubSession(
-      '/signup',
-      user: user,
-      expiresAt: expiresAt,
-      times: times,
-    );
+    _stubSession('/signup', user: user, expiresAt: expiresAt, times: times);
   }
 
   /// Answers the logout endpoint, so `signOut` completes.
