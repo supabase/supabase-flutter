@@ -21,154 +21,122 @@ import 'package:postgrest/postgrest.dart';
 /// Postgres enum `public.string`.
 enum String$$ implements PostgresValue {
   itSATrap('it\'s \$a\u{2028}trap'),
-  plain('plain'),
+  plain('plain');
 
-  /// A label this code does not know, such as one a later migration added.
-  /// Sending it throws an [ArgumentError].
-  unknown(null);
-
-  const String$$(this._wireName);
-
-  final String? _wireName;
+  const String$$(this.wireName);
 
   /// The value as stored in the database.
-  ///
-  /// Throws an [ArgumentError] for [unknown].
-  String get wireName =>
-      _wireName ??
-      (throw ArgumentError.value(
-        this,
-        'value',
-        'An unknown String\$\$ value cannot be sent',
-      ));
+  final String wireName;
 
   @override
   String get literal => wireName;
 
-  /// Parses the database representation of the enum, reading a
-  /// label this code does not know as [unknown].
+  /// Parses the database representation of the enum.
+  ///
+  /// Throws an [ArgumentError] for a label this code does not
+  /// know, such as one a later migration added.
   static String$$ fromWire(String wireName) => values.firstWhere(
-    (value) => value._wireName == wireName,
-    orElse: () => unknown,
+    (value) => value.wireName == wireName,
+    orElse: () => throw ArgumentError.value(
+      wireName,
+      'wireName',
+      'Not a label of String\$\$',
+    ),
   );
 
   @override
-  String toString() => _wireName ?? 'String\$\$.unknown';
+  String toString() => wireName;
 }
 
 /// Postgres enum `public.big_int`.
 enum BigInt$ implements PostgresValue {
   small('small'),
-  large('large'),
+  large('large');
 
-  /// A label this code does not know, such as one a later migration added.
-  /// Sending it throws an [ArgumentError].
-  unknown(null);
-
-  const BigInt$(this._wireName);
-
-  final String? _wireName;
+  const BigInt$(this.wireName);
 
   /// The value as stored in the database.
-  ///
-  /// Throws an [ArgumentError] for [unknown].
-  String get wireName =>
-      _wireName ??
-      (throw ArgumentError.value(
-        this,
-        'value',
-        'An unknown BigInt\$ value cannot be sent',
-      ));
+  final String wireName;
 
   @override
   String get literal => wireName;
 
-  /// Parses the database representation of the enum, reading a
-  /// label this code does not know as [unknown].
+  /// Parses the database representation of the enum.
+  ///
+  /// Throws an [ArgumentError] for a label this code does not
+  /// know, such as one a later migration added.
   static BigInt$ fromWire(String wireName) => values.firstWhere(
-    (value) => value._wireName == wireName,
-    orElse: () => unknown,
+    (value) => value.wireName == wireName,
+    orElse: () => throw ArgumentError.value(
+      wireName,
+      'wireName',
+      'Not a label of BigInt\$',
+    ),
   );
 
   @override
-  String toString() => _wireName ?? 'BigInt\$.unknown';
+  String toString() => wireName;
 }
 
 /// Postgres enum `public.статус`.
 enum U441U442U430U442U443U441 implements PostgresValue {
   u43dU43eU432U44bU439('новый'),
-  u433U43eU442U43eU432('готов'),
+  u433U43eU442U43eU432('готов');
 
-  /// A label this code does not know, such as one a later migration added.
-  /// Sending it throws an [ArgumentError].
-  unknown(null);
-
-  const U441U442U430U442U443U441(this._wireName);
-
-  final String? _wireName;
+  const U441U442U430U442U443U441(this.wireName);
 
   /// The value as stored in the database.
-  ///
-  /// Throws an [ArgumentError] for [unknown].
-  String get wireName =>
-      _wireName ??
-      (throw ArgumentError.value(
-        this,
-        'value',
-        'An unknown U441U442U430U442U443U441 value cannot be sent',
-      ));
+  final String wireName;
 
   @override
   String get literal => wireName;
 
-  /// Parses the database representation of the enum, reading a
-  /// label this code does not know as [unknown].
+  /// Parses the database representation of the enum.
+  ///
+  /// Throws an [ArgumentError] for a label this code does not
+  /// know, such as one a later migration added.
   static U441U442U430U442U443U441 fromWire(String wireName) =>
       values.firstWhere(
-        (value) => value._wireName == wireName,
-        orElse: () => unknown,
+        (value) => value.wireName == wireName,
+        orElse: () => throw ArgumentError.value(
+          wireName,
+          'wireName',
+          'Not a label of U441U442U430U442U443U441',
+        ),
       );
 
   @override
-  String toString() => _wireName ?? 'U441U442U430U442U443U441.unknown';
+  String toString() => wireName;
 }
 
 /// The values the check constraint of `string.value` allows.
 enum StringValue implements PostgresValue {
   unknown('unknown'),
-  itSATrap('it\'s \$a\u{2028}trap'),
+  itSATrap('it\'s \$a\u{2028}trap');
 
-  /// A label this code does not know, such as one a later migration added.
-  /// Sending it throws an [ArgumentError].
-  unknown$(null);
-
-  const StringValue(this._wireName);
-
-  final String? _wireName;
+  const StringValue(this.wireName);
 
   /// The value as stored in the database.
-  ///
-  /// Throws an [ArgumentError] for [unknown$].
-  String get wireName =>
-      _wireName ??
-      (throw ArgumentError.value(
-        this,
-        'value',
-        'An unknown StringValue value cannot be sent',
-      ));
+  final String wireName;
 
   @override
   String get literal => wireName;
 
-  /// Parses the database representation of the enum, reading a
-  /// label this code does not know as [unknown$].
+  /// Parses the database representation of the enum.
+  ///
+  /// Throws an [ArgumentError] for a label this code does not
+  /// know, such as one a later migration added.
   static StringValue fromWire(String wireName) => values.firstWhere(
-    (value) => value._wireName == wireName,
-    orElse: () => unknown$,
+    (value) => value.wireName == wireName,
+    orElse: () => throw ArgumentError.value(
+      wireName,
+      'wireName',
+      'Not a label of StringValue',
+    ),
   );
 
   @override
-  String toString() => _wireName ?? 'StringValue.unknown\$';
+  String toString() => wireName;
 }
 
 /// The JSON Schema of `string.document.string`.
