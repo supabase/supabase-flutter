@@ -237,7 +237,9 @@ holding a newer label throws when its column is read. Roll a new label out in
 this order:
 
 1. Add the label in a migration of its own, without code that writes it.
-2. Regenerate the file and deploy every app that uses it.
+2. Regenerate the file and deploy every app that uses it. An app installed
+   from a store keeps running its old build, so wait until those builds are
+   no longer in use, or require an update, before the next step.
 3. Run the migration in production, then ship the code that writes the label.
 
 The same goes for a value added to a `CHECK (… IN (…))` constraint.
