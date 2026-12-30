@@ -133,8 +133,20 @@ void main() {
       expect(file.size, 42);
       expect(file.contentType, 'image/png');
       expect(file.createdAt, DateTime.utc(2021, 1, 1));
-      expect(file.updatedAt, isNull);
       expect(file.lastModified, isNull);
+    });
+
+    test('reads the last update from last_modified', () {
+      final file = FileObjectV2.fromJson({
+        'id': 'file-id',
+        'version': 'v1',
+        'name': 'photo.png',
+        'bucket_id': 'avatars',
+        'created_at': '2021-01-01T00:00:00Z',
+        'last_modified': '2021-01-02T00:00:00Z',
+      });
+
+      expect(file.lastModified, DateTime.utc(2021, 1, 2));
     });
   });
 

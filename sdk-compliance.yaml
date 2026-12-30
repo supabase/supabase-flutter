@@ -2149,7 +2149,6 @@ features:
       - FileObjectV2.metadata
       - FileObjectV2.name
       - FileObjectV2.size
-      - FileObjectV2.updatedAt
       - FileObjectV2.version
   storage.file_buckets.create_file_bucket:
     status: implemented
