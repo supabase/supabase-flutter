@@ -250,8 +250,18 @@ void main() {
   });
 
   test('geojson() after maybeSingle() resolves to the collection', () async {
-    final collection = {'type': 'FeatureCollection', 'features': <Object>[]};
-    httpClient.stub(collection, path: '/users');
+    final collection = {
+      'type': 'FeatureCollection',
+      'features': [
+        {'type': 'Feature'},
+        {'type': 'Feature'},
+      ],
+    };
+    httpClient.stub(
+      collection,
+      path: '/users',
+      headers: {'content-range': '0-1/*'},
+    );
 
     final result = await postgrest
         .from('users')
