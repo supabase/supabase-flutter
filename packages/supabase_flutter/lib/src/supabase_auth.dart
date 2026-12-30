@@ -273,7 +273,6 @@ class SupabaseAuth with WidgetsBindingObserver {
     final auth = Supabase.instance.client.auth;
     try {
       final result = await auth.getSessionFromUrl(uri);
-      if (_isDisposed) return;
       if (kIsWeb && result is! AuthSessionUrlNotAuthRedirect) {
         _clearAuthUrlParameters();
       }
