@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -557,6 +558,38 @@ void main() {
       final response = await supabase.functions.invoke('hello');
 
       expect(response.data, {'greeting': 'こんにちは 👋'});
+    });
+  });
+
+  group('response headers', () {
+    test('decodes bytes served as JSON', () async {
+      httpClient.stub(
+        utf8.encode('{"ready":true}'),
+        headers: {'Content-Type': 'application/json'},
+      );
+
+      final response = await supabase.functions.invoke('health');
+
+      expect(response.data, {'ready': true});
+    });
+
+    test('lowercases names and replaces the default content type', () async {
+      const headers = {
+        'Content-Type': 'application/problem+json',
+        'X-Request-Id': 'abc',
+      };
+      httpClient.stubText('{}', headers: headers);
+
+      for (final response in [
+        await httpClient.get(Uri.parse('https://example.com')),
+        jsonStreamedResponse({}, headers: headers),
+        jsonResponse({}, headers: headers),
+      ]) {
+        expect(response.headers, {
+          'content-type': 'application/problem+json',
+          'x-request-id': 'abc',
+        });
+      }
     });
   });
 
