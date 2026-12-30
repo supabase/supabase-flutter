@@ -31,9 +31,9 @@ schema on stdin, and the generated code arrives on stdout.
   the exposed schemas all change the generated file.
 - A generated enum throws on a label it was not generated with. Add an enum
   label, or a value of a `CHECK (… IN (…))` constraint, in a migration of its
-  own, regenerate and deploy every app that uses the file, wait until older
-  installed builds are no longer in use, and only then run the migration in
-  production.
+  own, regenerate from the local stack with the migration applied, deploy
+  every app that uses the file, wait until older installed builds are no
+  longer in use, and only then run the migration in production.
 - Generate from the database that has the change. A change made on a hosted
   project is not in the local stack, so generate it with `--remote` pointing
   at that project.
