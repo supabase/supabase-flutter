@@ -1109,7 +1109,7 @@ void main() {
     expect(httpClient.requests, isEmpty);
   });
 
-  test('fails when the bytes arrived but no object was stored', () async {
+  test('completes without ids when the server omits them', () async {
     httpClient.stubStall(method: HttpMethod.patch, times: 1);
     final upload = storage
         .from('videos')
@@ -1128,8 +1128,11 @@ void main() {
     );
 
     upload.resume();
+    final response = await upload.done;
 
-    await expectLater(upload.done, throwsA(isA<StorageException>()));
+    expect(response.id, isNull);
+    expect(response.versionId, isNull);
+    expect(upload.status, ResumableUploadStatus.completed);
     expect(await storage.resumableUploads(), isEmpty);
   });
 

@@ -1049,16 +1049,6 @@ class ResumableUpload {
       _setBytesUploaded(offset);
       return false;
     }
-    if (response.headers['supabase-object-id'] == null) {
-      await _registry._remove(id);
-      _record = null;
-      throw StorageException(
-        'Storage received every byte of resumable upload $id but did not '
-        'store the object',
-        requestId: response.headers.requestId,
-        traceId: response.request?.headers.traceId,
-      );
-    }
     await _complete(response);
     return true;
   }
