@@ -412,6 +412,23 @@ void main() {
     expect(server.received.toBytes(), data);
   });
 
+  test('retries a creation the server answered as locked', () async {
+    httpClient.stubText(
+      'The resource is locked',
+      statusCode: 423,
+      method: HttpMethod.post,
+      times: 1,
+    );
+
+    await storage.from('videos').resumableUploadBinary('clip.mp4', data).done;
+
+    expect(
+      httpClient.requestsTo('/upload/resumable', method: HttpMethod.post),
+      hasLength(2),
+    );
+    expect(server.received.toBytes(), data);
+  });
+
   test('keeps the record when the upload stays locked', () async {
     httpClient
       ..stubError(
