@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:http/http.dart';
 import 'package:meta/meta.dart';
 
+import 'response_headers.dart';
+
 /// A [StreamedResponse] with [body] encoded as JSON and a matching content
 /// type.
 @visibleForTesting
@@ -17,7 +19,7 @@ StreamedResponse jsonStreamedResponse(
     Stream.value(utf8.encode(jsonEncode(body))),
     statusCode,
     request: request,
-    headers: {'content-type': 'application/json', ...headers},
+    headers: responseHeaders('application/json', headers),
     reasonPhrase: reasonPhrase,
   );
 }
@@ -33,6 +35,6 @@ Response jsonResponse(
   return Response.bytes(
     utf8.encode(jsonEncode(body)),
     statusCode,
-    headers: {'content-type': 'application/json; charset=utf-8', ...headers},
+    headers: responseHeaders('application/json; charset=utf-8', headers),
   );
 }

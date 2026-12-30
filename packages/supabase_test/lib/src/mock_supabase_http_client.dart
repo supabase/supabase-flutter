@@ -13,6 +13,7 @@ import 'package:supabase/supabase.dart' show HttpMethod;
 
 import 'internal_http_clients.dart';
 import 'mock_http_clients.dart';
+import 'response_headers.dart';
 import 'session_fixture.dart';
 import 'storage_fixture.dart';
 import 'test_jwt.dart';
@@ -362,7 +363,7 @@ class MockSupabaseHttpClient extends BaseClient {
           request: request,
           contentLength: bytes.length,
           reasonPhrase: reasonPhrase,
-          headers: {'content-type': contentType, ...headers},
+          headers: responseHeaders(contentType, headers),
         ),
       ),
     );
@@ -961,7 +962,7 @@ class MockSupabaseHttpClient extends BaseClient {
         statusCode,
         request: request,
         contentLength: bytes.length,
-        headers: {'content-type': 'application/octet-stream', ...headers},
+        headers: responseHeaders('application/octet-stream', headers),
       ),
       _ => jsonStreamedResponse(
         body,
