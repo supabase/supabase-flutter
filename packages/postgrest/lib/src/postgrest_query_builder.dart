@@ -75,6 +75,9 @@ class PostgrestQueryBuilder {
   /// For single row insertions, missing fields will be set to default values
   /// when applicable.
   ///
+  /// A [DateTime] in [values] is sent as its timestamp, and a `NaN` or
+  /// infinite [double] as the text `NaN`, `Infinity` or `-Infinity`.
+  ///
   /// Default (not returning data):
   /// ```dart
   /// await supabase.from('messages').insert(
@@ -101,11 +104,13 @@ class PostgrestQueryBuilder {
     }
 
     Uri url = _config.url;
-    Object body = values;
+    Object body;
     if (values is List) {
       final rows = _jsonRows(values);
       url = _setColumnsSearchParam(rows);
       body = rows;
+    } else {
+      body = _jsonRow(values);
     }
 
     return _transformBuilder(
@@ -133,6 +138,9 @@ class PostgrestQueryBuilder {
   ///
   /// For single row insertions, missing fields will be set to default values
   /// when applicable.
+  ///
+  /// A [DateTime] in [values] is sent as its timestamp, and a `NaN` or
+  /// infinite [double] as the text `NaN`, `Infinity` or `-Infinity`.
   ///
   /// Default (not returning data):
   /// ```dart
@@ -165,11 +173,13 @@ class PostgrestQueryBuilder {
     ]);
 
     Uri url = _config.url;
-    Object body = values;
+    Object body;
     if (values is List) {
       final rows = _jsonRows(values);
       url = _setColumnsSearchParam(rows);
       body = rows;
+    } else {
+      body = _jsonRow(values);
     }
 
     if (onConflict != null) {
@@ -195,6 +205,9 @@ class PostgrestQueryBuilder {
   ///
   /// By default no data is returned. Use a trailing [select] to return data.
   ///
+  /// A [DateTime] in [values] is sent as its timestamp, and a `NaN` or
+  /// infinite [double] as the text `NaN`, `Infinity` or `-Infinity`.
+  ///
   /// Default (not returning data):
   /// ```dart
   /// await supabase
@@ -218,7 +231,7 @@ class PostgrestQueryBuilder {
       _config.copyWith(
         method: HttpMethod.patch,
         headers: newHeaders,
-        body: _jsonValue(values),
+        body: _jsonValue(_jsonRow(values)),
       ),
     );
   }
