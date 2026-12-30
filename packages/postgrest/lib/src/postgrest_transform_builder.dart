@@ -296,9 +296,7 @@ class PostgrestTransformBuilder<T> extends PostgrestBuilder<T> {
     newHeaders[HttpHeader.accept] = 'text/csv';
 
     return PostgrestTransformBuilder(
-      _copyWithType(
-        headers: newHeaders,
-      ),
+      _copyWithType(headers: newHeaders, maybeSingle: false),
     );
   }
 
@@ -348,7 +346,7 @@ class PostgrestTransformBuilder<T> extends PostgrestBuilder<T> {
   PostgrestBuilder<Map<String, dynamic>> geojson() {
     final newHeaders = {..._headers};
     newHeaders[HttpHeader.accept] = 'application/geo+json;';
-    return _copyWithType(headers: newHeaders);
+    return _copyWithType(headers: newHeaders, maybeSingle: false);
   }
 
   /// Sets the maximum number of rows that can be affected by the query.

@@ -239,4 +239,36 @@ void main() {
       throwsA(isA<StateError>()),
     );
   });
+
+  test('csv() after maybeSingle() resolves to the CSV text', () async {
+    httpClient.stubText('id\n1', path: '/users', contentType: 'text/csv');
+
+    final csv = await postgrest.from('users').select().maybeSingle().csv();
+
+    expect(csv, 'id\n1');
+    expect(httpClient.requests.single.headers['Accept'], 'text/csv');
+  });
+
+  test('geojson() after maybeSingle() resolves to the collection', () async {
+    final collection = {
+      'type': 'FeatureCollection',
+      'features': [
+        {'type': 'Feature'},
+        {'type': 'Feature'},
+      ],
+    };
+    httpClient.stub(
+      collection,
+      path: '/users',
+      headers: {'content-range': '0-1/*'},
+    );
+
+    final result = await postgrest
+        .from('users')
+        .select()
+        .maybeSingle()
+        .geojson();
+
+    expect(result, collection);
+  });
 }

@@ -43,9 +43,12 @@ final class PostgrestHttpTableExecutor implements PostgrestTableExecutor {
       _rejectCountTransforms(request);
       _rejectEmbedFilter(request);
       final counted = _applyOptions(
-        _applyFilter(
-          _query(request).count(request.countOption ?? CountOption.exact),
-          request,
+        _withHeaders(
+          _applyFilter(
+            _query(request).count(request.countOption ?? CountOption.exact),
+            request,
+          ),
+          request.options,
         ),
         request.options,
       );
@@ -53,7 +56,13 @@ final class PostgrestHttpTableExecutor implements PostgrestTableExecutor {
     }
 
     final terminal = _applyOptions(
-      _terminal(_transforms(_operation(request), request), request),
+      _terminal(
+        _withHeaders(
+          _transforms(_operation(request), request),
+          request.options,
+        ),
+        request,
+      ),
       request.options,
     );
 
@@ -65,17 +74,27 @@ final class PostgrestHttpTableExecutor implements PostgrestTableExecutor {
     return PostgrestTableResult(data: await terminal);
   }
 
-  /// [builder] with the headers, retry policy, timeout, abort signal and
-  /// attempt observers of [options] applied, and with
-  /// [ClientInfoFeature.typedApi] in its `X-Client-Info` header.
-  PostgrestBuilder<T> _applyOptions<T>(
-    PostgrestBuilder<T> builder,
+  /// [builder] with the headers of [options] applied, before the result
+  /// shape sets its `Accept` header.
+  static PostgrestTransformBuilder<T> _withHeaders<T>(
+    PostgrestTransformBuilder<T> builder,
     PostgrestRequestOptions options,
   ) {
     var configured = builder;
     for (final MapEntry(:key, :value) in options.headers.entries) {
       configured = configured.setHeader(key, value);
     }
+    return configured;
+  }
+
+  /// [builder] with the retry policy, timeout, abort signal and attempt
+  /// observers of [options] applied, and with [ClientInfoFeature.typedApi]
+  /// in its `X-Client-Info` header.
+  PostgrestBuilder<T> _applyOptions<T>(
+    PostgrestBuilder<T> builder,
+    PostgrestRequestOptions options,
+  ) {
+    var configured = builder;
     final retryEnabled = options.retryEnabled;
     if (retryEnabled != null) {
       configured = configured.retry(enabled: retryEnabled);

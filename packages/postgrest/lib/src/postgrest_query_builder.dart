@@ -301,6 +301,9 @@ class PostgrestQueryBuilder {
   }
 
   /// Only performs a count query on the table or view.
+  ///
+  /// Throws a [PostgrestException] when the response reports no row count.
+  ///
   /// ```dart
   /// int count = await supabase.from('users').count();
   /// ```

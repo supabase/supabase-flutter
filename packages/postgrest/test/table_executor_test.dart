@@ -473,6 +473,21 @@ void main() {
       );
     });
 
+    test('lets the result shape set the Accept header', () async {
+      httpClient.stub(bookRows.first, path: '/books');
+
+      await client
+          .table(Books.table)
+          .select()
+          .setHeader('Accept', 'application/json')
+          .single();
+
+      expect(
+        httpClient.requests.last.headers['Accept'],
+        'application/vnd.pgrst.object+json',
+      );
+    });
+
     test('renders an offset without a limit', () async {
       await PostgrestHttpTableExecutor(client).execute(
         PostgrestTableRequest(
