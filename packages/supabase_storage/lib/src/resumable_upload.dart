@@ -607,7 +607,8 @@ enum _Step { create, resync, append }
 /// local count, so bytes the server holds are not sent twice. A request that
 /// fails on the network, or that the server answers with HTTP 408, 423, 429 or
 /// a 5xx status, is retried as [ResumableUploadOptions] configures. An upload
-/// the server no longer knows, because it expired, starts over.
+/// the server no longer knows, because it expired, starts over. It fails when
+/// it is gone again before it got further than the last time.
 ///
 /// Every request goes to the origin of the storage client. When the server
 /// names the upload on another origin, such as the `supabase.co` host of a
@@ -806,7 +807,7 @@ class ResumableUpload {
     if (!_isCurrent(generation)) return;
     var step = _record == null ? _Step.create : _Step.resync;
     var retries = 0;
-    var restarted = false;
+    var bytesWhenGone = -1;
     Stopwatch? failing;
     try {
       if (_totalBytes == null) {
@@ -831,7 +832,6 @@ class ResumableUpload {
               case _Step.append:
                 if (await _append(abort.future)) return _RequestOutcome.runOver;
                 retries = 0;
-                restarted = false;
                 failing = null;
                 return _RequestOutcome.nextRequest;
             }
@@ -840,8 +840,8 @@ class ResumableUpload {
             rethrow;
           } on Exception catch (error) {
             if (step != _Step.create && _isGone(error)) {
-              if (restarted) rethrow;
-              restarted = true;
+              if (_bytesUploaded <= bytesWhenGone) rethrow;
+              bytesWhenGone = _bytesUploaded;
               storageLogger.fine('Resumable upload $id expired, starting over');
               await _registry._remove(id);
               _record = null;

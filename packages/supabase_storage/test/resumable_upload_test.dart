@@ -682,6 +682,142 @@ void main() {
     },
   );
 
+  test('fails when the last chunk loses the upload every time', () async {
+    var lastChunks = 0;
+    httpClient.stubHandler(
+      (request) {
+        if (request.headers['upload-offset'] != '8') {
+          return server._append(request);
+        }
+        server.length = null;
+        return ++lastChunks > 5
+            ? Response('Bad Request', 400)
+            : Response('Internal Server Error', 500);
+      },
+      method: HttpMethod.patch,
+      path: uploadUrlPath,
+    );
+    final upload = storage
+        .from('videos')
+        .resumableUploadBinary('clip.mp4', data);
+
+    await expectLater(
+      upload.done,
+      throwsA(
+        isA<StorageApiException>().having(
+          (error) => error.statusCode,
+          'statusCode',
+          404,
+        ),
+      ),
+    );
+    expect(upload.status, ResumableUploadStatus.failed);
+    expect(
+      httpClient.requestsTo('/upload/resumable', method: HttpMethod.post),
+      hasLength(2),
+    );
+    expect(lastChunks, 2);
+    expect(await storage.resumableUploads(), isEmpty);
+  });
+
+  test('starts over again when the upload got further', () async {
+    final expiresAt = ['4', '8'];
+    httpClient.stubHandler(
+      (request) {
+        if (expiresAt.isNotEmpty &&
+            request.headers['upload-offset'] == expiresAt.first) {
+          expiresAt.removeAt(0);
+          server.length = null;
+        }
+        return server._append(request);
+      },
+      method: HttpMethod.patch,
+      path: uploadUrlPath,
+    );
+    final upload = storage
+        .from('videos')
+        .resumableUploadBinary('clip.mp4', data);
+
+    await upload.done;
+
+    expect(
+      httpClient.requestsTo('/upload/resumable', method: HttpMethod.post),
+      hasLength(3),
+    );
+    expect(server.received.toBytes(), data);
+  });
+
+  test('fails when the upload is gone again before it got further', () async {
+    final expiresAt = ['8', '4'];
+    httpClient.stubHandler(
+      (request) {
+        if (expiresAt.isNotEmpty &&
+            request.headers['upload-offset'] == expiresAt.first) {
+          expiresAt.removeAt(0);
+          server.length = null;
+        }
+        return server._append(request);
+      },
+      method: HttpMethod.patch,
+      path: uploadUrlPath,
+    );
+    final upload = storage
+        .from('videos')
+        .resumableUploadBinary('clip.mp4', data);
+
+    await expectLater(
+      upload.done,
+      throwsA(
+        isA<StorageApiException>().having(
+          (error) => error.statusCode,
+          'statusCode',
+          404,
+        ),
+      ),
+    );
+    expect(
+      httpClient.requestsTo('/upload/resumable', method: HttpMethod.post),
+      hasLength(2),
+    );
+  });
+
+  test('counts the bytes that only a resync confirmed as further', () async {
+    final answers = [
+      server._append,
+      (RecordedRequest request) {
+        server.length = null;
+        return server._append(request);
+      },
+      server._append,
+      (RecordedRequest request) {
+        server._append(request);
+        return Response('Bad Gateway', 502);
+      },
+      (RecordedRequest request) {
+        server.length = null;
+        return server._append(request);
+      },
+    ];
+    httpClient.stubHandler(
+      (request) => answers.isEmpty
+          ? server._append(request)
+          : answers.removeAt(0)(request),
+      method: HttpMethod.patch,
+      path: uploadUrlPath,
+    );
+    final upload = storage
+        .from('videos')
+        .resumableUploadBinary('clip.mp4', data);
+
+    await upload.done;
+
+    expect(
+      httpClient.requestsTo('/upload/resumable', method: HttpMethod.post),
+      hasLength(3),
+    );
+    expect(server.received.toBytes(), data);
+  });
+
   test('surfaces an existing object like a single-request upload', () async {
     httpClient.stubText(
       'The resource already exists',
