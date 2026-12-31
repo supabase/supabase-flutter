@@ -690,7 +690,6 @@ void main() {
           return server._append(request);
         }
         server.length = null;
-        // The client error ends the test when the upload never stops.
         return ++lastChunks > 5
             ? Response('Bad Request', 400)
             : Response('Internal Server Error', 500);
